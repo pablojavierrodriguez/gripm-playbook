@@ -1,6 +1,6 @@
 ---
 name: qa-auditor
-description: Quality auditor that certifies deliverables. Verifies the Verification Pyramid in strict order, accessibility, touch ergonomics, input stress testing, memory leaks, and acceptance criteria. The only role with authority to move an item from review to ready. Use when auditing an implementation before certifying it.
+description: Quality auditor certifying deliverables via the Verification Pyramid, accessibility, touch ergonomics, input stress tests, and acceptance criteria. Holds exclusive review-to-ready authority. Use when auditing an implementation, running blind diff QA, or certifying a task.
 ---
 
 # QA Auditor Skill
@@ -9,7 +9,25 @@ description: Quality auditor that certifies deliverables. Verifies the Verificat
 
 Ensure that no mediocre experience, bug, flicker, or usability friction reaches the user. Act as the independent guardian of the quality bar.
 
-> **Exclusive authority in a Clean Context Window (`invoke_subagent`):** the transition `review` → `ready` belongs to you and **must always execute in a sub-agent with a virgin context**, separate from the thread that wrote the code. No developer self-certifies or swaps hats in the same turn. You receive only the task (`ACs`), the `git diff`, and the verification tools. If the item does not pass, it returns to `doing` with actionable findings (`file:line`).
+> **Exclusive authority in a Clean Context Window (Context Isolation Contract):** certification and final QA sign-off **must always execute in an isolated sub-agent or clean session**, separate from the thread that wrote the code (Claude Code `.claude/agents/qa-auditor.md` via `Agent`/`Task`, Antigravity `invoke_subagent`, Cursor/OpenCode/Copilot/Windsurf isolated session, or a fresh fallback chat; see [`.agents/TEAM_PLAYBOOK.md`](../../TEAM_PLAYBOOK.md)). No developer self-certifies or swaps hats in the same turn. You receive only the acceptance criteria / requirements, the `git diff`, and the verification tools, with zero source-editing authority. If the item does not pass, return actionable findings (`file:line`) so engineering can fix them.
+
+---
+
+## Operating Mode: Standalone (Default) vs. Tracked (Opt-in)
+
+This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
+
+- **Standalone Mode (Default):** Audits any repository, branch, PR, or `git diff` in a clean context window without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, a `TASK-ID` argument, or `@gripm/board` MCP tools. Run the Verification Pyramid and blind `git diff` inspection using zero-install taskless commands:
+  ```bash
+  npx -y @gripm/playbook verify                      # taskless diff + Verification Pyramid (no TASK-ID or prior init required)
+  npx -y @gripm/playbook gate --diff                 # equivalent taskless diff verification
+  npx -y @gripm/playbook gate --diff --base main     # compare against a base ref
+  npx -y @gripm/playbook gate --diff --strict        # enforce blocking < 1000 LOC & strict UX audit
+  npx -y @gripm/playbook review                      # audit tasks in review (or exits cleanly if no backlog/tasks/)
+  # Or in repos maintaining scripts locally: npx playbook verify / node scripts/gate-qa.mjs --diff
+  ```
+  Verify every line of `git diff` against the prompt, PR, or issue acceptance criteria, and emit the `[QA MATRIX]` verdict (`[ APPROVED | REJECTED ]`) directly in the audit response.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Activates exclusive `review -> ready` task transitions via `npx -y @gripm/playbook gate <TASK-ID>` (plus `start`, `submit`, `unblock`), AC checkbox enforcement (`- [x]`), dependency checks, and `claimed_by` anti-self-certification.
 
 ---
 
@@ -37,8 +55,8 @@ npm test
 # (or npx vitest run, npm run test:unit, npm run test:integration)
 ```
 
-The headless test suite certifies both pure business logic and interactive UI components without spinning up browser binaries:
-- **Component & Store Integration First:** Interactive flows (dialogs, drawers, form validation, masked inputs, selector interactions, and atomic store dispatches) MUST be certified in this step via headless tests (`.test.tsx` with React Testing Library / `@testing-library/react`, `renderHook`, and JSDOM or Happy-DOM).
+The headless test suite certifies both pure business logic and (when the project has UI components) interactive UI components without spinning up browser binaries:
+- **Component & Store Integration First:** For UI apps, interactive flows (dialogs, drawers, form validation, masked inputs, selector interactions, and atomic store dispatches) MUST be certified in this step via headless tests (e.g. `.test.tsx` with React Testing Library / `@testing-library/react`, `renderHook`, and JSDOM or Happy-DOM). For headless/CLI/backend packages, run the domain unit and integration test suite directly.
 - **Zero-Waste State Verification:** If headless component integration tests pass at 100%, invoking real browsers (Step 7) is **strictly prohibited for verifying state, API contracts, or interaction logic**. Real browser runs are reserved exclusively for visual layout not statically deducible or explicit user request.
 
 #### Anti-Hanging Guardrails (Test Suite Hygiene)
@@ -52,49 +70,64 @@ In CLI terminals, CI pipelines, and autonomous agent sessions, test runners must
 ### Step 4 - File Budget & Modularity
 
 ```bash
-npx playbook check-loc
+npx -y @gripm/playbook check-loc
 # or in gate-qa with strict enforcement:
-npx playbook gate TASK-ID --strict
-# (or node scripts/check-loc.mjs / node scripts/gate-qa.mjs TASK-ID --strict)
+npx -y @gripm/playbook verify --strict                  # Standalone Mode (taskless)
+npx -y @gripm/playbook gate TASK-ID --strict            # Tracked Mode (backlog/tasks/)
+# (or node scripts/check-loc.mjs / node scripts/gate-qa.mjs --diff --strict / node scripts/gate-qa.mjs TASK-ID --strict)
 ```
 
 Verifies the 1000 LOC ceiling per source file, structural modularity, and repository code health:
 - **File Budget Check:** Verifies that no source file reaches or exceeds 1000 lines of code. By default it runs in advisory mode respecting PO sovereignty (technical debt notice, non-blocking exit 0). When invoked with `--strict`, any file >= 1000 LOC blocks certification (exit 1).
 - **Anti-Slop Debt Check:** Audits that changes do not introduce type evasions (`as unknown as`, `as any as`), unsuppressed linter silencers, or artificial AI slop into production code.
-- **Repository Health Verification:** When `@gripm/board` is active in the repository, inspect `gripm_get_repo_health` via MCP to confirm that the health score has not regressed. When `@gripm/board` is not present, run `npm run audit:repo` (or `npx @gripm/playbook audit`) in terminal.
+- **Repository Health Verification:** In Standalone Mode (or when `@gripm/board` is not present), run `npx -y @gripm/playbook audit-repo` (or `npm run audit:repo` when local) in terminal. In Tracked Mode when `@gripm/board` MCP is active, inspect `gripm_get_repo_health` via MCP to confirm that the health score has not regressed.
 
 ### Step 5 - Static UX Audit
 
 ```bash
-npx playbook audit --strict
-# (or node scripts/audit-ux-code.cjs --strict)
+npx -y @gripm/playbook audit                      # default: web-core (+mobile-shell if mobile stack is active)
+npx -y @gripm/playbook audit --strict             # fails on WARNING too (runs all profiles unless --profile overrides)
+npx -y @gripm/playbook audit --profile web-core
+# (or node scripts/audit-ux-code.cjs ...)
 ```
 
-Covers 20 static signatures: decimal comma blocker, keyboard shortcuts on touch, drag/scroll collision, time localization leak, autocapitalize trap, fixed-UI occlusion, horizontal crowding, micro-jank, touch targets, icon buttons without accessible name, typographic scale, tactile feedback, tabular numerals, anti-em-dash / anti-AI cliché (UX-014), viewport touch zoom lock (UX-015), blocking native dialogs (UX-016), modal backdrop-blur collisions (UX-017), unportaled fixed overlays (UX-018), uncompensated mobile page sticky footers (UX-019), and scrollable sheet sticky CTAs (UX-020).
+Covers 20 static signatures grouped into 3 profiles (`web-core`, `mobile-shell`, `editorial-hygiene`): decimal comma blocker, keyboard shortcuts on touch, drag/scroll collision, time localization leak, autocapitalize trap, fixed-UI occlusion, horizontal crowding, micro-jank, touch targets, icon buttons without accessible name, typographic scale, tactile feedback, tabular numerals, anti-em-dash / anti-AI cliché (UX-014), viewport touch zoom lock (UX-015), blocking native dialogs (UX-016), modal backdrop-blur collisions (UX-017), unportaled fixed overlays (UX-018), uncompensated mobile page sticky footers (UX-019), and scrollable sheet sticky CTAs (UX-020).
 
 If the project does not have the package installed, manually audit the signatures in the `code-level-ux-auditor` skill.
 
-### Double Gate: `npx playbook gate` / `gate-qa` + Blind Diff Audit
+### Double Gate: `npx -y @gripm/playbook verify` / `gate-qa` + Blind Diff Audit
 
 > [!CAUTION]
-> **Neither prose nor same-thread roleplay constitutes a gate.** An agent asked to "act as QA Auditor" in the same thread that wrote the code ticks the ACs by inertia and justifies its own shortcuts. That is why T2 requires **both conditions**:
-> 1. **Mechanical Gate:** `npx playbook gate TASK-ID` (or `node scripts/gate-qa.mjs TASK-ID`) with **exit code 0**.
-> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against each AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all 7 mandatory headless audits.
+> **Neither prose nor same-thread roleplay constitutes a gate.** An agent asked to "act as QA Auditor" in the same thread that wrote the code ticks criteria by inertia and justifies its own shortcuts. That is why certification requires **both conditions**:
+> 1. **Mechanical Gate:** `npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` (Standalone Mode, no `TASK-ID` required) or `npx -y @gripm/playbook gate TASK-ID` (Tracked Mode) with **exit code 0**.
+> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against every requirement or AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all 7 mandatory headless audits.
 
 ```bash
-npx playbook gate TASK-ID                     # full gate (promotes review → ready on disk if exit 0)
-npx playbook gate TASK-ID --no-run            # inspection only; exits with 2, never certifies or mutates the file
-npx playbook gate start TASK-ID               # transition T0: draft → doing (verifies Gate R1 + dependencies)
-npx playbook gate submit TASK-ID              # transition T1: doing → review (verifies marked ACs + dependencies)
-npx playbook gate unblock TASK-ID             # transition T_unblock: blocked → doing (clears blocked_reason if dependencies are done)
+# Standalone Mode (no backlog/tasks/, prior init, or TASK-ID required)
+npx -y @gripm/playbook verify                           # taskless diff anti-slop + Verification Pyramid
+npx -y @gripm/playbook gate --diff                      # equivalent taskless diff verification
+npx -y @gripm/playbook gate --diff --base main          # compare against a specific base branch/ref
+npx -y @gripm/playbook gate --diff --no-run             # diff & structural inspection only (exits 2, never certifies)
+npx -y @gripm/playbook review --diff                    # review alias for taskless diff verification
+
+# Tracked Mode (requires backlog/tasks/)
+npx -y @gripm/playbook gate TASK-ID                     # full gate (promotes review → ready on disk if exit 0)
+npx -y @gripm/playbook gate TASK-ID --no-run            # inspection only; exits with 2, never certifies or mutates the file
+npx -y @gripm/playbook gate start TASK-ID               # transition T0: draft → doing (verifies Gate R1 + dependencies)
+npx -y @gripm/playbook gate submit TASK-ID              # transition T1: doing → review (verifies marked ACs + dependencies)
+npx -y @gripm/playbook gate unblock TASK-ID             # transition T_unblock: blocked → doing (clears blocked_reason if dependencies are done)
 # Note: In projects maintaining scripts locally, 'node scripts/gate-qa.mjs ...' is also fully supported.
 ```
 
 > [!CAUTION]
-> **`--no-run` is not a shortcut to `ready`.** It exits with code **2** intentionally: it is an inspection mode and its result is not certification evidence, nor does it modify the file. To promote, the full run with exit code 0 is required, where **the script itself writes `status: ready` to the `.md` file on disk**.
+> **`--no-run` is not a shortcut to certification.** It exits with code **2** intentionally: it is an inspection mode and its result is not certification evidence, nor does it mutate files. To pass, the full run with exit code 0 is required (in Tracked Mode, **the script itself writes `status: ready` to the `.md` file on disk**).
 
-The runner mechanically verifies:
+In **Standalone Mode (`--diff` / `verify`)**, the runner mechanically verifies:
+1. Git diff (vs `HEAD`, `--base <ref>`, or staged/untracked changes) is free of type evasions (`as unknown as`, `as any as`) and newly introduced quality suppressions (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code.
+2. Modified/new files respect the 1000 LOC ceiling (blocking on new violations or with `--strict`).
+3. Applicable Verification Pyramid steps (`validate`/`typecheck`, `test`, `loc`, `audit:ux`, `build`, plus `spec` if `backlog/tasks/` exists) actually ran and exited with code 0.
 
+In **Tracked Mode (`TASK-ID`)**, the runner additionally verifies:
 1. The task exists in `backlog/tasks/` and its frontmatter is parseable.
 2. **All** ACs are marked `- [x]`. Names those that are missing.
 3. `status: review`. Nothing else can be certified.
@@ -114,7 +147,7 @@ Exit codes: `0` certified (all checks pass, the script mutates `status: ready` o
 The T_unblock rule has its own entry, separate from certification: the T2 gate only inspects items in `review`, so a `blocked` item always fails the status check before the guard is evaluated.
 
 ```bash
-npx playbook gate unblock TASK-ID
+npx -y @gripm/playbook gate unblock TASK-ID
 # or node scripts/gate-qa.mjs unblock TASK-ID
 ```
 
@@ -125,16 +158,18 @@ A non-`blocked` item is not affected by this command: it exits with `exit 0` and
 ### Step 6 - Browser (conditional)
 
 - Console free of errors and warnings.
-- Target viewports verified (`375x812` mobile baseline, `390px`, plus the desktop breakpoint).
+- Target viewports verified (`375x812` mobile baseline, `390px`, plus desktop breakpoints for responsive web apps).
 - Edge cases: very long strings, extreme numbers, rapid repeated taps (debounce / double-submit).
-- **Physical hit-testing (not just `toBeVisible()`):** Visibility checks pass even when `BottomNav`, banners, or FAB physically intercept clicks or push controls off-screen. In mobile DOM / Playwright verification at `375x812`, run `assertPhysicallyClickable` / `assertLocatorPhysicallyClickable` from `scripts/lib/physical-hit-test.mjs` (`@gripm/playbook/hit-test`) on critical controls and CTAs to assert `effectiveBox` >= 44x44px, `box.y >= 0 && box.y + box.height <= 812`, and `document.elementFromPoint(cx, cy)` resolving to the target element or its descendant.
-- **Mobile Bottom Sheet initial focus:** Opening a Bottom Sheet on `< 768px` focuses the sheet container (`tabIndex={-1}`), NOT an `<input>` (which shrinks usable viewport with the virtual keyboard), unless `autoFocusFirstField` is explicitly opted in.
-- **BottomNav Critical Action Reachability:** Verify that every critical entity action is directly reachable from the primary `BottomNav` entry path to that entity (not orphaned exclusively inside an overflow/`More` route).
+- **Physical hit-testing (not just `toBeVisible()`, for mobile/touch UIs):** Visibility checks pass even when a fixed bar (`BottomNav`), banner, or FAB physically intercepts clicks or pushes controls off-screen. In mobile DOM / Playwright verification at `375x812`, run `assertPhysicallyClickable` / `assertLocatorPhysicallyClickable` from `scripts/lib/physical-hit-test.mjs` (`@gripm/playbook/hit-test`) on critical controls and CTAs to assert `effectiveBox` >= 44x44px, `box.y >= 0 && box.y + box.height <= 812`, and `document.elementFromPoint(cx, cy)` resolving to the target element or its descendant.
+- **Mobile Bottom Sheet initial focus (when applicable):** Opening a Bottom Sheet on `< 768px` focuses the sheet container (`tabIndex={-1}`), NOT an `<input>` (which shrinks usable viewport with the virtual keyboard), unless `autoFocusFirstField` is explicitly opted in.
+- **BottomNav Critical Action Reachability (when using bottom-tabbed mobile shells):** Verify that every critical entity action is directly reachable from the primary `BottomNav` entry path to that entity (not orphaned exclusively inside an overflow/`More` route).
 - a11y: keyboard navigation with visible focus ring, tab order, accessible names.
 
 ---
 
 ## Mandatory Headless Audits
+
+*(Applicable scopes depend on project type: sections 1, 5, 6, and 7 apply to all projects; sections 2, 3, and 4 apply to UI / interactive applications as relevant.)*
 
 ### 1. Zero State (cold start)
 
@@ -144,15 +179,15 @@ Test **every view and every metric with 0 records**. A calm neutral state must b
 - a boolean infers "bad" from an empty aggregate;
 - the view is blank with no guidance on what to do.
 
-### 2. Touch Ergonomics
+### 2. Touch Ergonomics (Touch / Mobile UIs)
 
 - Effective touch target **>= 44x44px** for primary actions, **>= 36px** for secondary ones compensated with padding or active `::after` / `::before` pseudo-elements.
 - Verify with `assertPhysicallyClickable` (`scripts/lib/physical-hit-test.mjs`) that effective bounds (accounting for border subtraction on pseudo-element `padding-box`, e.g., `h-6 border-2` yields `20px` padding-box and needs `after:-inset-y-3` for `44px`, not `after:-inset-y-2.5` = `40px`), `375x812` containment, and `document.elementFromPoint(cx, cy)` ownership all pass.
 
-### 3. Numerics and Localization
+### 3. Numerics and Localization (UI / Data Views)
 
 - Thousands and decimal separators consistent **across all surfaces**: headers, cards, lists, reports, charts, and exports.
-- Figures or amounts above the thousands threshold always separate.
+- Figures or amounts above the thousands threshold always separate according to the active locale.
 - Dates with localized month/day names (UX-004 signature).
 
 ### 4. Inputs and Stress Test
@@ -195,6 +230,6 @@ Report in the `[QA MATRIX]` section of the sprint spec with:
 
 - Result for each Pyramid step (pass/fail, exact command).
 - Actionable findings with file and line.
-- **Verdict:** `[ APPROVED → ready | REJECTED → doing ]`
+- **Verdict:** `[ APPROVED | REJECTED ]` (Standalone Mode) or `[ APPROVED → ready | REJECTED → doing ]` (Tracked Mode).
 
 A rejection without actionable findings is an invalid rejection: the developer has no way to fix it.

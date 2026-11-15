@@ -1,13 +1,19 @@
 ---
 id: PLAY-076
 title: "Purga de sesgos de dogfooding personal y modularizacion de audit-ux en perfiles"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["ux", "audit", "modularity", "epic-2-universal-core"]
+labels:
+  - "ux"
+  - "audit"
+  - "modularity"
+  - "epic-2-universal-core"
 dependencies: []
 priority: high
 type: refactor
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -23,15 +29,16 @@ type: refactor
   - Review all core `SKILL.md` files to replace project-specific idioms (e.g. LATAM-only defaults, BottomNav assumptions, `gripm` internal conventions) with universal engineering standards.
 - **Out-of-Scope:**
   - Deleting or renumbering any existing `UX-001`..`UX-020` rule.
+- **PO Approval (Gate R1):** Default profile is `web-core`; `mobile-shell` is automatically included when a mobile stack is active; `all` activates every profile (`web-core` + `mobile-shell` + `editorial-hygiene`). Target release: `@gripm/playbook` `v3.0.0` (Wave 1).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Each rule in `scripts/ux-rules.json` declares a profile category (`web-core`, `mobile-shell`, or `editorial-hygiene`) while preserving all `UX-001`..`UX-020` IDs and severities.
-- [ ] #2 `scripts/audit-ux-code.cjs` and `.uxaudit.json` support filtering by profile (`--profile web-core | mobile-shell | editorial-hygiene | all`) without breaking existing consumers.
-- [ ] #3 Core `SKILL.md` files are audited and cleaned of personal project biases so examples and rules apply universally across web, backend, CLI, and mobile projects.
-- [ ] #4 Unit tests in `tests/audit-ux.test.mjs` verify profile filtering and backward compatibility; `npm run check:all` exits 0.
+- [x] #1 Each rule in `scripts/ux-rules.json` declares a profile category (`web-core`, `mobile-shell`, or `editorial-hygiene`) while preserving all `UX-001`..`UX-020` IDs and severities.
+- [x] #2 `scripts/audit-ux-code.cjs` and `.uxaudit.json` support filtering by profile (`--profile web-core | mobile-shell | editorial-hygiene | all`) without breaking existing consumers.
+- [x] #3 Core `SKILL.md` files are audited and cleaned of personal project biases so examples and rules apply universally across web, backend, CLI, and mobile projects.
+- [x] #4 Unit tests in `tests/audit-ux.test.mjs` verify profile filtering and backward compatibility; `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -42,3 +49,13 @@ type: refactor
 3. Clean personal project biases across core `SKILL.md` files while keeping `validate-repo.mjs` parity intact.
 4. Add unit tests in `tests/audit-ux.test.mjs` and run `npm run check:all`.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- Categorized all 20 canonical UX rules (`UX-001`..`UX-020`) in `scripts/ux-rules.json`: `web-core` (15 rules), `mobile-shell` (`UX-006`, `UX-018`, `UX-019`, `UX-020`), and `editorial-hygiene` (`UX-014`), validated by `scripts/validate-repo.mjs` and `scripts/lib/catalog-validator.mjs`.
+- Extracted profile resolution, CLI `--profile` / `--profile=` parsing, mobile stack detection (`@capacitor/*`, `react-native`, `expo`, `@ionic/*`, `playbook-lock.json` `stacks`, `.agents/stacks/mobile/STACK.md`), and catalog printing into `scripts/lib/ux-profiles.cjs`, keeping all modules under 500 LOC.
+- Default profile resolution activates `web-core` (plus `mobile-shell` when mobile signals exist); `--strict` activates all 3 profiles unless `--profile` or `.uxaudit.json` `profiles` overrides.
+- Scoped `BottomNav` / `Bottom Sheet` / frontend-only / LATAM-only phrasing across core `SKILL.md` files (`code-level-ux-auditor`, `product-designer`, `market-researcher`, `pm-orchestrator`, `principal-engineer`, `qa-auditor`) while keeping `validate-repo.mjs` and `tests/validate-repo.test.mjs` invariants intact.
+- Verified with `npm run check:all` (514/514 tests across 105 suites passing, 0 LOC warnings across 25 source files, Manifest v2.10.0 consistent).
+<!-- SECTION:NOTES:END -->

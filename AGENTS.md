@@ -27,7 +27,7 @@
    > The delivery status vocabulary lives in **[.agents/STATE_MACHINE.md](.agents/STATE_MACHINE.md)**. All items in the backlog reside in `draft` (or `ideas` for discovery). The delivery flow actively transitions: `draft` ➔ `doing` ➔ `review` ➔ `ready` ➔ `done`. **The backlog is a planning container, not a status value.** Refinement is a gate (R1) before entering `doing`.
    - **Default Entry Point (`pm-orchestrator`):** Unless the user explicitly invokes another role or skill directly, every conversation thread starts with the host agent operating as [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) - leading the Structured Refinement Interview, classifying the operating mode, and orchestrating specialized sub-agents.
    - **Dev (`doing` ➔ `review`):** Implements code and checks acceptance criteria (`- [x]`). At completion, transitions task to `review`.
-   - **QA (`review` ➔ `ready` - Mandatory Clean-Context Sub-Agent):** Audits under the Verification Pyramid. Transitions to `ready` as the **formal handover of development (developer/agent finish line)**. This transition is exclusive to the QA role and **MUST run in an isolated sub-agent with a clean context window (`invoke_subagent`)** that receives only the task ACs, the `git diff`, and [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) + `playbook gate <ID>` (or `gate-qa <ID>` / `node scripts/gate-qa.mjs <ID>`). The context that wrote the code NEVER self-certifies in the same thread, and NEVER marks `done`.
+   - **QA (`review` ➔ `ready` - Mandatory Clean-Context Sub-Agent):** Audits under the Verification Pyramid. Transitions to `ready` as the **formal handover of development (developer/agent finish line)**. This transition is exclusive to the QA role and **MUST run in an isolated sub-agent with a clean context window** (per [`.agents/TEAM_PLAYBOOK.md`](.agents/TEAM_PLAYBOOK.md) Context Isolation Contract) that receives only the task ACs, the `git diff`, and [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) + `playbook gate <ID>` (or `gate-qa <ID>` / `node scripts/gate-qa.mjs <ID>`). The context that wrote the code NEVER self-certifies in the same thread, and NEVER marks `done`.
    - **Release Management (PO + Scrum/Delivery Lead):** Assembles releases by **delivered value** from all available `ready` items (historical or current).
    - **Production Deployment (`ready` ➔ `done`):** Deployed package items become `done`. Marking `done` without an actual deploy is a state lie.
    - **Fundamental Invariants:** **No item can exist in production that is not in `done`**, and **no item can be marked `done` without an actual release deploy**.
@@ -38,7 +38,7 @@
    - *(b) Mode 2: Tactical Duo:* [`product-designer`](.agents/skills/product-designer/SKILL.md) + [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) sub-agents + clean-context [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) for component/modal redesigns.
    - *(c) Mode 3: Full Backlog & Sprint Flow:* Full agile delivery loop orchestrated by [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) across isolated role sub-agents for backlog features or structural changes.
    See [.agents/TEAM_PLAYBOOK.md](.agents/TEAM_PLAYBOOK.md) for the role matrix, handoff contracts, and sub-agent criteria.
-10. **Sub-Agent Autonomy & Context Isolation:** Golden rule: *"Orchestrate from the hub; isolate execution and verification in clean sub-agent contexts"*. The host `pm-orchestrator` dispatches sub-agents (`invoke_subagent`) with explicit skill paths and contracts for research, UX spec, SDD implementation steps, and blind QA certification, while keeping domain rules, schemas, and state invariants strictly sequential (one active writer at a time).
+10. **Sub-Agent Autonomy & Context Isolation:** Golden rule: *"Orchestrate from the hub; isolate execution and verification in clean sub-agent contexts"*. The host `pm-orchestrator` dispatches isolated sub-agents via the active harness mechanism (see [`.agents/TEAM_PLAYBOOK.md`](.agents/TEAM_PLAYBOOK.md) § Per-Harness Mapping Table) with explicit skill paths and contracts for research, UX spec, SDD implementation steps, and blind QA certification, while keeping domain rules, schemas, and state invariants strictly sequential (one active writer at a time).
 
 ---
 
@@ -63,7 +63,7 @@
   3. Spec & backlog consistency checks.
   4. Production build (e.g. `npm run build`).
   > [!CAUTION]
-  > **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke `browser_subagent` for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds. Reserved strictly for static-undeducible visual CSS/layout issues or explicit user requests.
+  > **Anti-Browser-Automation Inefficiency:** Prohibited to invoke browser automation (such as Playwright or `browser_subagent`) for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds. Reserved strictly for static-undeducible visual CSS/layout issues or explicit user requests.
 - **Controlled Inputs:** Every form input must have a defined initial value (e.g. `""`, never `undefined`) to avoid uncontrolled-to-controlled warnings.
 - **Security First:** Always validate and sanitize inputs at application boundaries. Enforce strict authorization and never expose private keys or secrets.
 - **Mobile First & Ergonomics:**

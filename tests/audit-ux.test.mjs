@@ -73,7 +73,7 @@ describe('rule catalog integrity', () => {
 
 describe('detection', () => {
   test('every catalogued rule fires on the violations fixture', () => {
-    const found = rulesIn('react-app');
+    const found = rulesIn('react-app', ['--profile', 'all']);
     const missing = ALL_IDS.filter((id) => !found.includes(id));
     assert.deepEqual(missing, [], `rules that did not fire: ${missing.join(', ')}`);
   });
@@ -151,7 +151,7 @@ describe('unit scoping (DEV-187)', () => {
     // UX-006 pairs a padded scroll container with a fixed bottom bar. Those are
     // two different elements, so the rule asks for the bar nearby rather than in
     // its own content.
-    const findings = audit('react-app').report.findings.filter((f) => f.rule === 'UX-006');
+    const findings = audit('react-app', ['--profile', 'mobile-shell']).report.findings.filter((f) => f.rule === 'UX-006');
     assert.deepEqual(findings.map((f) => f.line), [20], 'UX-006 must fire once, on the padded container');
 
     // Negative control: the padding alone is not occlusion. Under the previous
@@ -163,7 +163,7 @@ describe('unit scoping (DEV-187)', () => {
       'export const List = () => <div className="pb-16" />;\n',
     );
     assert.ok(
-      !audit(fixtureAt(temp)).report.findings.some((f) => f.rule === 'UX-006'),
+      !audit(fixtureAt(temp), ['--profile', 'mobile-shell']).report.findings.some((f) => f.rule === 'UX-006'),
       'UX-006 must not fire without a fixed bottom bar nearby',
     );
     fs.rmSync(temp, { recursive: true, force: true });
@@ -872,7 +872,7 @@ describe('UX-014: anti-em-dash / anti-AI cliché detector', () => {
     fs.writeFileSync(path.join(temp, 'src', 'Component.tsx'), code);
     try {
       const { auditProject } = requireCjs(AUDITOR);
-      const report = auditProject({ root: temp, useBaseline: false });
+      const report = auditProject({ root: temp, profile: 'editorial-hygiene', useBaseline: false });
       return report.findings.filter((f) => f.rule === 'UX-014');
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
@@ -1156,7 +1156,7 @@ describe('UX-018, UX-019, UX-020: mobile physical occlusion and stacking-context
     fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"test-occlusion"}');
     fs.writeFileSync(path.join(temp, 'src', 'Component.tsx'), code);
     try {
-      return auditProject({ root: temp, preset, useBaseline: false }).findings;
+      return auditProject({ root: temp, preset, profile: 'mobile-shell', useBaseline: false }).findings;
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
     }
@@ -1239,5 +1239,254 @@ describe('UX-018, UX-019, UX-020: mobile physical occlusion and stacking-context
       ');',
     ].join('\n');
     assert.equal(auditSnippet(anchoredSheet).filter((f) => f.rule === 'UX-020').length, 0);
+  });
+});
+
+describe('UX rule profiles (PLAY-076)', () => {
+  const { auditProject } = requireCjs(AUDITOR);
+  const { VALID_PROFILES } = requireCjs(path.join(ROOT, 'scripts', 'lib', 'ux-profiles.cjs'));
+
+  function makeProject(files, pkg = { name: 'profile-fixture' }) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-profile-'));
+    fs.writeFileSync(path.join(temp, 'package.json'), JSON.stringify(pkg));
+    for (const [rel, content] of Object.entries(files)) {
+      const full = path.join(temp, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, typeof content === 'string' ? content : JSON.stringify(content, null, 2));
+    }
+    return temp;
+  }
+
+  test('every canonical rule UX-001..UX-020 declares a valid profile', () => {
+    const mobileExpected = new Set(['UX-006', 'UX-018', 'UX-019', 'UX-020']);
+    const editorialExpected = new Set(['UX-014']);
+
+    assert.equal(RULES.rules.length, 20);
+    for (const rule of RULES.rules) {
+      assert.ok(VALID_PROFILES.includes(rule.profile), `${rule.id} has invalid profile "${rule.profile}"`);
+      if (mobileExpected.has(rule.id)) {
+        assert.equal(rule.profile, 'mobile-shell', `${rule.id} must be mobile-shell`);
+      } else if (editorialExpected.has(rule.id)) {
+        assert.equal(rule.profile, 'editorial-hygiene', `${rule.id} must be editorial-hygiene`);
+      } else {
+        assert.equal(rule.profile, 'web-core', `${rule.id} must be web-core`);
+      }
+    }
+  });
+
+  test('default mode runs web-core only when no mobile stack is active', () => {
+    const sample = [
+      'export const Page = () => (',
+      '  <div>',
+      '    <h1>Release — Notes</h1>',
+      '    <meta name="viewport" content="maximum-scale=1" />',
+      '    <div className="sticky bottom-0 z-20">Save</div>',
+      '    <div className="fixed inset-0 z-50">Modal</div>',
+      '    <div className="pb-16">List</div><div className="fixed bottom-0">Bar</div>',
+      '  </div>',
+      ');',
+    ].join('\n');
+    const temp = makeProject({ 'src/Page.tsx': sample });
+    try {
+      const report = auditProject({ root: temp, useBaseline: false });
+      assert.deepEqual(report.profiles, ['web-core']);
+      const rules = new Set(report.findings.map((f) => f.rule));
+      assert.ok(rules.has('UX-015'), 'web-core rule UX-015 must run by default');
+      assert.ok(!rules.has('UX-014'), 'editorial-hygiene UX-014 must stay off by default');
+      assert.ok(!rules.has('UX-006'), 'mobile-shell UX-006 must stay off without mobile signal');
+      assert.ok(!rules.has('UX-018'), 'mobile-shell UX-018 must stay off without mobile signal');
+      assert.ok(!rules.has('UX-019'), 'mobile-shell UX-019 must stay off without mobile signal');
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('auto-includes mobile-shell when mobile dependency, lockfile, or mobile stack marker is active', () => {
+    const sample = [
+      'export const Page = () => (',
+      '  <div>',
+      '    <h1>Release — Notes</h1>',
+      '    <meta name="viewport" content="maximum-scale=1" />',
+      '    <div className="sticky bottom-0 z-20">Save</div>',
+      '  </div>',
+      ');',
+    ].join('\n');
+
+    // 1) package.json dependency signal (@capacitor/core)
+    const depTemp = makeProject(
+      { 'src/Page.tsx': sample },
+      { name: 'cap-app', dependencies: { '@capacitor/core': '^6.0.0' } },
+    );
+    try {
+      const report = auditProject({ root: depTemp, useBaseline: false });
+      assert.deepEqual(report.profiles, ['web-core', 'mobile-shell']);
+      const rules = new Set(report.findings.map((f) => f.rule));
+      assert.ok(rules.has('UX-015'));
+      assert.ok(rules.has('UX-019'));
+      assert.ok(!rules.has('UX-014'));
+    } finally {
+      fs.rmSync(depTemp, { recursive: true, force: true });
+    }
+
+    // 2) .gripm/playbook-lock.json stacks=["mobile"] signal
+    const lockTemp = makeProject({
+      'src/Page.tsx': sample,
+      '.gripm/playbook-lock.json': { stacks: ['web', 'mobile'] },
+    });
+    try {
+      const report = auditProject({ root: lockTemp, useBaseline: false });
+      assert.deepEqual(report.profiles, ['web-core', 'mobile-shell']);
+      assert.ok(report.findings.some((f) => f.rule === 'UX-019'));
+    } finally {
+      fs.rmSync(lockTemp, { recursive: true, force: true });
+    }
+
+    // 3) .agents/stacks/mobile/STACK.md signal
+    const stackTemp = makeProject({
+      'src/Page.tsx': sample,
+      '.agents/stacks/mobile/STACK.md': '# Mobile Stack\n',
+    });
+    try {
+      const report = auditProject({ root: stackTemp, useBaseline: false });
+      assert.deepEqual(report.profiles, ['web-core', 'mobile-shell']);
+      assert.ok(report.findings.some((f) => f.rule === 'UX-019'));
+    } finally {
+      fs.rmSync(stackTemp, { recursive: true, force: true });
+    }
+  });
+
+  test('CLI --profile supports single, comma-separated, repeated, = syntax, all, and invalid rejection', () => {
+    const sample = [
+      'export const Page = () => (',
+      '  <div>',
+      '    <h1>Release — Notes</h1>',
+      '    <meta name="viewport" content="maximum-scale=1" />',
+      '    <div className="sticky bottom-0 z-20">Save</div>',
+      '  </div>',
+      ');',
+    ].join('\n');
+    const temp = makeProject({ 'src/Page.tsx': sample });
+    try {
+      const runCli = (args) => spawnSync(process.execPath, [AUDITOR, '--root', temp, '--format', 'json', ...args], { encoding: 'utf8' });
+
+      const edRes = runCli(['--profile', 'editorial-hygiene']);
+      assert.equal(edRes.status, 0);
+      const edReport = JSON.parse(edRes.stdout);
+      assert.deepEqual(edReport.profiles, ['editorial-hygiene']);
+      assert.deepEqual(edReport.findings.map((f) => f.rule), ['UX-014']);
+
+      const multiRes = runCli(['--profile', 'web-core,editorial-hygiene']);
+      assert.equal(multiRes.status, 0);
+      const multiReport = JSON.parse(multiRes.stdout);
+      assert.deepEqual(multiReport.profiles, ['web-core', 'editorial-hygiene']);
+      assert.deepEqual(multiReport.findings.map((f) => f.rule).sort(), ['UX-014', 'UX-015']);
+
+      const repeatRes = runCli(['--profile=mobile-shell', '--profile', 'editorial-hygiene']);
+      assert.equal(repeatRes.status, 0);
+      const repeatReport = JSON.parse(repeatRes.stdout);
+      assert.deepEqual(repeatReport.profiles, ['mobile-shell', 'editorial-hygiene']);
+      assert.deepEqual(repeatReport.findings.map((f) => f.rule).sort(), ['UX-014', 'UX-019']);
+
+      const allRes = runCli(['--profile', 'all']);
+      assert.equal(allRes.status, 0);
+      const allReport = JSON.parse(allRes.stdout);
+      assert.deepEqual(allReport.profiles, ['web-core', 'mobile-shell', 'editorial-hygiene']);
+      assert.deepEqual(allReport.findings.map((f) => f.rule).sort(), ['UX-014', 'UX-015', 'UX-019']);
+
+      const badRes = runCli(['--profile', 'bogus']);
+      assert.equal(badRes.status, 2);
+
+      const listRes = spawnSync(process.execPath, [AUDITOR, '--list-rules', '--profile', 'mobile-shell'], { encoding: 'utf8' });
+      assert.equal(listRes.status, 0);
+      assert.match(listRes.stdout, /4 signatures/);
+      assert.match(listRes.stdout, /UX-006/);
+      assert.match(listRes.stdout, /UX-020/);
+      assert.doesNotMatch(listRes.stdout, /UX-001/);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('.uxaudit.json and .gripm/config.json profiles configuration, precedence, and local rules', async () => {
+    const sample = [
+      'export const Page = () => (',
+      '  <div>',
+      '    <h1>Release — Notes</h1>',
+      '    <meta name="viewport" content="maximum-scale=1" />',
+      '    <div className="sticky bottom-0 z-20">Save</div>',
+      '    <div data-custom="hit" />',
+      '  </div>',
+      ');',
+    ].join('\n');
+    const localCatalog = {
+      version: 1,
+      rules: [
+        {
+          id: 'APP-001',
+          title: 'Unscoped local rule',
+          severity: 'WARNING',
+          check: { line: ['data-custom="hit"'] },
+          message: 'Unscoped local rule triggered.',
+        },
+        {
+          id: 'APP-002',
+          profile: 'mobile-shell',
+          title: 'Mobile-scoped local rule',
+          severity: 'WARNING',
+          check: { line: ['data-custom="hit"'] },
+          message: 'Mobile local rule triggered.',
+        },
+      ],
+    };
+
+    const temp = makeProject({
+      'src/Page.tsx': sample,
+      'local-rules.json': localCatalog,
+      '.uxaudit.json': {
+        profiles: ['editorial-hygiene'],
+        rules: 'local-rules.json',
+      },
+    });
+    try {
+      const cfgReport = auditProject({ root: temp, useBaseline: false });
+      assert.deepEqual(cfgReport.profiles, ['editorial-hygiene']);
+      const cfgRules = cfgReport.findings.map((f) => f.rule).sort();
+      assert.deepEqual(cfgRules, ['APP-001', 'UX-014']);
+
+      // Explicit profile overrides .uxaudit.json profiles
+      const overrideReport = auditProject({ root: temp, profile: 'mobile-shell', useBaseline: false });
+      assert.deepEqual(overrideReport.profiles, ['mobile-shell']);
+      assert.deepEqual(overrideReport.findings.map((f) => f.rule).sort(), ['APP-001', 'APP-002', 'UX-019']);
+
+      // Explicit --rule runs requested rule regardless of active default profile
+      const singleRuleReport = auditProject({ root: temp, rules: ['UX-015'], useBaseline: false });
+      assert.deepEqual(singleRuleReport.findings.map((f) => f.rule), ['UX-015']);
+
+      // catalog-validator accepts valid profiles and rejects invalid ones
+      const { validateLocalCatalog, VALID_UX_PROFILES } = await import('../scripts/lib/catalog-validator.mjs');
+      assert.deepEqual(VALID_UX_PROFILES, ['web-core', 'mobile-shell', 'editorial-hygiene']);
+      assert.deepEqual(validateLocalCatalog(temp, ROOT), []);
+
+      fs.writeFileSync(path.join(temp, '.uxaudit.json'), JSON.stringify({ profiles: ['non-existent'] }));
+      const invalidCfgErrors = validateLocalCatalog(temp, ROOT);
+      assert.ok(invalidCfgErrors.some((e) => e.includes('invalid profile')));
+
+      fs.writeFileSync(path.join(temp, '.uxaudit.json'), JSON.stringify({ rules: 'local-rules.json' }));
+      fs.writeFileSync(path.join(temp, 'local-rules.json'), JSON.stringify({
+        version: 1,
+        rules: [{
+          id: 'APP-003',
+          profile: 'unknown-profile',
+          title: 'Bad profile rule',
+          severity: 'WARNING',
+          check: { line: ['foo'] },
+          message: 'Bad',
+        }],
+      }));
+      const invalidRuleErrors = validateLocalCatalog(temp, ROOT);
+      assert.ok(invalidRuleErrors.some((e) => e.includes('invalid profile')));
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
   });
 });

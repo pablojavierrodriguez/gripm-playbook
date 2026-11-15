@@ -8,8 +8,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   parseSelectionList,
+  parseHarnessSelection,
+  resolveDefaultHarnesses,
   resolveSelection,
   loadCatalogFromManifest,
+  HARNESS_CHOICES,
+  VALID_HARNESSES,
   VALID_SCRIPTS,
   SCRIPT_DEFINITIONS,
   VALID_DOCS,
@@ -93,6 +97,39 @@ describe('selection.mjs unit tests', () => {
     assert.equal(SCRIPT_DEFINITIONS['audit:repo'], 'playbook audit-repo');
     assert.equal(SCRIPT_DEFINITIONS['audit:repo:strict'], 'playbook audit-repo --strict');
   });
+
+  test('HARNESS_CHOICES exposes copilot, windsurf, and opencode alongside existing harnesses', () => {
+    assert.deepEqual(VALID_HARNESSES, ['antigravity', 'cursor', 'claude', 'copilot', 'windsurf', 'opencode']);
+    assert.equal(HARNESS_CHOICES.length, 6);
+  });
+
+  test('parseHarnessSelection resolves omitted, aliases, comma-separated lists, all, and none', () => {
+    assert.equal(parseHarnessSelection(null), null);
+    assert.equal(parseHarnessSelection([]), null);
+    assert.deepEqual(parseHarnessSelection(['vscode-copilot']), ['copilot']);
+    assert.deepEqual(parseHarnessSelection(['cursor,copilot', 'opencode', 'copilot']), ['cursor', 'copilot', 'opencode']);
+    assert.deepEqual(parseHarnessSelection(['all']), VALID_HARNESSES);
+    assert.deepEqual(parseHarnessSelection(['none']), []);
+    assert.throws(
+      () => parseHarnessSelection(['copilot,none']),
+      /Cannot combine "none" with other harnesses/,
+    );
+    assert.throws(
+      () => parseHarnessSelection(['cursor', 'none']),
+      /Cannot combine "none" with other harnesses/,
+    );
+    assert.throws(
+      () => parseHarnessSelection(['nonexistent']),
+      /Unknown harness "nonexistent"/,
+    );
+  });
+
+  test('resolveDefaultHarnesses preserves [] from lockfile and defaults to antigravity only when absent', () => {
+    assert.deepEqual(resolveDefaultHarnesses(null), ['antigravity']);
+    assert.deepEqual(resolveDefaultHarnesses({}), ['antigravity']);
+    assert.deepEqual(resolveDefaultHarnesses({ harnesses: [] }), []);
+    assert.deepEqual(resolveDefaultHarnesses({ harnesses: ['copilot', 'opencode'] }), ['copilot', 'opencode']);
+  });
 });
 
 describe('planFiles with selection', () => {
@@ -163,6 +200,20 @@ describe('CLI flags & error handling (exit code 2)', () => {
     });
     assert.equal(res.status, 2);
     assert.match(res.stderr, /Unknown mode "turbo"/);
+  });
+
+  test('init exits with code 2 when combining none with another harness', () => {
+    const res1 = spawnSync(process.execPath, [INIT_CLI, '--harnesses', 'copilot,none', '--yes'], {
+      encoding: 'utf8',
+    });
+    assert.equal(res1.status, 2);
+    assert.match(res1.stderr, /Cannot combine "none"/);
+
+    const res2 = spawnSync(process.execPath, [INIT_CLI, '--harness', 'cursor', '--harness', 'none', '--yes'], {
+      encoding: 'utf8',
+    });
+    assert.equal(res2.status, 2);
+    assert.match(res2.stderr, /Cannot combine "none"/);
   });
 
   test('sync exits with code 2 on unknown --skills', () => {

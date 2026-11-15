@@ -1,13 +1,20 @@
 ---
 id: PLAY-077
 title: "Expansion de Stack Packs de alta demanda en el mercado"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["stacks", "skills", "discovery", "epic-2-universal-core"]
-dependencies: ["PLAY-074"]
+labels:
+  - "stacks"
+  - "skills"
+  - "discovery"
+  - "epic-2-universal-core"
+dependencies:
+  - "PLAY-074"
 priority: medium
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -32,10 +39,10 @@ type: feature
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `.playbook-manifest.json` and `scripts/sync-playbook.mjs` include the new stack packs (`nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`) with complete `STACK.md` and `SKILL.md` files.
-- [ ] #2 `scripts/lib/adapters.mjs` auto-detects the new stacks from `package.json` or repository files (e.g. `pyproject.toml` / `requirements.txt` for `python-api`).
-- [ ] #3 Every new `SKILL.md` complies with frontmatter and link checks in `scripts/validate-repo.mjs`.
-- [ ] #4 Tests in `tests/` verify stack detection and sync installation for all new stack packs; `npm run check:all` passes.
+- [x] #1 `.playbook-manifest.json` and `scripts/sync-playbook.mjs` include the new stack packs (`nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`) with complete `STACK.md` and `SKILL.md` files.
+- [x] #2 `scripts/lib/adapters.mjs` auto-detects the new stacks from `package.json` or repository files (e.g. `pyproject.toml` / `requirements.txt` for `python-api`).
+- [x] #3 Every new `SKILL.md` complies with frontmatter and link checks in `scripts/validate-repo.mjs`.
+- [x] #4 Tests in `tests/` verify stack detection and sync installation for all new stack packs; `npm run check:all` passes.
 <!-- AC:END -->
 
 ## Implementation Plan

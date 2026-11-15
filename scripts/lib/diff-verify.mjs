@@ -1,0 +1,340 @@
+/**
+ * scripts/lib/diff-verify.mjs
+ *
+ * Taskless diff and Verification Pyramid helpers for standalone execution
+ * (`gate-qa.mjs --diff`, `playbook gate --diff`, and `playbook verify`).
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { checkStructuralHealth, inspectDiffText, isInspectableCodePath } from './anti-slop.mjs';
+import { executePyramid, readScripts } from './pyramid.mjs';
+import { c, printHeader } from './terminal.mjs';
+
+const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
+
+function runGit(projectRoot, args) {
+  const result = spawnSync('git', args, {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    timeout: 15000,
+    maxBuffer: 10 * 1024 * 1024,
+  });
+
+  if (result.error || result.status !== 0) {
+    return {
+      ok: false,
+      stdout: result.stdout || '',
+      stderr: result.stderr || '',
+      error: result.error?.message || (result.stderr || '').trim() || `git exited with ${result.status}`,
+    };
+  }
+
+  return { ok: true, stdout: result.stdout || '', stderr: result.stderr || '', error: null };
+}
+
+export function getBaseRef(argv = []) {
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--base' && argv[i + 1]) return argv[++i];
+    if (argv[i].startsWith('--base=')) return argv[i].slice('--base='.length);
+  }
+  return null;
+}
+
+function splitNullLines(raw) {
+  return (raw || '')
+    .split('\0')
+    .filter(Boolean)
+    .map((file) => file.replace(/\\/g, '/'));
+}
+
+export function collectDiffContext(projectRoot, options = {}) {
+  const baseRef = options.baseRef || null;
+  const warnings = [];
+
+  const inWorkTree = runGit(projectRoot, ['rev-parse', '--is-inside-work-tree']);
+  if (!inWorkTree.ok || inWorkTree.stdout.trim() !== 'true') {
+    if (baseRef) {
+      return {
+        isGitRepo: false,
+        hasHead: false,
+        baseRef,
+        changedFiles: [],
+        untrackedFiles: [],
+        diffText: '',
+        warnings,
+        error: `cannot resolve --base "${baseRef}" outside a git repository`,
+      };
+    }
+    warnings.push('git repository not detected; diff-level inspection skipped, running static structural and pyramid checks.');
+    return {
+      isGitRepo: false,
+      hasHead: false,
+      baseRef: null,
+      changedFiles: [],
+      untrackedFiles: [],
+      diffText: '',
+      warnings,
+      error: null,
+    };
+  }
+
+  const headCheck = runGit(projectRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  const hasHead = headCheck.ok;
+
+  if (baseRef) {
+    const baseCheck = runGit(projectRoot, ['rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`]);
+    if (!baseCheck.ok) {
+      return {
+        isGitRepo: true,
+        hasHead,
+        baseRef,
+        changedFiles: [],
+        untrackedFiles: [],
+        diffText: '',
+        warnings,
+        error: `invalid git base ref "${baseRef}"`,
+      };
+    }
+
+    const trackedRes = runGit(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', baseRef, '--']);
+    const untrackedRes = runGit(projectRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
+    const diffRes = runGit(projectRoot, ['diff', baseRef, '--']);
+
+    const untrackedFiles = untrackedRes.ok ? splitNullLines(untrackedRes.stdout) : [];
+    const trackedFiles = trackedRes.ok ? splitNullLines(trackedRes.stdout) : [];
+    const changedFiles = [...new Set([...trackedFiles, ...untrackedFiles])].sort();
+
+    return {
+      isGitRepo: true,
+      hasHead,
+      baseRef,
+      changedFiles,
+      untrackedFiles,
+      diffText: diffRes.ok ? diffRes.stdout : '',
+      warnings,
+      error: null,
+    };
+  }
+
+  const untrackedRes = runGit(projectRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
+  const untrackedFiles = untrackedRes.ok ? splitNullLines(untrackedRes.stdout) : [];
+
+  if (hasHead) {
+    const trackedRes = runGit(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', 'HEAD', '--']);
+    const diffRes = runGit(projectRoot, ['diff', 'HEAD', '--']);
+    const trackedFiles = trackedRes.ok ? splitNullLines(trackedRes.stdout) : [];
+    const changedFiles = [...new Set([...trackedFiles, ...untrackedFiles])].sort();
+
+    return {
+      isGitRepo: true,
+      hasHead: true,
+      baseRef: null,
+      changedFiles,
+      untrackedFiles,
+      diffText: diffRes.ok ? diffRes.stdout : '',
+      warnings,
+      error: null,
+    };
+  }
+
+  const stagedNames = runGit(projectRoot, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
+  const unstagedNames = runGit(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
+  const stagedDiff = runGit(projectRoot, ['diff', '--cached', '--']);
+  const unstagedDiff = runGit(projectRoot, ['diff', '--']);
+
+  const changedFiles = [
+    ...new Set([
+      ...(stagedNames.ok ? splitNullLines(stagedNames.stdout) : []),
+      ...(unstagedNames.ok ? splitNullLines(unstagedNames.stdout) : []),
+      ...untrackedFiles,
+    ]),
+  ].sort();
+
+  const diffText = [stagedDiff.ok ? stagedDiff.stdout : '', unstagedDiff.ok ? unstagedDiff.stdout : '']
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    isGitRepo: true,
+    hasHead: false,
+    baseRef: null,
+    changedFiles,
+    untrackedFiles,
+    diffText,
+    warnings,
+    error: null,
+  };
+}
+
+export function inspectUntrackedAntiSlop(projectRoot, untrackedFiles = []) {
+  const failures = [];
+  for (const relFile of untrackedFiles) {
+    if (!isInspectableCodePath(relFile)) continue;
+    const fullPath = path.join(projectRoot, relFile);
+    if (!fs.existsSync(fullPath)) continue;
+    let content;
+    try {
+      content = fs.readFileSync(fullPath, 'utf8');
+    } catch {
+      continue;
+    }
+    const match = content.match(TYPE_EVASION_REGEX);
+    if (match) {
+      failures.push(
+        `anti-slop: type evasion "${match[0]}" detected in ${relFile}. Chained casts through unknown/any violate type safety invariants.`,
+      );
+    }
+  }
+  return failures;
+}
+
+export function resolveTasklessSteps(steps, projectRoot, scripts = {}) {
+  const hasBacklogTasks = fs.existsSync(path.join(projectRoot, 'backlog', 'tasks'));
+
+  return steps.map((step) => {
+    if (step.id === 'validate' && !step.available) {
+      return { ...step, optional: true };
+    }
+
+    if (step.id === 'test') {
+      const isNpmPlaceholder = typeof scripts.test === 'string' && /Error:\s*no test specified/i.test(scripts.test);
+      if (!step.available || isNpmPlaceholder) {
+        return {
+          ...step,
+          available: false,
+          optional: true,
+          runner: isNpmPlaceholder
+            ? () => ({ state: 'skipped', detail: 'npm default test placeholder; no real test script configured' })
+            : undefined,
+        };
+      }
+    }
+
+    if (step.id === 'spec' && !hasBacklogTasks) {
+      return {
+        ...step,
+        available: false,
+        optional: true,
+        runner: () => ({ state: 'skipped', detail: 'standalone mode (no backlog/tasks directory)' }),
+      };
+    }
+
+    return step;
+  });
+}
+
+export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
+  printHeader('QA Gate · diff (standalone)');
+
+  const baseRef = getBaseRef(argv);
+  const runPyramid = !argv.includes('--no-run');
+  const isStrict = argv.includes('--strict');
+  const isForced = argv.includes('--force');
+
+  const diffCtx = collectDiffContext(projectRoot, { baseRef });
+  if (diffCtx.error) {
+    console.log(`  ${c.red('✖')} ${diffCtx.error}\n`);
+    return 2;
+  }
+
+  const scopeLabel = !diffCtx.isGitRepo
+    ? 'Directory scan (non-git)'
+    : diffCtx.baseRef
+      ? `Git diff vs ${diffCtx.baseRef}`
+      : diffCtx.hasHead
+        ? 'Working tree vs HEAD'
+        : 'Staged & untracked (unborn HEAD)';
+
+  console.log(`  ${c.dim('➜')} Root:    ${projectRoot}`);
+  console.log(`    Scope:   ${scopeLabel}`);
+  console.log(`    Changed: ${diffCtx.changedFiles.length} file(s)\n`);
+
+  if (diffCtx.changedFiles.length > 0) {
+    const preview = diffCtx.changedFiles.slice(0, 15);
+    for (const file of preview) {
+      console.log(`    ${c.dim('•')} ${file}`);
+    }
+    if (diffCtx.changedFiles.length > preview.length) {
+      console.log(`    ${c.dim(`... and ${diffCtx.changedFiles.length - preview.length} more`)}`);
+    }
+    console.log('');
+  }
+
+  const failures = [
+    ...inspectDiffText(diffCtx.diffText),
+    ...inspectUntrackedAntiSlop(projectRoot, diffCtx.untrackedFiles),
+  ];
+
+  const health = await checkStructuralHealth(projectRoot, {
+    force: isForced,
+    strict: isStrict,
+  });
+  failures.push(...health.failures);
+
+  const warnings = [...diffCtx.warnings, ...health.warnings];
+  console.log(`  ${c.bold('Diff & structural inspection:')}`);
+  for (const w of warnings) {
+    console.log(`    ${c.yellow('▲')} ${w}`);
+  }
+  if (failures.length) {
+    for (const failure of failures) console.log(`    ${c.red('✖')} ${failure}`);
+  } else {
+    console.log(`    ${c.green('✔')} diff anti-slop and structural health checks passed`);
+  }
+  console.log('');
+
+  let pyramidFailed = false;
+  let pyramidRan = 0;
+
+  if (runPyramid) {
+    const presetIdx = argv.indexOf('--preset');
+    const preset = presetIdx !== -1 && argv[presetIdx + 1] ? argv[presetIdx + 1] : undefined;
+    const baseSteps = resolvePyramid(projectRoot, {
+      autonomous: true,
+      strict: isStrict,
+      preset,
+    });
+    const steps = resolveTasklessSteps(baseSteps, projectRoot, readScripts(projectRoot));
+
+    console.log(`  ${c.bold('Verification pyramid:')}`);
+    const tIdx = argv.indexOf('--timeout');
+    const timeoutMs = tIdx !== -1 && Number(argv[tIdx + 1]) > 0 ? Number(argv[tIdx + 1]) * 1000 : undefined;
+    const execResult = executePyramid(steps, projectRoot, { timeout: timeoutMs });
+    pyramidFailed = execResult.pyramidFailed;
+    pyramidRan = execResult.pyramidRan;
+    for (const { step, outcome } of execResult.outcomes) {
+      if (outcome.state === 'skipped') {
+        console.log(`    ${c.dim('•')} ${step.label}: SKIPPED (${outcome.detail})`);
+      } else if (outcome.state === 'passed') {
+        console.log(`    ${c.green('✔')} ${step.label}`);
+      } else {
+        console.log(`    ${c.red('✖')} ${step.label}: ${outcome.detail}`);
+      }
+    }
+    if (!pyramidRan) console.log(`    ${c.dim('•')} nothing to run: no verification steps were applicable.`);
+    console.log('');
+  }
+
+  const nothingVerified = runPyramid && pyramidRan === 0;
+  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified;
+
+  if (ok && !runPyramid) {
+    console.log(`  ${c.yellow('▲')} DIFF INSPECTION PASSED - standalone checks passed.`);
+    console.log(`    ${c.dim('NOT a full verification: the pyramid did not run. Re-run without --no-run.')}\n`);
+    return 2;
+  }
+
+  if (ok) {
+    console.log(`  ${c.green('✔')} VERIFY PASSED - diff and verification pyramid are green (standalone mode).\n`);
+    return 0;
+  }
+
+  console.log(`  ${c.red('✖')} VERIFY FAILED - standalone verification did not pass.`);
+  if (nothingVerified) {
+    console.log(`    ${c.dim('No verification step could run, so verification cannot pass.')}`);
+  }
+  console.log('');
+  return 1;
+}

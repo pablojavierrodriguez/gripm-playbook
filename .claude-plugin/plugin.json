@@ -1,0 +1,30 @@
+{
+  "name": "gripm-playbook",
+  "version": "2.11.0",
+  "description": "Autonomous multi-agent agile framework with standalone-ready slash commands, role skills, and mechanical quality gates.",
+  "author": {
+    "name": "Pablo Javier Rodriguez",
+    "url": "https://github.com/pablojavierrodriguez"
+  },
+  "homepage": "https://github.com/pablojavierrodriguez/gripm-playbook#readme",
+  "repository": "https://github.com/pablojavierrodriguez/gripm-playbook",
+  "license": "MIT",
+  "keywords": [
+    "agentic",
+    "agile",
+    "multi-agent",
+    "playbook",
+    "skills",
+    "slash-commands",
+    "qa"
+  ],
+  "skills": "./skills",
+  "commands": [
+    "./.claude/commands/discover.md",
+    "./.claude/commands/refine.md",
+    "./.claude/commands/audit-ux.md",
+    "./.claude/commands/audit-health.md",
+    "./.claude/commands/qa-blind.md",
+    "./.claude/commands/ship.md"
+  ]
+}

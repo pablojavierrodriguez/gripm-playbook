@@ -1,13 +1,20 @@
 ---
 id: PLAY-075
 title: "Desacople de skills core para ejecucion Standalone sin requerir backlog-tasks ni gripm-board"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["skills", "standalone", "architecture", "epic-1-open-skills"]
-dependencies: ["PLAY-074"]
+labels:
+  - "skills"
+  - "standalone"
+  - "architecture"
+  - "epic-1-open-skills"
+dependencies:
+  - "PLAY-074"
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -29,10 +36,10 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 All 7 core `SKILL.md` files explicitly separate Standalone Mode rules (zero dependency on `backlog/tasks/` or `STATE_MACHINE.md`) from Tracked Mode rules.
-- [ ] #2 In Standalone Mode, `qa-auditor` and `principal-engineer` can execute the Verification Pyramid and blind git diff audit without requiring a `TASK-ID` argument.
-- [ ] #3 `scripts/gate-qa.mjs` supports a taskless diff/pyramid verification flag (e.g. `npx playbook gate --diff` or `npx playbook verify`) for repositories without `backlog/tasks/`.
-- [ ] #4 Tests cover taskless verification and standalone skill validation; `npm run check:all` passes.
+- [x] #1 All 7 core `SKILL.md` files explicitly separate Standalone Mode rules (zero dependency on `backlog/tasks/` or `STATE_MACHINE.md`) from Tracked Mode rules.
+- [x] #2 In Standalone Mode, `qa-auditor` and `principal-engineer` can execute the Verification Pyramid and blind git diff audit without requiring a `TASK-ID` argument.
+- [x] #3 `scripts/gate-qa.mjs` supports a taskless diff/pyramid verification flag (e.g. `npx playbook gate --diff` or `npx playbook verify`) for repositories without `backlog/tasks/`.
+- [x] #4 Tests cover taskless verification and standalone skill validation; `npm run check:all` passes.
 <!-- AC:END -->
 
 ## Implementation Plan

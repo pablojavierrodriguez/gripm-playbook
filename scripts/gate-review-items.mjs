@@ -29,8 +29,18 @@ import { readFrontmatter } from './gate-qa.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
+function isPlaybookPackageDir(dir) {
+  try {
+    const pkgPath = path.join(dir, 'package.json');
+    return fs.existsSync(path.join(dir, '.playbook-manifest.json'))
+      && fs.existsSync(pkgPath)
+      && JSON.parse(fs.readFileSync(pkgPath, 'utf8')).name === '@gripm/playbook';
+  } catch {
+    return false;
+  }
+}
+
 function resolveRoot() {
-  if (process.env.GRIPM_ROOT) return path.resolve(process.env.GRIPM_ROOT);
   for (let i = 2; i < process.argv.length; i++) {
     if ((process.argv[i] === '--root' || process.argv[i] === '--cwd') && process.argv[i + 1]) {
       return path.resolve(process.argv[i + 1]);
@@ -38,13 +48,20 @@ function resolveRoot() {
     if (process.argv[i].startsWith('--root=')) return path.resolve(process.argv[i].split('=')[1]);
     if (process.argv[i].startsWith('--cwd=')) return path.resolve(process.argv[i].split('=')[1]);
   }
+  if (process.env.GRIPM_ROOT) return path.resolve(process.env.GRIPM_ROOT);
   const isInNodeModules = SCRIPT_DIR.split(path.sep).includes('node_modules');
   const scriptParent = path.resolve(SCRIPT_DIR, '..');
-  if (isInNodeModules) return process.cwd();
+  const cwd = process.cwd();
+  if (isInNodeModules) return cwd;
+  const relCwd = path.relative(scriptParent, cwd);
+  const cwdIsOutside = relCwd.startsWith('..') || path.isAbsolute(relCwd);
+  if (isPlaybookPackageDir(scriptParent) && cwdIsOutside && !isPlaybookPackageDir(cwd)) {
+    return cwd;
+  }
   if (fs.existsSync(path.join(scriptParent, 'backlog', 'tasks'))) {
     return scriptParent;
   }
-  return process.cwd();
+  return cwd;
 }
 
 const ROOT = resolveRoot();
@@ -55,8 +72,29 @@ const GATE = fs.existsSync(LOCAL_GATE) ? LOCAL_GATE : path.join(SCRIPT_DIR, 'gat
 const statusOf = (content) => readFrontmatter(content)?.status;
 
 function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log('Usage: npx -y @gripm/playbook review [--strict] [--json|--format json] [--root <dir>]');
+    return 0;
+  }
+
+  const formatJson = args.includes('--json')
+    || args.includes('--format=json')
+    || (args.includes('--format') && args[args.indexOf('--format') + 1] === 'json');
+
   if (!fs.existsSync(TASKS_DIR)) {
-    console.log('No backlog/tasks directory; nothing to gate.');
+    if (formatJson) {
+      console.log(JSON.stringify({
+        root: ROOT,
+        tasksDirExists: false,
+        items: [],
+        failed: 0,
+        passed: true,
+        message: 'No backlog/tasks directory; nothing to gate.',
+      }, null, 2));
+    } else {
+      console.log('No backlog/tasks directory; nothing to gate. Run "npx -y @gripm/playbook verify" (or "gate --diff") for taskless verification.');
+    }
     return 0;
   }
 
@@ -67,14 +105,28 @@ function main() {
     .filter(({ file }) => statusOf(fs.readFileSync(file, 'utf8')) === 'review');
 
   if (!reviewItems.length) {
-    console.log('No items in review; nothing to gate.');
+    if (formatJson) {
+      console.log(JSON.stringify({
+        root: ROOT,
+        tasksDirExists: true,
+        items: [],
+        failed: 0,
+        passed: true,
+        message: 'No items in review; nothing to gate.',
+      }, null, 2));
+    } else {
+      console.log('No items in review; nothing to gate.');
+    }
     return 0;
   }
 
-  console.log(`Gating ${reviewItems.length} item(s) in review...\n`);
+  if (!formatJson) {
+    console.log(`Gating ${reviewItems.length} item(s) in review...\n`);
+  }
 
   let failed = 0;
-  const extraFlags = process.argv.includes('--strict') ? ['--strict'] : [];
+  const extraFlags = args.includes('--strict') ? ['--strict'] : [];
+  const itemResults = [];
   for (const { name, file } of reviewItems) {
     const result = spawnSync(process.execPath, [GATE, file, '--no-run', '--root', ROOT, ...extraFlags], {
       encoding: 'utf8',
@@ -83,19 +135,40 @@ function main() {
     });
     const code = result.status;
     const detail = `${result.stdout || ''}${result.stderr || ''}`;
+    const passed = code === 2;
+    if (!passed) failed += 1;
 
-    if (code === 2) {
-      console.log(`  ok    ${name}`);
-      for (const line of detail.split('\n').filter((l) => l.includes('▲'))) {
-        console.log(`        ${line.trim()}`);
-      }
-    } else {
-      failed += 1;
-      console.log(`  FAIL  ${name} (exit ${code})`);
-      for (const line of detail.split('\n').filter((l) => l.includes('✖') || l.includes('❌'))) {
-        console.log(`        ${line.trim()}`);
+    itemResults.push({
+      file: name,
+      passed,
+      exitCode: code,
+      findings: detail.split('\n').filter((l) => l.includes('✖') || l.includes('❌')).map((l) => l.trim()),
+    });
+
+    if (!formatJson) {
+      if (passed) {
+        console.log(`  ok    ${name}`);
+        for (const line of detail.split('\n').filter((l) => l.includes('▲'))) {
+          console.log(`        ${line.trim()}`);
+        }
+      } else {
+        console.log(`  FAIL  ${name} (exit ${code})`);
+        for (const line of detail.split('\n').filter((l) => l.includes('✖') || l.includes('❌'))) {
+          console.log(`        ${line.trim()}`);
+        }
       }
     }
+  }
+
+  if (formatJson) {
+    console.log(JSON.stringify({
+      root: ROOT,
+      tasksDirExists: true,
+      items: itemResults,
+      failed,
+      passed: failed === 0,
+    }, null, 2));
+    return failed ? 1 : 0;
   }
 
   console.log('');

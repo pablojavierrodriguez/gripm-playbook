@@ -1,13 +1,21 @@
 ---
 id: PLAY-082
 title: "Empaquetado portable de audit-ux audit-repo y check-loc para ejecucion desde skills-sh"
-status: draft
+status: ready
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
-labels: ["cli", "skills-sh", "static-analysis", "epic-5-marketplace-growth"]
-dependencies: ["PLAY-074", "PLAY-076"]
+updated_date: '2026-11-15'
+labels:
+  - "cli"
+  - "skills-sh"
+  - "static-analysis"
+  - "epic-5-marketplace-growth"
+dependencies:
+  - "PLAY-074"
+  - "PLAY-076"
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -26,9 +34,9 @@ Gripm Playbook's strongest differentiator over pure-prompt repositories (`gentle
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `scripts/sync-playbook.mjs` and bin entry points support direct zero-install execution via `npx -y @gripm/playbook <subcommand>` (`audit`, `audit-repo`, `check-loc`, `gate`, `review`).
-- [ ] #2 `code-level-ux-auditor`, `principal-engineer`, and `qa-auditor` `SKILL.md` document zero-install `npx -y @gripm/playbook` commands that work in any repository without prior `init`.
-- [ ] #3 CLI router tests verify all subcommands (`audit`, `audit-repo`, `check-loc`, `gate`, `review`) invoked through the main entry point; `npm run check:all` passes.
+- [x] #1 `scripts/sync-playbook.mjs` and bin entry points support direct zero-install execution via `npx -y @gripm/playbook <subcommand>` (`audit`, `audit-repo`, `check-loc`, `gate`, `review`).
+- [x] #2 `code-level-ux-auditor`, `principal-engineer`, and `qa-auditor` `SKILL.md` document zero-install `npx -y @gripm/playbook` commands that work in any repository without prior `init`.
+- [x] #3 CLI router tests verify all subcommands (`audit`, `audit-repo`, `check-loc`, `gate`, `review`) invoked through the main entry point; `npm run check:all` passes.
 <!-- AC:END -->
 
 ## Implementation Plan

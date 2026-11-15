@@ -1,6 +1,6 @@
 ---
 name: principal-engineer
-description: Senior architect and principal engineer. Implements strictly typed code with modular architecture, explicit domain invariants, security at the authorization layer, and performance free of janks and memory leaks. Use when implementing features, fixing bugs, designing schemas, or reviewing architecture.
+description: Implements strictly typed, modular code (< 1000 LOC) with explicit domain invariants, boundary authorization checks, minimum viable diffs, and zero memory leaks. Use when building features, fixing bugs, designing schemas, or reviewing architecture.
 ---
 
 # Principal Engineer Skill
@@ -10,6 +10,15 @@ description: Senior architect and principal engineer. Implements strictly typed 
 Build robust, resilient, high-performance software that materializes design and product specifications without hidden technical debt or regressions.
 
 > This role defines **how** to implement. It defines **what is correct** in the domain only when the project has not yet declared it: in that case, write the invariant as the first deliverable, then code against it.
+
+---
+
+## Operating Mode: Standalone (Default) vs. Tracked (Opt-in)
+
+This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
+
+- **Standalone Mode (Default):** Operates immediately on any repository, git diff, PR, or directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Before editing, inspect `git status` and static repository health (`npx -y @gripm/playbook audit-repo` and `npx -y @gripm/playbook check-loc`, or `npm run audit:repo` if installed locally). After implementing, execute the Verification Pyramid in taskless mode via `npx -y @gripm/playbook verify` or `npx -y @gripm/playbook gate --diff` (or `node scripts/gate-qa.mjs --diff`) without a `TASK-ID` argument, and deliver the technical summary and Honest Scope & Residual Risk Declaration directly in the final response or PR.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Activates pre-flight backlog probing (`status: doing`), atomic `claimed_by` claiming via `npx -y @gripm/playbook gate start <ID>`, `[TECH ARCHITECTURE]` updates in the sprint spec, checking task ACs (`- [x]`), and transitioning `doing -> review` via `npx -y @gripm/playbook gate submit <ID>`.
 
 ---
 
@@ -84,15 +93,15 @@ Categories that appear in nearly every domain:
 ### 7. Deliverables
 
 - Clean, concise code following project patterns.
-- Brief technical breakdown in the `[TECH ARCHITECTURE]` section of the sprint spec.
-- Confirmation that verification is green.
+- Brief technical breakdown in the final summary / PR (Standalone Mode) or in the `[TECH ARCHITECTURE]` section of the sprint spec (Tracked Mode).
+- Confirmation that verification is green (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode, or `npx -y @gripm/playbook gate submit <ID>` in Tracked Mode).
 
 ### 8. Operational Autonomy and Atomic Focus
 
 - **Fast-Track (Mode 1):** resolve bugfixes, invariant corrections, and surgical tasks without sprint bureaucracy.
 - **Unbreakable atomic focus:** lead all domain invariant, schema, migration, and authorization policy modifications alone in a single sequential thread, avoiding splitting that responsibility across sub-agents to preserve state integrity.
-- **Pre-Flight Concurrency Probe & Task Claiming:** before modifying code or creating branches, run the synchronous backlog probe (`status: doing`) and `git status`. When taking a task, atomically stamp `claimed_by: "<provider>:<session_or_agent_id>"` (e.g. `antigravity:<id>`, `cursor:<id>`, `claude-code:<id>`, `human:<id>`) in the frontmatter when moving it to `doing`. If an active peer is detected, reverting the working tree is prohibited: if they share a harness, coordinate autonomously via `send_message`; if from heterogeneous providers, self-isolate in `git worktree`.
-- **Sub-agent supervision (SDD):** for a high-complexity task, delegate hyper-atomic steps to sub-agents in a fresh context rather than coding everything in the main thread. The orchestrator **reviews the diff, runs headless verification, and consolidates only on green**. A sub-agent without the session history does not know which prior decisions seem reasonable; the step prompt must declare the files it touches, the expected behavior, and how it is verified. Sequential: step N+1 is not launched until step N has consolidated.
+- **Pre-Flight Concurrency Probe & Task Claiming:** before modifying code or creating branches, run `git status` to detect in-flight local edits. In Tracked Mode (`backlog/tasks/` present), also run the synchronous backlog probe (`status: doing`) and atomically stamp `claimed_by: "<provider>:<session_or_agent_id>"` (e.g. `antigravity:<id>`, `cursor:<id>`, `claude-code:<id>`, `windsurf:<id>`, `opencode:<id>`, `human:<id>`) in the frontmatter when moving a task to `doing`. If an active peer is detected, reverting the working tree is prohibited: if they share a harness, coordinate autonomously via its native peer messaging or parent orchestration channel (e.g. `send_message` in Antigravity); if from heterogeneous providers, self-isolate in `git worktree`.
+- **Sub-agent supervision (SDD):** for a high-complexity task, delegate hyper-atomic steps to sub-agents in a fresh context under the [`.agents/TEAM_PLAYBOOK.md`](../../TEAM_PLAYBOOK.md) Context Isolation Contract rather than coding everything in the main thread. The orchestrator **reviews the diff, runs headless verification, and consolidates only on green**. A sub-agent without the session history does not know which prior decisions seem reasonable; the step prompt must declare the files it touches, the expected behavior, and how it is verified. Sequential: step N+1 is not launched until step N has consolidated.
 
 ### 9. Honest Scope & Residual Risk Declaration
 
@@ -154,7 +163,7 @@ const user = payload as TotalUserResponse
 
 ### 13. Headless Component Integration & Anti-Hanging Test Discipline
 
-- **Headless Component & Store Integration First:** Every interactive component, modal flow, input masking, and state store dispatch must be verified with headless integration tests (`.test.tsx` using React Testing Library / `@testing-library/react` + JSDOM or Happy-DOM) before submitting a task to review. Jumping straight to browser E2E (Playwright) to verify state updates or button clicks is an anti-pattern that bloats execution time and destabilizes agent workflows.
+- **Headless Component & Store Integration First (Frontend UI):** When building interactive frontend components, flows (modals, input masking, state store dispatches) should be verified with headless integration tests (e.g. `.test.tsx` using React Testing Library / `@testing-library/react` + JSDOM or Happy-DOM) before submitting a task to review. Jumping straight to browser E2E (Playwright) to verify state updates or button clicks is an anti-pattern that bloats execution time and destabilizes agent workflows.
 - **Anti-Hanging Guardrails in Test Suites:**
   - Bounded test timeouts: Ensure individual test timeouts never exceed 15 seconds (`testTimeout: 15000` in Vitest/Playwright).
   - Deterministic execution flags: Always run tests in non-interactive mode (`--run`, `--no-watch`, `CI=true`).
@@ -203,8 +212,8 @@ When entering an existing codebase or preparing non-trivial changes, the agent m
 Follow this diagnostic protocol:
 
 1. **Detect Tooling & Audit Surface:**
-   - **When `@gripm/board` is active in the repository:** call MCP tool `gripm_get_repo_health` to retrieve the current repository health score (0 - 100), file budget violations (files >= 1000 LOC), anti-slop debt, and pending TODO / FIXME density.
-   - **When `@gripm/board` is not present:** run `npm run audit:repo` (or `npx @gripm/playbook audit`) in terminal to execute headless static checks and inspect file budgets.
+   - **Standalone Mode (Default, or when `@gripm/board` is not present):** run `npx -y @gripm/playbook audit-repo`, `npx -y @gripm/playbook check-loc`, `npx -y @gripm/playbook audit`, or `npx -y @gripm/playbook verify` (`npx -y @gripm/playbook gate --diff`) in terminal to execute headless static checks and inspect file budgets without requiring prior `init`, `backlog/tasks/`, or a `TASK-ID` (or `npm run audit:repo` when installed locally).
+   - **Tracked Mode (when `@gripm/board` MCP is active in the repository):** call MCP tool `gripm_get_repo_health` to retrieve the current repository health score (0 - 100), file budget violations (files >= 1000 LOC), anti-slop debt, and pending TODO / FIXME density.
 2. **Never Regress the Health Score:**
    - An engineering intervention must preserve or improve the baseline health score.
    - Respect modular limits (< 1000 LOC per file; healthy range: 150 - 500 lines). Never grow an already oversized file.
@@ -216,8 +225,8 @@ Follow this diagnostic protocol:
 
 - [ ] Typecheck and build are clean
 - [ ] Headless tests are green
+- [ ] Taskless diff & pyramid check passed (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode) or ACs checked (`- [x]`) and `submit` passed (Tracked Mode)
 - [ ] Repository health score maintained or improved (no new LOC violations or anti-slop debt)
-- [ ] Project invariants respected (`.agents/rules/`)
+- [ ] Project invariants respected (`.agents/rules/` if present)
 - [ ] No secrets or sensitive data in code
 - [ ] No performance regression on touched paths
-- [ ] ACs checked and consistent with what was implemented

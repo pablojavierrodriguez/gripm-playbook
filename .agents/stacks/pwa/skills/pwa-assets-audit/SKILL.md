@@ -1,6 +1,6 @@
 ---
 name: pwa-assets-audit
-description: Auditoría y validación de consistencia de la PWA (Progressive Web App). Usar al modificar manifest.webmanifest, íconos de la app, service worker o configuraciones de instalación móvil.
+description: Audits and validates Progressive Web App (PWA) consistency across manifest.webmanifest, app icons, maskable assets, service workers, and install prompts. Use when creating or modifying PWA manifests, icons, service workers, or mobile install config.
 ---
 
 # PWA Assets & Manifest Audit

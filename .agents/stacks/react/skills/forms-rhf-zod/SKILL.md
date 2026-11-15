@@ -1,6 +1,6 @@
 ---
 name: forms-rhf-zod
-description: Best practices and patterns for forms using React Hook Form + Zod: schema validation, controlled inputs, error handling, Radix UI integration, and localized numeric formatting.
+description: Best practices for forms with React Hook Form and Zod covering schema validation, controlled inputs, error handling, Radix UI integration, and localized numeric formatting. Use when building or reviewing React forms, inputs, or validation schemas.
 ---
 
 # Forms: React Hook Form + Zod

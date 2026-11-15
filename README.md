@@ -11,9 +11,30 @@ One command configures your repository. Work scales dynamically from surgical bu
 
 ---
 
-## Quickstart
+## Quickstart - Three Ways to Adopt
 
-Initialize the playbook in any repository:
+Choose the level of adoption that fits your workflow - from a single skill to full repository governance:
+
+### 1. Granular Skill Install (`skills.sh`)
+
+Install any of the 17 standalone skills directly into your agent workspace with zero repository scaffolding:
+
+```bash
+npx skills add pablojavierrodriguez/gripm-playbook
+```
+
+### 2. Claude Code Plugin Marketplace
+
+Install all 17 skills and 6 actionable slash commands (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) natively inside Claude Code:
+
+```text
+/plugin marketplace add pablojavierrodriguez/gripm-playbook
+/plugin install gripm-playbook@gripm-playbook
+```
+
+### 3. Full or Lite Repository Governance (`init`) + Zero-Install Gates
+
+Configure progressive governance (`lite`, `standard`, or `strict` tiers across 7 harness adapters: Antigravity, Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode, and clean-session fallback):
 
 ```bash
 npx @gripm/playbook init
@@ -21,11 +42,22 @@ npx @gripm/playbook init
 
 ```text
   gripm · Playbook Onboarding
-  ✔ Detected stack: react (Next.js + Tailwind + Zod)
-  ✔ Installed 7 core skills + 3 react stack skills (.agents/)
-  ✔ Configured package CLI gates (playbook gate, audit, audit-repo, check-loc)
-  ✔ Configured native harness adapters (AGENTS.md, CLAUDE.md, .cursor/rules/)
+  ✔ Selected tier: lite | standard | strict
+  ✔ Detected stack: react, nextjs, typescript-strict (or any of 8 stack packs)
+  ✔ Installed 7 core skills + stack skills (.agents/) + 6 slash commands
+  ✔ Configured package CLI gates (playbook gate, verify, audit, audit-repo, check-loc)
+  ✔ Configured native harness adapters (AGENTS.md, CLAUDE.md, .cursor/rules/, .github/, .windsurf/, opencode.json)
   ✔ Recorded sha256 baseline in .gripm/playbook-lock.json
+```
+
+Run static UX, repo health, modularity, and verification gates on any repo with zero permanent install:
+
+```bash
+npx -y @gripm/playbook audit        # Static UX & accessibility audit (UX-001 to UX-020 by profile)
+npx -y @gripm/playbook audit-repo   # Multi-stack codebase health, LOC budget & anti-slop score
+npx -y @gripm/playbook check-loc    # File modularity & 1000 LOC ceiling check
+npx -y @gripm/playbook verify       # Taskless diff & Verification Pyramid (Standalone Mode)
+npx -y @gripm/playbook gate --diff  # Mechanical diff gate against --base <branch>
 ```
 
 Keep an existing installation up to date without overwriting local customizations:
@@ -33,6 +65,14 @@ Keep an existing installation up to date without overwriting local customization
 ```bash
 npx @gripm/playbook sync
 ```
+
+### Catalog Summary
+
+- **17 Skills** ([`skills/`](skills)): 7 stack-agnostic core role skills + 10 specialized stack skills, discoverable via [`llms.txt`](llms.txt) and `skills.sh`.
+- **8 Optional Stack Packs** ([`.agents/stacks/`](.agents/stacks)): `react`, `nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`, `mobile`, `pwa`.
+- **6 Actionable Slash Commands** ([`.claude/commands/`](.claude/commands)): `/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship` (dual-mode: Standalone default and Tracked opt-in).
+- **3 Progressive Governance Tiers:** `lite` (zero backlog paperwork), `standard` (pragmatic `backlog/tasks/` + `gate-qa`), `strict` (enterprise `--strict` gates + `dev -> main` release flow).
+- **7 Harness Adapters:** Antigravity (`AGENTS.md`), Claude Code (`CLAUDE.md`, `.claude/agents/`, `.claude/commands/`), Cursor (`.cursor/rules/*.mdc`), VS Code Copilot (`.github/copilot-instructions.md`), Windsurf (`.windsurf/rules/` + `.windsurf/workflows/`), OpenCode (`opencode.json`), plus `--harnesses none` / clean-session fallback.
 
 ---
 
@@ -103,34 +143,40 @@ Enforced by CI (`npm run validate`) to contain zero references to specific frame
 | [`product-designer`](.agents/skills/product-designer/SKILL.md) | Interface Architecture | Semantic tokens, >= 44x44px touch targets, 7 interactive states, Purpose Test |
 | [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) | Systems Engineering | Modularity (< 1000 LOC ceiling), minimum viable diff, blast-radius mapping |
 | [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) | Release Certification | Verification Pyramid execution, blind diff audit, exclusive `review ➔ ready` authority |
-| [`code-level-ux-auditor`](.agents/skills/code-level-ux-auditor/SKILL.md) | Static UX Analysis | 17 declarative AST/source signatures via the zero-dependency `audit-ux` engine |
+| [`code-level-ux-auditor`](.agents/skills/code-level-ux-auditor/SKILL.md) | Static UX Analysis | 20 declarative AST/source signatures via the zero-dependency `audit-ux` engine |
 | [`release-management`](.agents/skills/release-management/SKILL.md) | Release Lifecycle | 6-phase release protocol, SemVer 2.0 calculation, user-facing notes, `ready ➔ done` reconciliation |
 
-### Optional Stack Packs
+### Optional Stack Packs (8 Packs, 10 Skills)
 
-Installed automatically during `init` or on demand via `npx @gripm/playbook sync --stack <name>`:
+Installed automatically by stack detection during `init` or on demand via `npx @gripm/playbook sync --stack <name>`:
 
-- **`react`** - `forms-rhf-zod` (controlled inputs, schema validation), `ui-radix-tailwind` (accessible primitives, focus management), `recharts-reporting` (responsive data visualization).
-- **`mobile`** - `mobile-ux-design` (viewport safety, gesture collision prevention, virtual keyboard handling).
-- **`pwa`** - `pwa-assets-audit` (manifest integrity, maskable icons, service worker lifecycle).
+- **[`react`](.agents/stacks/react/STACK.md)** - `forms-rhf-zod` (controlled inputs, schema validation), `ui-radix-tailwind` (accessible primitives, focus management), `recharts-reporting` (responsive data visualization).
+- **[`nextjs`](.agents/stacks/nextjs/STACK.md)** - `nextjs-app-router` (RSC vs Client boundaries, parallel fetching, caching/revalidation, bundle hygiene).
+- **[`typescript-strict`](.agents/stacks/typescript-strict/STACK.md)** - `typescript-strict` (strict compiler posture, boundary schema parsing, union narrowing, zero type evasion).
+- **[`node-api`](.agents/stacks/node-api/STACK.md)** - `node-api` (Fastify/Express/NestJS/Hono boundary validation, idempotency keys, RFC 7807 errors, graceful shutdown).
+- **[`testing`](.agents/stacks/testing/STACK.md)** - `testing-patterns` (Vitest/Jest/RTL user-event integration, Playwright hit-testing, deterministic timeouts, zero hanging handles).
+- **[`python-api`](.agents/stacks/python-api/STACK.md)** - `python-api` (FastAPI + Pydantic v2 boundary models, strict mypy/pyright hints, async I/O safety, pytest + httpx).
+- **[`mobile`](.agents/stacks/mobile/STACK.md)** - `mobile-ux-design` (viewport safety, BottomNav reachability, gesture collision prevention, virtual keyboard handling).
+- **[`pwa`](.agents/stacks/pwa/STACK.md)** - `pwa-assets-audit` (manifest integrity, maskable icons, service worker lifecycle).
 
 ---
 
 ## CLI & Mechanical Gates
 
-All tools run on Node.js (`>= 18`) with zero external runtime dependencies. Consumer repositories invoke commands directly through `@gripm/playbook` binaries (Zero-Clutter architecture - no copied `scripts/` files in your repo):
+All tools run on Node.js (`>= 18`) with zero external runtime dependencies. Consumer repositories invoke commands directly through `@gripm/playbook` binaries or `npx -y @gripm/playbook <cmd>` (Zero-Clutter architecture - no copied `scripts/` files in your repo):
 
 | Command | Purpose |
 | :--- | :--- |
-| `npx @gripm/playbook init` | Interactive onboarding wizard, stack detector, and multi-harness adapter generator |
+| `npx @gripm/playbook init` | Interactive onboarding wizard, stack detector, governance tier (`lite`/`standard`/`strict`), and 7 harness adapters |
 | `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization tracking and rollback backups |
-| `npx playbook gate <ID>` | Mechanical transition gate (`start`, `submit` with preventive LOC check, `unblock`, and `review ➔ ready` certification) |
-| `npx playbook audit` | Static UX & accessibility auditor (`--strict`, `--format json`, `--rule UX-NNN`, `--update-baseline`) |
-| `npx playbook audit-repo` | Multi-stack repository health & anti-slop diagnostic engine (`--strict`, `--format json`, `--quiet`) |
-| `npx playbook check-loc` | Modularity monitor flagging files approaching the 500 LOC warning or 1000 LOC ceiling |
-| `npx playbook commit-msg` | Conventional Commits validator enforcing imperative English commit titles and bodies |
-| `npx playbook extract-notes` | Agnostic release notes extractor (`CHANGELOG.md` / `releases.json`) with Anti-Em-Dash sanitization |
-| `npx playbook review` | CI gate verifying that every task currently in `review` satisfies the executable QA gate |
+| `npx -y @gripm/playbook verify` | Taskless diff & Verification Pyramid execution in Standalone Mode |
+| `npx -y @gripm/playbook gate <ID>` | Mechanical transition gate (`start`, `submit` with preventive LOC check, `unblock`, `--diff`, and `review -> ready`) |
+| `npx -y @gripm/playbook audit` | Static UX & accessibility auditor (`--strict`, `--format json`, `--rule UX-NNN`, `--update-baseline`) |
+| `npx -y @gripm/playbook audit-repo` | Multi-stack repository health & anti-slop diagnostic engine (`--strict`, `--format json`, `--quiet`) |
+| `npx -y @gripm/playbook check-loc` | Modularity monitor flagging files approaching the 500 LOC warning or 1000 LOC ceiling |
+| `npx -y @gripm/playbook commit-msg` | Conventional Commits validator enforcing commit format and configurable language rules |
+| `npx -y @gripm/playbook extract-notes` | Agnostic release notes extractor (`CHANGELOG.md` / `releases.json`) with Anti-Em-Dash sanitization |
+| `npx -y @gripm/playbook review` | CI gate verifying that every task currently in `review` satisfies the executable QA gate |
 
 <details>
 <summary><strong>Non-Destructive Sync & Customization Protection</strong></summary>
@@ -146,7 +192,7 @@ Upgrading the framework never overwrites human-authored instructions or local sk
 <details>
 <summary><strong>Static UX Auditor & Custom AST Rules (<code>.uxaudit.json</code>)</strong></summary>
 
-The static UX engine scans source files against 17 built-in signatures (`UX-001` through `UX-017`, covering decimal comma blockers, sub-44px touch targets, fixed bottom occlusion, missing icon button labels, layout jank, viewport zoom locks, blocking dialogs, and mobile modal compositor collisions).
+The static UX engine scans source files against 20 built-in signatures (`UX-001` through `UX-020` across `web-core`, `mobile-shell`, and `editorial-hygiene` profiles, covering decimal comma blockers, sub-44px touch targets, fixed bottom occlusion, missing icon button labels, layout jank, viewport zoom locks, blocking dialogs, mobile modal compositor collisions, and portal stacking traps).
 
 Configure exclusions, disable specific signatures, or attach project-specific rules in `.uxaudit.json`:
 
@@ -197,7 +243,7 @@ Every change is validated in strict order of execution cost, with a 2-minute ant
 2. **Headless Test Suite (`npm test`):** Fast unit and component integration tests with zero browser overhead.
 3. **Spec & Backlog Gate (`npx playbook review`):** Mechanical verification of acceptance criteria and dependencies (plus preventive LOC budget checks on `submit`).
 4. **File Budget & Modularity (`npx playbook check-loc`):** Guard against monolithic God-Files (< 1000 LOC).
-5. **Static UX Audit (`npx playbook audit --strict`):** Automated verification of the 17 UX and accessibility signatures.
+5. **Static UX Audit (`npx playbook audit --strict`):** Automated verification of all 20 UX and accessibility signatures across active profiles.
 6. **Production Build (`npm run build`):** Clean compilation verification when applicable.
 
 > [!IMPORTANT]
@@ -238,7 +284,8 @@ When a retrospective identifies a technical gotcha or defect:
 
 ## Documentation & Ecosystem
 
-- **[Team Playbook & Role Matrix](.agents/TEAM_PLAYBOOK.md)** - Handoff contracts, sub-agent dispatch rules, and parallel `git worktree` recipes.
+- **[Agent Index (llms.txt)](llms.txt)** - Machine-readable catalog of all 17 skills, 6 slash commands, 8 stack packs, and zero-install CLI gates.
+- **[Team Playbook & Role Matrix](.agents/TEAM_PLAYBOOK.md)** - Handoff contracts, Context Isolation Contract, 7 harness mappings, and parallel `git worktree` recipes.
 - **[Delivery State Machine](.agents/STATE_MACHINE.md)** - Canonical status vocabulary, transition guards, and production invariants.
 - **[Git Workflow & Concurrency](.agents/rules/git-workflow.md)** - Commit discipline, peer discovery (`claimed_by`), and release ceremony.
 - **[CI Release Template](templates/ci-release-template.yml)** - Reusable idempotent GitHub Actions workflow for npm provenance publish and GitHub Releases.

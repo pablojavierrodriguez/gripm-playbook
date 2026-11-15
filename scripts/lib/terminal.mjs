@@ -27,6 +27,30 @@ export function printHeader(title) {
   console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} ${title}\n`);
 }
 
+export function printSyncSummary({
+  stats, protectedFiles, orphans, ref, isDryRun, budgetRemaining, historyBudget,
+}) {
+  console.log(`\n  ${c.bold('Summary')}\n    ${c.dim('created:')}    ${stats.created}\n    ${c.dim('updated:')}    ${stats.updated}\n    ${c.dim('unchanged:')}  ${stats.unchanged}`);
+  if (stats.adopted) console.log(`    ${c.dim('adopted:')}    ${stats.adopted}`);
+  if (stats.recognizedCanonical) console.log(`    ${c.dim('canonical:')}  ${stats.recognizedCanonical} ${c.dim('(older revision recognized, updated forward)')}`);
+  console.log(`    ${c.dim('protected:')}  ${stats.protected ? c.yellow(stats.protected) : 0}${stats.protected ? c.dim(' (local modifications kept)') : ''}`);
+  if (stats.missingUpstream) console.log(`    ${c.dim('missing:')}    ${c.yellow(stats.missingUpstream)} ${c.dim(`(not found upstream at ${ref})`)}`);
+  if (budgetRemaining < historyBudget) console.log(`    ${c.dim('note:')}       ${c.dim(`provenance lookups used ${historyBudget - budgetRemaining}/${historyBudget} requests`)}`);
+
+  if (protectedFiles.length) {
+    console.log(`\n  ${c.dim('Files with local changes (protected in .gripm/playbook-lock.json):')}\n${protectedFiles.map((f) => `    ${c.yellow('•')} ${f}`).join('\n')}\n\n  ${c.dim('Re-run with --force to replace them, or --adopt to accept them as baseline.')}`);
+  }
+  if (orphans.length) {
+    console.log(`\n  ${c.yellow('▲')}  ${c.yellow('Obsolete customized framework files retained in .agents/:')}\n${orphans.map((f) => `    ${c.dim('•')} ${f}`).join('\n')}\n  ${c.dim('Review and remove them if no longer needed.')}`);
+  }
+  if (orphans.length || (!isDryRun && protectedFiles.length) || stats.missingUpstream) {
+    if (stats.missingUpstream) console.log(`\n  ${c.yellow('▲')}  Completed with warnings.\n`);
+    process.exitCode = 1;
+  } else {
+    console.log(`\n  ${c.green('✔')}  ${c.green('Project now carries the canonical framework layer')} ${c.dim(`(${ref})`)}.\n`);
+  }
+}
+
 /** Reads one line from stdin. Resolves `null` on EOF. */
 function readLine() {
   return new Promise((resolve) => {

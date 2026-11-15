@@ -22,21 +22,42 @@ The user never has to manually specify when to trigger a sprint or which sub-age
 
 ## 🤖 Sub-Agent Context Isolation & Handoff Contracts
 
-A single LLM thread that writes code and then "pretends" to be the QA Auditor in the same context window suffers from **confirmation bias**: it inherits its own assumptions, excuses, and blind spots. To eliminate roleplay theatre, this framework enforces **Context Isolation via Sub-Agents (`invoke_subagent`)**:
+A single LLM thread that writes code and then "pretends" to be the QA Auditor in the same context window suffers from **confirmation bias**: it inherits its own assumptions, excuses, and blind spots. To eliminate roleplay theatre, this framework enforces the **Harness-Agnostic Context Isolation Contract**:
 
 > **"Orchestrate from the hub; isolate execution and verification in clean sub-agent contexts."**
 
+### Context Isolation Contract
+
+Every delegated specialist execution MUST satisfy three invariants regardless of the active AI harness:
+1. **Clean Input Context:** The delegated role runs in a fresh context window or isolated session, receiving only its Handoff Contract payload (no implementation excuses or conversational rationalization).
+2. **Scoped Write Authority & Worktree Isolation:** Read-only roles (`market-researcher`, `qa-auditor`) never edit application source code; mutating roles (`principal-engineer`) execute sequentially on shared files or isolate in a dedicated `git worktree` (or native workspace share) when working in parallel on disjoint areas.
+3. **Blind Verification Boundary:** The thread or sub-agent that authored code NEVER certifies its own work (`review` ➔ `ready` or standalone `[ APPROVED ]`). Certification requires both the mechanical gate (`npx playbook gate <ID>` / `npx playbook verify`) and a blind semantic diff audit in an independent context.
+
 ### 📋 Mandatory Sub-Agent Handoff Matrix
 
-When the host `pm-orchestrator` delegates to a specialist via `invoke_subagent`, the sub-agent runs in a **fresh context window** and receives an explicit **Handoff Contract**:
+When the host `pm-orchestrator` delegates to a specialist under the Context Isolation Contract, the sub-agent runs in a **fresh context window** and receives an explicit **Handoff Contract**:
 
-| Sub-Agent Role | Harness Invocation (`invoke_subagent`) | Skill Required to Read First | Clean Input Provided by Orchestrator | Mandatory Output Returned |
+| Sub-Agent Role | Execution Mode & Isolation Boundary | Skill Required to Read First | Clean Input Provided by Orchestrator | Mandatory Output Returned |
 | :--- | :--- | :--- | :--- | :--- |
-| **Market Researcher** | `TypeName: "research"`<br>`Workspace: "inherit"`<br>*(Read-only + Web search)* | [`.agents/skills/market-researcher/SKILL.md`](skills/market-researcher/SKILL.md) | Problem statement + domain + specific UX/API questions. | `[RESEARCH]` brief: >= 3 product benchmarks, filtered domain edge-case table, and concrete recommendations. |
-| **Product Designer** | `TypeName: "research"` *(or `"self"` if generating visual assets)*<br>`Workspace: "inherit"`<br>*(Read-first design specification)* | [`.agents/skills/product-designer/SKILL.md`](skills/product-designer/SKILL.md) | Problem statement + ACs + Research brief + project design tokens. | `[DESIGN SPEC]`: semantic tokens, >= 44×44px touch targets, all 7 interactive states, Purpose Test verdicts, and copy veracity check. |
-| **Principal Engineer** | `TypeName: "self"`<br>`Workspace: "inherit"` *(or `"share"` in parallel SDD)*<br>*(Full write + Terminal tools)* | [`.agents/skills/principal-engineer/SKILL.md`](skills/principal-engineer/SKILL.md) | Refined task (`doing`) + ACs + Design Spec + Architecture boundaries + files in scope + `.agents/rules/`. | Implemented modular code (< 1000 LOC per file, layers decoupled), checked ACs (`- [x]`), green local typecheck/tests, Honest Scope & Residual Risk Declaration (what was not tested + residual risk), task in `review`. |
-| **QA Auditor** *(NEVER in the coder's thread)* | `TypeName: "self"`<br>`Workspace: "inherit"`<br>*(Contract-bounded: NO source code edits, terminal execution only)* | [`.agents/skills/qa-auditor/SKILL.md`](skills/qa-auditor/SKILL.md) & [`.agents/skills/code-level-ux-auditor/SKILL.md`](skills/code-level-ux-auditor/SKILL.md) | **Blind audit payload only:** Task file path (ACs) + `git diff` (or commit range) + command to run `npx playbook gate <ID>` (or `node scripts/gate-qa.mjs <ID>`). Zero developer rationalization history. | `[QA MATRIX]`: mechanical `gate:qa` exit code + blind semantic audit of `git diff` vs. ACs + verdict (`APPROVED -> ready` or `REJECTED -> doing` with file:line findings). |
-| **Release Management** | PO + Delivery Lead<br>`TypeName: "self"`<br>`Workspace: "inherit"`<br>*(Git & Deployment tools)* | [`.agents/skills/release-management/SKILL.md`](skills/release-management/SKILL.md) | Certified tasks in `ready` + `git log main..dev` + deploy hook target + SemVer scope. | Deployed package to production from `main`, SemVer 2.0 tag (`vX.Y.Z`), user-facing release notes, reconciled backlog (`ready` ➔ `done` with `releasedAt:`). |
+| **Market Researcher** | **Read-only + Web search**<br>Fresh context, inherited workspace *(zero code edits)* | [`.agents/skills/market-researcher/SKILL.md`](skills/market-researcher/SKILL.md) | Problem statement + domain + specific UX/API questions. | `[RESEARCH]` brief: >= 3 product benchmarks, filtered domain edge-case table, and concrete recommendations. |
+| **Product Designer** | **Read-first design specification**<br>Fresh context, inherited workspace *(design artifacts only)* | [`.agents/skills/product-designer/SKILL.md`](skills/product-designer/SKILL.md) | Problem statement + ACs + Research brief + project design tokens. | `[DESIGN SPEC]`: semantic tokens, >= 44×44px touch targets, all 7 interactive states, Purpose Test verdicts, and copy veracity check. |
+| **Principal Engineer** | **Full write + Terminal tools**<br>Fresh context per SDD step; inherited tree or isolated worktree in parallel | [`.agents/skills/principal-engineer/SKILL.md`](skills/principal-engineer/SKILL.md) | Refined task (`doing`) + ACs + Design Spec + Architecture boundaries + files in scope + `.agents/rules/`. | Implemented modular code (< 1000 LOC per file, layers decoupled), checked ACs (`- [x]`), green local typecheck/tests, Honest Scope & Residual Risk Declaration (what was not tested + residual risk), task in `review`. |
+| **QA Auditor** *(NEVER in the coder's thread)* | **Contract-bounded: NO source code edits, terminal execution only**<br>Clean isolated context *(blind verification boundary)* | [`.agents/skills/qa-auditor/SKILL.md`](skills/qa-auditor/SKILL.md) & [`.agents/skills/code-level-ux-auditor/SKILL.md`](skills/code-level-ux-auditor/SKILL.md) | **Blind audit payload only:** Task file path (ACs) + `git diff` (or commit range) + command to run `npx playbook gate <ID>` (or `npx playbook verify` in Standalone Mode). Zero developer rationalization history. | `[QA MATRIX]`: mechanical `gate-qa` exit code + blind semantic audit of `git diff` vs. ACs + verdict (`APPROVED -> ready` or `REJECTED -> doing` with file:line findings). |
+| **Release Management** | **PO + Delivery Lead (Git & Deployment tools)**<br>Canonical `main` trunk promotion + deploy hook | [`.agents/skills/release-management/SKILL.md`](skills/release-management/SKILL.md) | Certified tasks in `ready` + `git log main..dev` + deploy hook target + SemVer scope. | Deployed package to production from `main`, SemVer 2.0 tag (`vX.Y.Z`), user-facing release notes, reconciled backlog (`ready` ➔ `done` with `releasedAt:`). |
+
+### 🔌 Per-Harness Mapping Table
+
+Use the native mechanism of the active harness to fulfill the Context Isolation Contract:
+
+| Harness / Runtime | Sub-Agent / Session Dispatch | Native Config & Rules Entry Point | Parallel Write Isolation | Intra-Harness Coordination |
+| :--- | :--- | :--- | :--- | :--- |
+| **Claude Code** | Native `Agent` / `Task` sub-agents defined in `.claude/agents/*.md` (`principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`) | `CLAUDE.md` + `.claude/agents/*.md` + `.agents/skills/` | `isolation: "worktree"` or `git worktree add` | Parent orchestrator collects `Agent` tool outputs and sequences steps |
+| **Antigravity** | `invoke_subagent` (`TypeName: "research"` for read/design, `"self"` for write/QA) or `swarm` | `AGENTS.md` + `.agents/` | `Workspace: "share"` or `git worktree add` | `send_message(Recipient: ...)` between active sessions |
+| **Cursor** | Isolated subagent / Composer session | `.cursor/rules/*.mdc` (`gripm-framework.mdc`, `git-workflow.mdc`) + `AGENTS.md` | `git worktree add` | Parent Composer session / task handoff |
+| **OpenCode** | Native subagent / agent session | `opencode.json` (`instructions` pointing to `.agents/`) + `AGENTS.md` | `git worktree add` | Parent session / task handoff |
+| **VS Code Copilot** | Background / workspace agent session | `.github/copilot-instructions.md` + `AGENTS.md` | `git worktree add` | Parent session / workspace task handoff |
+| **Windsurf** | Cascade flow / isolated Cascade session | `.windsurf/rules/playbook.md` + `AGENTS.md` | `git worktree add` | Parent Cascade flow / task handoff |
+| **Fallback Clean-Session Protocol** *(no sub-agent tool)* | Open a fresh manual chat thread or clean CLI session | `AGENTS.md` + `.agents/skills/<role>/SKILL.md` | `git worktree add -b <branch> ../<repo>-<task>` | Pass strictly the blind payload (ACs + `git diff` + `npx playbook gate <ID>` or `npx playbook verify`); zero coder rationale |
 
 ### 🟢 When to Parallelize (Sub-Agents / Background Tasks):
 1. **Blind QA Certification (`qa-auditor`):**
@@ -45,8 +66,8 @@ When the host `pm-orchestrator` delegates to a specialist via `invoke_subagent`,
    - Investigate industry references (Linear, Stripe, Notion, Obsidian) or analyze external API documentation without polluting the core technical context.
 3. **Accessibility (a11y) & Static Code Audits (`code-level-ux-auditor`):**
    - Execute contrast ratios, accessibility checks, or static UX scans (`npx playbook audit` or `node scripts/audit-ux-code.cjs`) asynchronously.
-4. **Auditing Visual Layouts (`browser_subagent`):**
-   - Reserved **exclusively** for visual layout/CSS issues not deducible statically, complex viewport rendering, or upon explicit user request.
+4. **Auditing Visual Layouts (Browser Automation):**
+   - Reserved **exclusively** for visual layout/CSS issues not deducible statically, complex viewport rendering, or upon explicit user request (e.g., Playwright or Antigravity `browser_subagent`).
 
 ### 🔴 When to Keep STRICT SEQUENTIAL WRITER FOCUS (One Active Mutator at a Time):
 1. **Domain Logic & State Invariants:**
@@ -62,7 +83,7 @@ A single thread executing an extensive implementation plan suffers from **contex
 
 **1. Context-Resilient Execution Plans.** The `pm-orchestrator` decomposes work into **hyper-atomic, independent steps**. Each step is specified under Red-Green TDD with explicit, self-contained instructions: a `principal-engineer` sub-agent with a fresh context must be able to execute it without divergence. The step explicitly declares targeted files, expected behavior, and verification criteria.
 
-**2. Fresh Sub-Agent Per Step.** The orchestrator does **not** code the entire feature in the host thread. It dispatches a fresh sub-agent for step N (`TypeName: "self"`), operating on the working tree (`Workspace: "inherit"`) or in isolation (`Workspace: "share"` / isolated worktree, see § Workspace Isolation).
+**2. Fresh Sub-Agent Per Step.** The orchestrator does **not** code the entire feature in the host thread. It dispatches a fresh `principal-engineer` sub-agent for step N via the active harness mechanism (see Per-Harness Mapping Table), operating on the working tree or in an isolated worktree (see § Workspace Isolation).
 
 **3. Sequential Supervision & Consolidation.** The orchestrator reviews the resulting diff, executes headless verification, and **only when green** consolidates changes and triggers step N+1. A builder sub-agent is never spawned in parallel with another mutating the same files. Upon completing all steps and transitioning to `review`, the orchestrator dispatches the `qa-auditor` sub-agent in a clean context to certify.
 
@@ -74,7 +95,7 @@ A single thread executing an extensive implementation plan suffers from **contex
 When two or more agents or sub-agents work on the same repository at the same time, **each one operates in its own git worktree on its own branch**, and nobody runs `git checkout` in the main working tree. `.git/HEAD` and the working tree are shared filesystem state: a cross-checkout silently switches the other agent's branch *while it is writing*, and its next commit lands on the wrong branch.
 
 > [!TIP]
-> In environments with native sub-agent support (such as Antigravity), workspace isolation can be enabled by setting `Workspace: "share"` in `invoke_subagent` (creating a workspace sharing the underlying repository similar to a Git worktree without duplicating storage). For manual workflows or external agents, use the canonical `git worktree add` recipe.
+> In harnesses with built-in workspace isolation (such as Claude Code worktree isolation or Antigravity `Workspace: "share"`), use the native option; for all other harnesses or manual workflows, use the canonical `git worktree add` recipe.
 
 #### 🤝 Dynamic Peer Discovery & Handshake Protocol
 
@@ -90,11 +111,13 @@ To prevent agents from colliding blindly or requiring human intervention as an i
    - `cursor:composer-b82f1...`
    - `claude-code:session_01...`
    - `copilot:run-4819...`
+   - `windsurf:cascade-92a1...`
+   - `opencode:session-31f0...`
    - `human:<username>`  
    The item in `doing` serves as the Single Source of Truth for the active lease.
 3. **Autonomous Peer Handshake & Cross-Harness Protocol:**  
-   - **Intra-Harness (same runtime, e.g., `antigravity:` to `antigravity:`):** Issues a direct message (`send_message` with `Recipient: claimed_by`) announcing its presence and scope to coordinate or sequence work autonomously without human intermediation.
-   - **Cross-Harness (heterogeneous providers, e.g., Antigravity detecting `cursor:...` or `human:...`):** The agent recognizes the messaging boundary, avoids failing RPC calls, respects the active lease, immediately self-isolates in its own `git worktree`, and notifies the user in chat.
+   - **Intra-Harness (same runtime, e.g., `antigravity:` to `antigravity:` or `claude-code:` parent orchestration):** Coordinates via the runtime's native peer messaging or parent orchestration channel (such as `send_message` with `Recipient: claimed_by` in Antigravity) announcing its presence and scope without human intermediation.
+   - **Cross-Harness (heterogeneous providers, e.g., Claude Code detecting `cursor:...` or `human:...`):** The agent recognizes the messaging boundary, avoids failing RPC calls, respects the active lease, immediately self-isolates in its own `git worktree`, and notifies the user in chat.
 4. **Auto-Branching in Worktree:**  
    If tasks touch disjoint areas, the second agent **never touches the main working tree**: it automatically creates an isolated worktree (`git worktree add -b <branch> ../<repo>-<task>`) and consolidates upon completion.
 
@@ -138,7 +161,7 @@ Transitions, actors, and guards are specified in [STATE_MACHINE.md](STATE_MACHIN
 - **Output:** Passes the item to `status: review` upon completing implementation and local testing. **Cannot self-certify:** moving to `ready` is exclusive to the QA Auditor.
 
 ### Phase 4: QA Gate (`review` ➔ `ready`) - Formal Handover in a Clean-Context Sub-Agent (QA Auditor)
-- **Mandatory Clean-Context Sub-Agent:** The thread that implemented the code **never** executes Phase 4. The `pm-orchestrator` spawns an isolated [`qa-auditor`](skills/qa-auditor/SKILL.md) sub-agent (`invoke_subagent`) with a clean context window, passing only the task path (ACs) and the `git diff`.
+- **Mandatory Clean-Context Sub-Agent:** The thread that implemented the code **never** executes Phase 4. The `pm-orchestrator` spawns an isolated [`qa-auditor`](skills/qa-auditor/SKILL.md) sub-agent under the Context Isolation Contract (see Per-Harness Mapping Table above), passing only the task path (ACs) and the `git diff`.
 - **Action:** The QA sub-agent audits the item using the **Verification Pyramid (Zero-Waste Testing)** in strict sequence:
   1. ✅ `tsc --noEmit` / `npm run validate` (strict typing & repo consistency, 0 errors)
   2. ✅ Unit & integration tests (`npm test`, headless code 0)
@@ -146,13 +169,13 @@ Transitions, actors, and guards are specified in [STATE_MACHINE.md](STATE_MACHIN
   4. ✅ Production build (`npm run build`)
   5. ✅ `npx playbook audit --strict` / `node scripts/audit-ux-code.cjs --strict` (static UX audit, headless)
 - **Blind Semantic Diff Audit:** Beyond mechanical checks, the clean-context QA sub-agent verifies that every checked AC (`- [x]`) is genuinely implemented in the `git diff`, with no module-wide `vi.mock()` evasions, no `as unknown as` type escapes, strict modularity (zero files >= 1000 LOC, zero God-Files bundling multi-layer logic), and all mandatory headless audits satisfied.
-- **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke `browser_subagent` for logic, state, API contracts, or persistence that can be audited in milliseconds headlessly. Reserved strictly for static-undeducible CSS/layout issues or explicit user prompt.
+- **Anti-Browser-Automation Inefficiency:** Prohibited to invoke browser automation (such as Playwright or Antigravity `browser_subagent`) for logic, state, API contracts, or persistence that can be audited in milliseconds headlessly. Reserved strictly for static-undeducible CSS/layout issues or explicit user prompt.
 - **Output:** Once both `npx playbook gate <ID>` (or `node scripts/gate-qa.mjs <ID>`) (`exit 0`) and the blind diff audit pass, moves the item to `status: ready`. On failure, records actionable findings (`file:line`) and moves it back to `doing` (transition T3).
 - **`ready` is the formal delivery of development**: the item is validated and immediately eligible for packaging and deployment. A certified item is frozen: any post-QA code change invalidates the certification and requires a return to `doing`.
 
 #### Double Gate: Mechanical Runner + Blind Sub-Agent
 
-> **Neither prose nor same-thread roleplay is a gate.** An agent asked to "act as the QA Auditor" in the same turn that it wrote the code will tick the ACs by inertia and rationalize its own shortcuts. This playbook prevents both failure modes: `npx playbook gate` / `gate-qa` enforces the mechanical gate (**exit code 0**), and **context isolation (`invoke_subagent`)** enforces an unbiased semantic audit of the `git diff`.
+> **Neither prose nor same-thread roleplay is a gate.** An agent asked to "act as the QA Auditor" in the same turn that it wrote the code will tick the ACs by inertia and rationalize its own shortcuts. This playbook prevents both failure modes: `npx playbook gate` / `gate-qa` enforces the mechanical gate (**exit code 0**), and **the Context Isolation Contract** enforces an unbiased semantic audit of the `git diff`.
 
 ```bash
 npx playbook gate TASK-ID                    # full mechanical gate (or node scripts/gate-qa.mjs TASK-ID)

@@ -190,3 +190,88 @@ describe('validate-commit-msg CLI', () => {
     assert.match(stdout, /Commit Message Validator/);
   });
 });
+
+describe('Language and tier-aware commit validation (PLAY-078)', () => {
+  test('programmatic API accepts Spanish Conventional Commits when commitLanguage is es, bilingual, or any in lite/standard', () => {
+    const spanishMsgs = [
+      'feat: agrega soporte para niveles progresivos',
+      'fix(init): corrige validación con acentos y ñ',
+      'docs: actualiza documentación del proyecto',
+    ];
+
+    for (const commitLanguage of ['es', 'bilingual', 'any']) {
+      for (const tier of ['lite', 'standard']) {
+        for (const msg of spanishMsgs) {
+          const res = validateCommitMessage(msg, { commitLanguage, tier });
+          assert.equal(res.valid, true, `expected "${msg}" to be valid for ${tier}/${commitLanguage}`);
+        }
+        assert.equal(validateCommitMessage('feat: add english support', { commitLanguage, tier }).valid, true);
+        assert.equal(validateCommitMessage('mensaje sin formato', { commitLanguage, tier }).valid, false);
+        assert.equal(validateCommitMessage('feat: agrega soporte — roto', { commitLanguage, tier }).valid, false);
+      }
+    }
+  });
+
+  test('strict tier enforces imperative English even when commitLanguage is es', () => {
+    const res = validateCommitMessage('feat: agrega soporte para niveles', { commitLanguage: 'es', tier: 'strict' });
+    assert.equal(res.valid, false);
+    assert.match(res.errors[0], /imperative English/);
+  });
+
+  test('CLI reads commitLanguage and tier from .gripm/playbook-lock.json and .gripm/config.json', () => {
+    const liteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-lite-'));
+    const stdDir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-std-'));
+    const strictDir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-strict-'));
+
+    try {
+      fs.mkdirSync(path.join(liteDir, '.gripm'), { recursive: true });
+      fs.writeFileSync(
+        path.join(liteDir, '.gripm', 'playbook-lock.json'),
+        JSON.stringify({ tier: 'lite', commitLanguage: 'es', files: {} }),
+        'utf8',
+      );
+      assert.equal(
+        runValidator(['--repo', liteDir, '--message', 'feat: agrega validación en español']).code,
+        0,
+      );
+      assert.equal(
+        runValidator(['--repo', liteDir, '--message', 'sin formato convencional']).code,
+        1,
+      );
+
+      fs.mkdirSync(path.join(stdDir, '.gripm'), { recursive: true });
+      fs.writeFileSync(
+        path.join(stdDir, '.gripm', 'config.json'),
+        JSON.stringify({ tier: 'standard', language: 'es' }),
+        'utf8',
+      );
+      assert.equal(
+        runValidator(['--repo', stdDir, '--message', 'fix(ui): corrige botón móvil']).code,
+        0,
+      );
+
+      fs.mkdirSync(path.join(strictDir, '.gripm'), { recursive: true });
+      fs.writeFileSync(
+        path.join(strictDir, '.gripm', 'config.json'),
+        JSON.stringify({ tier: 'strict', language: 'es', commitLanguage: 'es' }),
+        'utf8',
+      );
+      const strictRes = runValidator(['--repo', strictDir, '--message', 'feat: agrega validación']);
+      assert.equal(strictRes.code, 1);
+      assert.match(strictRes.stderr, /imperative English/);
+
+      assert.equal(
+        runValidator(['--lang', 'es', '--tier', 'lite', '--message', 'feat: añade nivel lite']).code,
+        0,
+      );
+      assert.equal(
+        runValidator(['--lang', 'invalid', '--message', 'feat: test']).code,
+        2,
+      );
+    } finally {
+      for (const d of [liteDir, stdDir, strictDir]) {
+        fs.rmSync(d, { recursive: true, force: true });
+      }
+    }
+  });
+});

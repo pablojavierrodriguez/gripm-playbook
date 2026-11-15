@@ -6,13 +6,23 @@
     ".agents/STATE_MACHINE.md",
     ".agents/rules/git-workflow.md",
     ".agents/skills/pm-orchestrator/SKILL.md",
+    ".agents/skills/pm-orchestrator/references/prd-lean-template.md",
+    ".agents/skills/pm-orchestrator/references/pre-mortem-matrix.md",
+    ".agents/skills/pm-orchestrator/references/adr-template.md",
     ".agents/skills/market-researcher/SKILL.md",
+    ".agents/skills/market-researcher/references/opportunity-tree-jtbd.md",
     ".agents/skills/product-designer/SKILL.md",
     ".agents/skills/principal-engineer/SKILL.md",
     ".agents/skills/principal-engineer/references/oxlint-anti-slop.md",
     ".agents/skills/qa-auditor/SKILL.md",
     ".agents/skills/code-level-ux-auditor/SKILL.md",
     ".agents/skills/release-management/SKILL.md",
+    ".agents/workflows/discover.md",
+    ".agents/workflows/refine.md",
+    ".agents/workflows/audit-ux.md",
+    ".agents/workflows/audit-health.md",
+    ".agents/workflows/qa-blind.md",
+    ".agents/workflows/ship.md",
     "scripts/audit-ux-code.cjs",
     "scripts/gate-qa.mjs",
     "scripts/gate-review-items.mjs",
@@ -25,15 +35,21 @@
     "scripts/lib/frontmatter.mjs",
     "scripts/lib/terminal.mjs",
     "scripts/lib/adapters.mjs",
+    "scripts/lib/harness-templates.mjs",
+    "scripts/lib/tier-templates.mjs",
+    "scripts/lib/init-writers.mjs",
     "scripts/lib/pyramid.mjs",
     "scripts/lib/task-inspection.mjs",
     "scripts/lib/anti-slop.mjs",
+    "scripts/lib/diff-verify.mjs",
     "scripts/lib/provenance.mjs",
     "scripts/lib/sync-classifier.mjs",
     "scripts/lib/cli-router.mjs",
     "scripts/lib/selection.mjs",
+    "scripts/lib/commands-plugin.mjs",
     "scripts/lib/ux-catalog.cjs",
     "scripts/lib/ux-jsx-parser.cjs",
+    "scripts/lib/ux-profiles.cjs",
     "scripts/lib/physical-hit-test.mjs",
     "scripts/extract-release-notes.mjs",
     "templates/ci-release-template.yml",
@@ -57,6 +73,41 @@
         ".agents/stacks/react/skills/forms-rhf-zod/SKILL.md",
         ".agents/stacks/react/skills/ui-radix-tailwind/SKILL.md",
         ".agents/stacks/react/skills/recharts-reporting/SKILL.md"
+      ]
+    },
+    "nextjs": {
+      "description": "Next.js App Router: RSC vs Client boundaries, parallel data fetching, caching/revalidation, bundle hygiene.",
+      "files": [
+        ".agents/stacks/nextjs/STACK.md",
+        ".agents/stacks/nextjs/skills/nextjs-app-router/SKILL.md"
+      ]
+    },
+    "typescript-strict": {
+      "description": "TypeScript strict posture: runtime schema parsing at boundaries, union narrowing, zero type evasion.",
+      "files": [
+        ".agents/stacks/typescript-strict/STACK.md",
+        ".agents/stacks/typescript-strict/skills/typescript-strict/SKILL.md"
+      ]
+    },
+    "node-api": {
+      "description": "Node.js backend APIs (Fastify/Express/NestJS/Hono): boundary schemas, idempotency, RFC 7807 errors, shutdown.",
+      "files": [
+        ".agents/stacks/node-api/STACK.md",
+        ".agents/stacks/node-api/skills/node-api/SKILL.md"
+      ]
+    },
+    "testing": {
+      "description": "Testing patterns: headless Vitest/RTL user-event integration, Playwright hit-testing, deterministic timeouts.",
+      "files": [
+        ".agents/stacks/testing/STACK.md",
+        ".agents/stacks/testing/skills/testing-patterns/SKILL.md"
+      ]
+    },
+    "python-api": {
+      "description": "Python FastAPI + Pydantic v2: boundary models, strict type hints, async I/O safety, pytest + httpx.",
+      "files": [
+        ".agents/stacks/python-api/STACK.md",
+        ".agents/stacks/python-api/skills/python-api/SKILL.md"
       ]
     },
     "mobile": {

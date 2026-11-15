@@ -1,0 +1,32 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "gripm-playbook",
+  "description": "Official marketplace catalog for @gripm/playbook - multi-agent agile delivery skills and actionable slash commands.",
+  "owner": {
+    "name": "Pablo Javier Rodriguez",
+    "url": "https://github.com/pablojavierrodriguez"
+  },
+  "plugins": [
+    {
+      "name": "gripm-playbook",
+      "source": "./",
+      "description": "Multi-agent agile delivery playbook with /discover, /refine, /audit-ux, /audit-health, /qa-blind, and /ship commands plus core role skills.",
+      "version": "2.11.0",
+      "author": {
+        "name": "Pablo Javier Rodriguez",
+        "url": "https://github.com/pablojavierrodriguez"
+      },
+      "license": "MIT",
+      "homepage": "https://github.com/pablojavierrodriguez/gripm-playbook#readme",
+      "repository": "https://github.com/pablojavierrodriguez/gripm-playbook",
+      "keywords": [
+        "agentic",
+        "agile",
+        "multi-agent",
+        "playbook",
+        "skills",
+        "slash-commands"
+      ]
+    }
+  ]
+}

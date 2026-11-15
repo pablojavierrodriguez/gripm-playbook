@@ -1,13 +1,19 @@
 ---
 id: PLAY-074
 title: "Estructura raiz skills compatible con skills-sh y npx skills add"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["distribution", "skills-sh", "packaging", "epic-1-open-skills"]
+labels:
+  - "distribution"
+  - "skills-sh"
+  - "packaging"
+  - "epic-1-open-skills"
 dependencies: []
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -23,15 +29,16 @@ Marketplaces and CLI package managers like `skills.sh` (`vercel-labs/skills`), `
   - Preserve backward compatibility with `.agents/skills/` for `npx @gripm/playbook init` and `sync`.
 - **Out-of-Scope:**
   - Rewriting the internal prose of each skill (covered in `PLAY-075`).
+- **PO Approval (Gate R1):** Single source of truth stays in `.agents/`; root `skills/<skill-name>/` will be generated/synchronized as a mirror and enforced by `scripts/validate-repo.mjs`. Target release: `@gripm/playbook` `v3.0.0` (Wave 1).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Root directory `skills/<skill-name>/SKILL.md` exposes all core and stack skills for direct discovery by `npx skills add` and `skills.sh` indexers.
-- [ ] #2 `scripts/validate-repo.mjs` enforces parity between `skills/` and `.agents/skills/` (or single-source resolution) so definitions never drift.
-- [ ] #3 Running `npx @gripm/playbook init` and `sync` continues to install `.agents/skills/` without regressions.
-- [ ] #4 Automated tests in `tests/` verify skill discovery layout and `npm run check:all` exits with code 0.
+- [x] #1 Root directory `skills/<skill-name>/SKILL.md` exposes all core and stack skills for direct discovery by `npx skills add` and `skills.sh` indexers.
+- [x] #2 `scripts/validate-repo.mjs` enforces parity between `skills/` and `.agents/skills/` (or single-source resolution) so definitions never drift.
+- [x] #3 Running `npx @gripm/playbook init` and `sync` continues to install `.agents/skills/` without regressions.
+- [x] #4 Automated tests in `tests/` verify skill discovery layout and `npm run check:all` exits with code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

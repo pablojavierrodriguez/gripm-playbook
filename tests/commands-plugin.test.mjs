@@ -1,0 +1,233 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { SLASH_COMMAND_NAMES, WORKFLOW_FILES, CLAUDE_COMMAND_FILES } from '../scripts/lib/commands-plugin.mjs';
+import { readLock } from '../scripts/lib/sync-classifier.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const INIT_CLI = path.join(ROOT, 'scripts', 'init.mjs');
+const SYNC_CLI = path.join(ROOT, 'scripts', 'sync-playbook.mjs');
+
+function createTempDir(prefix = 'pb-cmd-plugin-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function sandboxRepo(mutate) {
+  const dir = createTempDir('pb-cmd-validate-');
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'skills', 'backlog', 'tests']) {
+    const from = path.join(ROOT, rel);
+    if (fs.existsSync(from)) {
+      fs.cpSync(from, path.join(dir, rel), { recursive: true });
+    }
+  }
+  for (const rel of ['package.json', '.playbook-manifest.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
+    const from = path.join(ROOT, rel);
+    if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
+  }
+  mutate(dir);
+  return dir;
+}
+
+function runValidator(dir) {
+  try {
+    const stdout = execFileSync(process.execPath, [path.join(dir, 'scripts', 'validate-repo.mjs')], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { code: 0, stdout };
+  } catch (err) {
+    if (err.status === undefined) throw err;
+    return { code: err.status, stdout: `${err.stdout || ''}${err.stderr || ''}` };
+  }
+}
+
+describe('Actionable slash commands & dual-mode documentation (PLAY-080)', () => {
+  test('all 6 workflows exist in .agents/workflows/ and .claude/commands/ with byte parity and dual-mode docs', () => {
+    assert.deepEqual(SLASH_COMMAND_NAMES, ['discover', 'refine', 'audit-ux', 'audit-health', 'qa-blind', 'ship']);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.playbook-manifest.json'), 'utf8'));
+    for (const rel of WORKFLOW_FILES) {
+      assert.ok(manifest.core.includes(rel), `${rel} must be registered in .playbook-manifest.json core`);
+    }
+    assert.ok(manifest.core.includes('scripts/lib/commands-plugin.mjs'));
+
+    for (const name of SLASH_COMMAND_NAMES) {
+      const wfPath = path.join(ROOT, '.agents', 'workflows', `${name}.md`);
+      const cmdPath = path.join(ROOT, '.claude', 'commands', `${name}.md`);
+      assert.ok(fs.existsSync(wfPath), `Missing .agents/workflows/${name}.md`);
+      assert.ok(fs.existsSync(cmdPath), `Missing .claude/commands/${name}.md`);
+
+      const wf = fs.readFileSync(wfPath, 'utf8');
+      const cmd = fs.readFileSync(cmdPath, 'utf8');
+      assert.equal(cmd, wf, `.claude/commands/${name}.md must match .agents/workflows/${name}.md`);
+      assert.match(wf.replace(/\r\n/g, '\n'), /^---\ndescription:\s*.+/);
+      assert.match(wf, /Standalone Mode/i, `${name} must document Standalone Mode`);
+      assert.match(wf, /Tracked Mode/i, `${name} must document Tracked Mode`);
+      assert.ok(!/[—–]/.test(wf.replace(/`[^`]*`/g, '')), `${name} must not contain em-dash or en-dash`);
+    }
+  });
+});
+
+describe('Claude Code plugin and marketplace manifests (PLAY-080)', () => {
+  test('.claude-plugin/plugin.json and marketplace.json are valid and reference existing paths', () => {
+    const pluginPath = path.join(ROOT, '.claude-plugin', 'plugin.json');
+    const marketPath = path.join(ROOT, '.claude-plugin', 'marketplace.json');
+    assert.ok(fs.existsSync(pluginPath), 'plugin.json must exist');
+    assert.ok(fs.existsSync(marketPath), 'marketplace.json must exist');
+
+    const plugin = JSON.parse(fs.readFileSync(pluginPath, 'utf8'));
+    const market = JSON.parse(fs.readFileSync(marketPath, 'utf8'));
+
+    assert.equal(plugin.name, 'gripm-playbook');
+    assert.match(plugin.version, /^\d+\.\d+\.\d+/);
+    assert.ok(plugin.description && !/[—–]/.test(plugin.description));
+    assert.ok(plugin.author && plugin.author.name);
+
+    assert.ok(fs.existsSync(path.resolve(ROOT, plugin.skills)), 'plugin.skills path must exist');
+    assert.ok(Array.isArray(plugin.commands) && plugin.commands.length === 6);
+    for (const cmdRel of plugin.commands) {
+      assert.ok(fs.existsSync(path.resolve(ROOT, cmdRel)), `plugin command missing on disk: ${cmdRel}`);
+    }
+    for (const expected of CLAUDE_COMMAND_FILES) {
+      assert.ok(
+        plugin.commands.some((p) => path.resolve(ROOT, p) === path.join(ROOT, expected)),
+        `plugin.json commands must include ${expected}`,
+      );
+    }
+
+    assert.equal(market.name, 'gripm-playbook');
+    assert.ok(market.owner && market.owner.name);
+    assert.ok(Array.isArray(market.plugins) && market.plugins.length >= 1);
+    const entry = market.plugins.find((p) => p.name === 'gripm-playbook');
+    assert.ok(entry, 'marketplace.json must list gripm-playbook');
+    assert.equal(entry.source, './');
+    assert.equal(entry.version, plugin.version);
+    assert.ok(!/[—–]/.test(JSON.stringify(market)), 'marketplace.json must contain zero em/en-dashes');
+  });
+});
+
+describe('init & sync installation of workflows and harness commands (PLAY-080)', () => {
+  test('init --harness claude installs .agents/workflows/ and .claude/commands/, and sync preserves them', () => {
+    const repo = createTempDir('pb-claude-cmds-');
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'claude-cmds-app' }), 'utf8');
+
+    const initRes = spawnSync(process.execPath, [
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'claude', '--no-board', '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(initRes.status, 0, initRes.stderr || initRes.stdout);
+
+    for (const name of SLASH_COMMAND_NAMES) {
+      assert.ok(fs.existsSync(path.join(repo, '.agents', 'workflows', `${name}.md`)), `missing workflow ${name}`);
+      assert.ok(fs.existsSync(path.join(repo, '.claude', 'commands', `${name}.md`)), `missing claude command ${name}`);
+    }
+
+    const lock = readLock(repo);
+    assert.deepEqual(lock.harnesses, ['claude']);
+    assert.ok(lock.files['.claude/commands/discover.md'], 'lockfile must track .claude/commands/');
+
+    // Modify one command locally and confirm sync protects it while keeping others unchanged
+    const editedPath = path.join(repo, '.claude', 'commands', 'discover.md');
+    fs.writeFileSync(editedPath, `${fs.readFileSync(editedPath, 'utf8')}\n<!-- local edit -->\n`, 'utf8');
+
+    const syncRes = spawnSync(process.execPath, [
+      SYNC_CLI, '--repo', repo, '--source', ROOT, '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(syncRes.status, 1, 'protected local command edit should exit 1');
+    assert.match(syncRes.stdout, /\.claude\/commands\/discover\.md/);
+    assert.match(fs.readFileSync(editedPath, 'utf8'), /<!-- local edit -->/);
+
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  test('init --harnesses none installs .agents/workflows/ but never creates .claude/commands/ or .windsurf/', () => {
+    const repo = createTempDir('pb-none-cmds-');
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'none-cmds-app' }), 'utf8');
+
+    const res = spawnSync(process.execPath, [
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harnesses', 'none', '--no-board', '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+
+    for (const name of SLASH_COMMAND_NAMES) {
+      assert.ok(fs.existsSync(path.join(repo, '.agents', 'workflows', `${name}.md`)));
+    }
+    assert.ok(!fs.existsSync(path.join(repo, '.claude')));
+    assert.ok(!fs.existsSync(path.join(repo, '.windsurf')));
+
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  test('init --harness windsurf installs .windsurf/workflows/ without creating .claude/commands/', () => {
+    const repo = createTempDir('pb-ws-cmds-');
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'ws-cmds-app' }), 'utf8');
+
+    const res = spawnSync(process.execPath, [
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'windsurf', '--no-board', '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+
+    for (const name of SLASH_COMMAND_NAMES) {
+      assert.ok(fs.existsSync(path.join(repo, '.windsurf', 'workflows', `${name}.md`)));
+    }
+    assert.ok(!fs.existsSync(path.join(repo, '.claude')));
+
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+});
+
+describe('validate-repo catches command drift and malformed plugin manifests (PLAY-080)', () => {
+  test('fails when a .claude/commands/ file drifts from .agents/workflows/', () => {
+    const dir = sandboxRepo((root) => {
+      const cmd = path.join(root, '.claude', 'commands', 'ship.md');
+      fs.writeFileSync(cmd, `${fs.readFileSync(cmd, 'utf8')}\n<!-- drifted -->\n`, 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /parity drift between \.agents\/workflows\/ship\.md and \.claude\/commands\/ship\.md/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when a workflow lacks Tracked Mode or uses an em-dash', () => {
+    const dir = sandboxRepo((root) => {
+      const wf = path.join(root, '.agents', 'workflows', 'refine.md');
+      const mutated = fs.readFileSync(wf, 'utf8').replace(/Tracked Mode/gi, 'Other Mode').replace(' - ', ' — ');
+      fs.writeFileSync(wf, mutated, 'utf8');
+      fs.writeFileSync(path.join(root, '.claude', 'commands', 'refine.md'), mutated, 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /must document both Standalone Mode and Tracked Mode/);
+    assert.match(stdout, /unicode em-dash or en-dash/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when .claude-plugin/plugin.json points to a missing path or marketplace version mismatches', () => {
+    const dir = sandboxRepo((root) => {
+      const p = path.join(root, '.claude-plugin', 'plugin.json');
+      const plugin = JSON.parse(fs.readFileSync(p, 'utf8'));
+      plugin.commands.push('./.claude/commands/non-existent.md');
+      plugin.version = '9.9.9';
+      fs.writeFileSync(p, JSON.stringify(plugin, null, 2), 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /points to missing path: \.\/\.claude\/commands\/non-existent\.md/);
+    assert.match(stdout, /does not match plugin\.json \(9\.9\.9\)/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when .claude-plugin/marketplace.json is malformed JSON', () => {
+    const dir = sandboxRepo((root) => {
+      fs.writeFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), '{ invalid json', 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /\.claude-plugin\/marketplace\.json is not valid JSON/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

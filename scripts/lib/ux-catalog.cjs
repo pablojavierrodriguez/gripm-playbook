@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { normalizeProfiles, fatal, parseArgs, printRuleCatalog } = require('./ux-profiles.cjs');
 
 const DEFAULT_RULES_PATH = path.join(__dirname, '..', 'ux-rules.json');
 const CONFIG_NAME = '.uxaudit.json';
@@ -28,16 +29,6 @@ const SKIP_DIRS = new Set([
   '.gripm',
 ]);
 const SKIP_FILE_PATTERN = /(\.test\.|\.spec\.|\.stories\.|\.d\.ts$|^\.env)/;
-
-function fatal(message) {
-  const isJson = process.argv.includes('--format') && process.argv[process.argv.indexOf('--format') + 1] === 'json';
-  if (isJson) {
-    console.log(JSON.stringify({ error: message, findings: [] }, null, 2));
-  } else {
-    console.error(`\n  \x1b[31m✖\x1b[0m audit-ux: ${message}\n`);
-  }
-  process.exit(2);
-}
 
 function resolveConfigFile(explicitPath, root = process.cwd()) {
   if (explicitPath) return path.resolve(root, explicitPath);
@@ -74,7 +65,7 @@ function loadConfig(opts = {}, root = process.cwd()) {
     }
   }
 
-  // Also read from .gripm/config.json if preset or disableRules are configured there
+  // Also read from .gripm/config.json if preset, profiles, or disableRules are configured there
   let gripmPreset = null;
   const gripmConfigPath = path.join(root, '.gripm', 'config.json');
   if (fs.existsSync(gripmConfigPath)) {
@@ -84,7 +75,17 @@ function loadConfig(opts = {}, root = process.cwd()) {
       if (Array.isArray(gripmCfg.audit?.disableRules)) {
         config.disableRules = [...new Set([...(config.disableRules || []), ...gripmCfg.audit.disableRules])];
       }
+      if (config.profiles === undefined && config.profile === undefined) {
+        if (gripmCfg.audit?.profiles !== undefined) config.profiles = gripmCfg.audit.profiles;
+        else if (gripmCfg.audit?.profile !== undefined) config.profile = gripmCfg.audit.profile;
+      }
     } catch {}
+  }
+
+  if (config.profiles !== undefined || config.profile !== undefined) {
+    const rawProfiles = config.profiles !== undefined ? config.profiles : config.profile;
+    const { error } = normalizeProfiles(rawProfiles, 'config.profiles');
+    if (error) fatal(error);
   }
 
   const resolvedPreset = opts.preset || config.preset || gripmPreset || null;
@@ -390,74 +391,6 @@ function diffAgainstBaseline(all, root = process.cwd()) {
   }
 
   return { baseline, keys: regressions };
-}
-
-function parseArgs(argv) {
-  const opts = {
-    src: null, config: null, preset: null, strict: false,
-    canonicalOnly: false, only: null, format: 'human',
-    listRules: false, rules: [], quiet: false, help: false, updateBaseline: false,
-  };
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    switch (arg) {
-      case '--root':
-      case '--cwd':
-        i += 1;
-        break;
-      case '--src': opts.src = argv[++i]; break;
-      case '--config': opts.config = argv[++i]; break;
-      case '--preset': opts.preset = argv[++i]; break;
-      case '--strict': opts.strict = true; break;
-      case '--canonical-only': opts.canonicalOnly = true; break;
-      case '--only': opts.only = argv[++i]; break;
-      case '--format': opts.format = argv[++i]; break;
-      case '--list-rules': opts.listRules = true; break;
-      case '--rule': opts.rules.push(argv[++i]); break;
-      case '--quiet': opts.quiet = true; break;
-      case '--update-baseline': opts.updateBaseline = true; break;
-      case '--help':
-      case '-h': opts.help = true; break;
-      default:
-        if (arg.startsWith('--root=') || arg.startsWith('--cwd=')) {
-          break;
-        }
-        if (arg.startsWith('--')) fatal(`Unknown option: ${arg}`);
-    }
-  }
-
-  if (!['human', 'json'].includes(opts.format)) {
-    fatal(`Unknown --format "${opts.format}". Expected "human" or "json".`);
-  }
-
-  if (opts.preset && !['pragmatic', 'strict'].includes(opts.preset)) {
-    fatal(`Unknown --preset "${opts.preset}". Expected "pragmatic" or "strict".`);
-  }
-
-  if (opts.only && !['canonical', 'local'].includes(opts.only)) {
-    fatal(`Unknown --only "${opts.only}". Expected "canonical" or "local".`);
-  }
-
-  return opts;
-}
-
-function printRuleCatalog(catalog) {
-  const local = (catalog.localRules || []).length;
-  console.log('');
-  console.log(
-    `Rule catalog v${catalog.version} - ${catalog.rules.length} signatures`
-    + (local ? ` (${catalog.rules.length - local} canonical, ${local} local)` : ''),
-  );
-  if (catalog.localPath) console.log(`Local catalog: ${path.basename(catalog.localPath)}`);
-  console.log('');
-  for (const rule of catalog.rules) {
-    const gated = rule.requires && rule.requires.deps
-      ? ` [requires: ${rule.requires.deps.join(' | ')}]`
-      : ' [stack agnostic]';
-    console.log(`${rule.severity.padEnd(7)} ${rule.id}  ${rule.title}${gated}`);
-  }
-  console.log('');
 }
 
 module.exports = {

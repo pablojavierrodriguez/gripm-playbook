@@ -1,5 +1,7 @@
 # Gripm Playbook - Market Repositioning Vision & Roadmap
 
+> **Status (2026-11-14):** Wave 1 (**v3.0.0**, `PLAY-062` and `PLAY-074`..`PLAY-083`) is implemented and QA-certified in `ready` for release. Companion Wave 2 (`DEV-371`..`DEV-376`) is scheduled next for `@gripm/board` `v1.13.0`.
+>
 > **North Star:** Transform `@gripm/playbook` from an internal dogfooding governance monolith into an **Open, Modular, Zero-Friction Engineering & Product Superpower Suite** that any developer in any repository can adopt in 5 seconds - across `skills.sh`, Claude Code, Cursor, Windsurf, Copilot, OpenCode, and Antigravity.
 
 ---

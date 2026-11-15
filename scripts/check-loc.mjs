@@ -276,15 +276,16 @@ export function runCli(argv = process.argv.slice(2)) {
       maxLines = parseInt(argv[++i], 10);
     } else if (arg === '--warn' || arg === '--warn-lines') {
       warnLines = parseInt(argv[++i], 10);
-    } else if (arg === '--path' || arg === '--src' || arg === '--root' || arg === '--cwd') {
+    } else if (arg === '--path' || arg === '--src' || arg === '--root' || arg === '--cwd' || arg === '--repo' || arg === '-r') {
       targetPath = argv[++i];
-    } else if (arg.startsWith('--root=') || arg.startsWith('--cwd=') || arg.startsWith('--path=')) {
+    } else if (arg.startsWith('--root=') || arg.startsWith('--cwd=') || arg.startsWith('--path=') || arg.startsWith('--repo=')) {
       targetPath = arg.split('=')[1];
     } else if (arg === '--exclude') {
       excludes.push(argv[++i]);
     } else if (arg === '--strict') {
       strict = true;
-    } else if (arg === '--json') {
+    } else if (arg === '--json' || arg === '--format=json' || (arg === '--format' && argv[i + 1] === 'json')) {
+      if (arg === '--format') i += 1;
       formatJson = true;
     } else if (arg === '--help' || arg === '-h') {
       console.log(`
@@ -356,7 +357,17 @@ Options:
   process.exit(0);
 }
 
-const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === __filename && path.basename(process.argv[1]).includes('check-loc');
+function isSameEntryFile(argv1, selfPath) {
+  if (!argv1) return false;
+  if (path.resolve(argv1) === selfPath) return true;
+  try {
+    return fs.realpathSync(path.resolve(argv1)) === fs.realpathSync(selfPath);
+  } catch {
+    return false;
+  }
+}
+
+const isDirectEntry = isSameEntryFile(process.argv[1], __filename);
 if (isDirectEntry) {
   runCli();
 }

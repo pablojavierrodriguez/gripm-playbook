@@ -20,12 +20,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateLocalCatalog } from './lib/catalog-validator.mjs';
+import { validateLocalCatalog, VALID_UX_PROFILES } from './lib/catalog-validator.mjs';
 import {
+  checkLlmsTxt,
   checkMarkdownLinks,
+  checkReadmeHygiene,
   checkSkillFrontmatter,
   validateStatusVocabulary,
 } from './lib/doc-checks.mjs';
+import { checkRootSkillsParity } from './lib/root-skills.mjs';
+import { validateSlashCommandsAndPlugin } from './lib/commands-plugin.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -239,6 +243,9 @@ function checkRuleParity() {
     if (!rule.fix) fail('rules', `${rule.id} has no "fix" - the skill checklist depends on it`);
     if (!rule.signature) fail('rules', `${rule.id} has no "signature"`);
     if (!rule.impact) warn('rules', `${rule.id} has no "impact"`);
+    if (!rule.profile || !VALID_UX_PROFILES.includes(rule.profile)) {
+      fail('rules', `${rule.id} has missing or invalid "profile" ("${rule.profile}"). Allowed: ${VALID_UX_PROFILES.join(', ')}`);
+    }
   }
 
   for (const match of skill.matchAll(/\[(UX-\d+)\]/g)) {
@@ -290,14 +297,22 @@ export function checkLocalCatalog(root = ROOT) {
   return validateLocalCatalog(root, ROOT, fail);
 }
 
+export function checkSkillsMirror(root = ROOT) {
+  return checkRootSkillsParity(root, root === ROOT ? fail : null);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const manifest = checkManifest();
   checkRuleParity();
   checkCorePurity();
+  checkLlmsTxt(ROOT, fail);
+  checkReadmeHygiene(ROOT, fail);
   checkMarkdownLinks(ROOT, fail);
   checkSkillFrontmatter(ROOT, fail, warn);
   checkStatusVocabulary(ROOT);
   checkLocalCatalog(ROOT);
+  checkRootSkillsParity(ROOT, fail);
+  validateSlashCommandsAndPlugin(ROOT, fail);
 
   console.log('');
   console.log('=====================================================');

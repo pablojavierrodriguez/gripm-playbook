@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDirectEntrypoint } from './lib/cli-router.mjs';
 import {
   parseIgnoreFile,
   parseIgnoreLines,
@@ -486,12 +487,6 @@ export async function runCli(argv = process.argv.slice(2)) {
 }
 
 const entryBase = process.argv[1] ? path.basename(process.argv[1]).replace(/\.[cm]?js$/, '') : '';
-const isCli =
-  process.argv[1] &&
-  (entryBase === 'audit-repo' ||
-    entryBase === 'audit-engine' ||
-    (path.resolve(process.argv[1]) === __filename && entryBase.includes('audit-engine')));
-
-if (isCli) {
+if (process.argv[1] && (entryBase === 'audit-repo' || entryBase === 'audit-engine' || isDirectEntrypoint(process.argv[1], __filename))) {
   runCli();
 }

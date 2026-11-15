@@ -156,7 +156,7 @@ describe('Tier 1: Feature Coverage (F1 - F13)', () => {
       const sandbox = createSandbox();
       createFile(sandbox, 'package.json', '{"name":"test-f1-4"}');
       createFile(sandbox, 'src/Component.tsx', 'export const Header = () => <h1>Release — Notes</h1>;\n');
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       const hit = report.findings.find((f) => f.rule === 'UX-014');
       assert.ok(hit, 'UX-014 must flag em-dash in JSX text node');
@@ -167,7 +167,7 @@ describe('Tier 1: Feature Coverage (F1 - F13)', () => {
       const sandbox = createSandbox();
       createFile(sandbox, 'package.json', '{"name":"test-f1-5"}');
       createFile(sandbox, 'src/Component.tsx', 'export const Button = () => <button title="Save – Close">Submit</button>;\n');
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       const hit = report.findings.find((f) => f.rule === 'UX-014');
       assert.ok(hit, 'UX-014 must flag en-dash in attribute metadata');
@@ -282,7 +282,7 @@ describe('Tier 1: Feature Coverage (F1 - F13)', () => {
     });
 
     test('F4-3: Auditing react-app fixture reports all 15 canonical rules', () => {
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], {
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'all', '--format', 'json'], {
         env: { AUDIT_UX_ROOT: path.join(ROOT, 'tests', 'fixtures', 'react-app') }
       });
       assert.equal(res.status, 1, 'Violations in react-app must cause audit exit code 1');
@@ -830,7 +830,7 @@ describe('Tier 2: Boundary & Corner Cases (F1 - F13)', () => {
       const sandbox = createSandbox();
       createFile(sandbox, 'package.json', '{"name":"test-f1-e1"}');
       createFile(sandbox, 'src/App.tsx', 'export const Title = () => <h1>Project - Release Notes</h1>;\n');
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       assert.equal(report.findings.filter((f) => f.rule === 'UX-014').length, 0);
     });
@@ -843,7 +843,7 @@ describe('Tier 2: Boundary & Corner Cases (F1 - F13)', () => {
         'export const B = () => <span>Middle — End</span>;',
         'export const C = () => <span>Trailing —</span>;'
       ].join('\n'));
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       const hits = report.findings.filter((f) => f.rule === 'UX-014');
       assert.ok(hits.length >= 1, 'UX-014 must fire on various em-dash positions');
@@ -853,7 +853,7 @@ describe('Tier 2: Boundary & Corner Cases (F1 - F13)', () => {
       const sandbox = createSandbox();
       createFile(sandbox, 'package.json', '{"name":"test-f1-e3"}');
       createFile(sandbox, 'src/App.tsx', 'export const A = () => <span>Historical — Title</span>; // ux-audit-ignore UX-014\n');
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       assert.equal(report.findings.filter((f) => f.rule === 'UX-014').length, 0);
     });
@@ -862,7 +862,7 @@ describe('Tier 2: Boundary & Corner Cases (F1 - F13)', () => {
       const sandbox = createSandbox();
       createFile(sandbox, 'package.json', '{"name":"test-f1-e4"}');
       createFile(sandbox, 'src/App.tsx', 'export const desc = "Release \\u2014 Alpha";\n');
-      const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+      const res = runCmd(AUDITOR_BIN, ['--profile', 'editorial-hygiene', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
       const report = JSON.parse(res.stdout);
       // Either raw or decoded string should be flagged if present
       assert.ok(report);
@@ -1835,7 +1835,7 @@ describe('Tier 3: Cross-Feature Combinations', () => {
       '  </div>',
       ');'
     ].join('\n'));
-    const res = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+    const res = runCmd(AUDITOR_BIN, ['--profile', 'all', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
     const report = JSON.parse(res.stdout);
     assert.equal(report.summary.WARNING, 2);
     assert.ok(report.findings.some((f) => f.rule === 'UX-014'));
@@ -1942,7 +1942,7 @@ describe('Tier 4: Real-World Application Scenarios', () => {
     ].join('\n'));
 
     // 3. Run UX code audit
-    const auditRes = runCmd(AUDITOR_BIN, ['--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
+    const auditRes = runCmd(AUDITOR_BIN, ['--profile', 'all', '--format', 'json'], { env: { AUDIT_UX_ROOT: sandbox } });
     const report = JSON.parse(auditRes.stdout);
     const dashFinding = report.findings.find((f) => f.rule === 'UX-014');
     assert.ok(dashFinding, 'UX-014 must detect the em-dash in consumer project');
@@ -2198,7 +2198,7 @@ describe('Tier 5: Zero-Friction Onboarding Init (PLAY-030)', () => {
   });
 
   test('F14-8: an unknown harness fails loudly and writes nothing', () => {
-    const { dir, status, output } = initSandbox({}, ['--harness', 'copilot']);
+    const { dir, status, output } = initSandbox({}, ['--harness', 'unknown-harness']);
     assert.equal(status, 2, output);
     assert.match(output, /Unknown harness/);
     assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')), 'files were written despite an invalid answer');
@@ -2214,6 +2214,9 @@ describe('Tier 5: Zero-Friction Onboarding Init (PLAY-030)', () => {
     assert.match(list.output, /antigravity/);
     assert.match(list.output, /cursor/);
     assert.match(list.output, /claude/);
+    assert.match(list.output, /copilot/);
+    assert.match(list.output, /windsurf/);
+    assert.match(list.output, /opencode/);
 
     const terminal = await import('../scripts/lib/terminal.mjs');
     assert.equal(typeof terminal.promptText, 'function');

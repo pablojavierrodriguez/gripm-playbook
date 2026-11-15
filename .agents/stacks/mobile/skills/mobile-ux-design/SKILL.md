@@ -1,6 +1,6 @@
 ---
 name: mobile-ux-design
-description: Usar esta skill siempre que se diseñen, modifiquen o auditen interfaces móviles, vistas responsivas, modales/sheets en mobile, comportamiento con teclado virtual, touch targets, safe areas o integración PWA.
+description: Mobile-first UX and responsive design standards for viewports, 44px touch targets, bottom navigation reachability, mobile sheets, virtual keyboard handling, safe areas, and PWA layouts. Use when designing, modifying, or auditing mobile interfaces.
 ---
 
 # Mobile UX & Responsive Design Standards

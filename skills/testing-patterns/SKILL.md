@@ -1,0 +1,49 @@
+---
+name: testing-patterns
+description: Verification Pyramid testing patterns for Vitest, Jest, React Testing Library user-event integration, Playwright physical hit-testing, deterministic timeouts, and zero hanging handles. Use when writing, auditing, or fixing automated tests.
+---
+
+# Testing Patterns
+
+Fast, deterministic, non-flaky verification aligned with the Verification Pyramid.
+
+---
+
+## 1. Pyramid Order: Headless First, Browser Last
+
+1. **Pure unit & domain tests (`node --test` / `vitest` / `jest` / `pytest`):** Test invariants, parsers, state reducers, and edge cases in milliseconds with zero DOM or network overhead.
+2. **Headless component & API integration tests (React Testing Library / Supertest / `httpx`):**
+   - Use `@testing-library/react` with `@testing-library/user-event` (`const user = userEvent.setup()`) to simulate real user flows (typing, tabbing, selecting, submitting).
+   - Query by accessible semantics first (`getByRole`, `getByLabelText`, `getByText`), never brittle CSS selectors or internal component state.
+   - Verify validation errors, optimistic rollback, empty states, and keyboard interactions headlessly before considering a browser.
+3. **Browser E2E & physical hit-testing (Playwright):**
+   - **Prohibited** for testing pure logic, API contracts, form validation math, or store transitions that run faster and more reliably headlessly.
+   - **Reserved strictly** for behaviors static analysis and JSDOM/Happy-DOM cannot evaluate: real viewport layout, sticky/fixed header occlusion, CSS `z-index` stacking contexts, visual overlap (`elementFromPoint` hit-testing), or full multi-service auth redirects.
+
+---
+
+## 2. Real Seams Over Module Mocking
+
+- **Avoid module-level mocks (`vi.mock()`, `jest.mock()`)** that replace real collaboration between modules just to force a green test. Module substitution hides broken contracts and produces false confidence.
+- **Inject doubles through explicit architectural seams:** Pass repositories, clocks, or HTTP transport adapters as function parameters or constructor arguments so tests exercise real wiring with deterministic in-memory fakes or local temp directories.
+- **Verify why a test passes:** Ensure each test fails when the invariant under test is broken (red -> green).
+
+---
+
+## 3. Deterministic Timeouts & Zero Flake
+
+- **Bound every test timeout:** Set explicit per-test timeouts `<= 15000ms` (e.g. `testTimeout: 15000` in Vitest/Playwright) so a stalled assertion fails fast with a clear diagnostic instead of hanging CI.
+- **Non-interactive execution flags:** Always run suites with `--run` (Vitest), `--watchAll=false` (Jest), or `CI=true` so runners never block waiting for interactive watch input.
+- **Never use arbitrary `sleep` / `waitForTimeout`:** Wait on observable DOM state (`await expect(locator).toBeVisible()`, `await waitFor(...)`) or explicit event promises/signals.
+- **Clean up fake timers:** If a test calls `vi.useFakeTimers()` or `jest.useFakeTimers()`, restore real timers (`vi.useRealTimers()`) in `afterEach` so subsequent tests do not deadlock.
+
+---
+
+## 4. Zero Hanging Handles & Teardown Discipline
+
+Hanging handles cause test runners to stall after all assertions pass (especially on Linux CI):
+
+- **Close every server, socket, and DB handle** in `afterEach` / `afterAll` (or Node `t.after(...)`) even when assertions fail (`try/finally` or lifecycle hooks).
+- **Unbind global listeners and clear intervals:** Remove `process.on(...)`, `window.addEventListener(...)`, and `clearInterval` / `clearTimeout` handles created during a test.
+- **Temp directory hygiene:** Use `fs.mkdtempSync(path.join(os.tmpdir(), ...))` per test and clean up in `afterEach` / `t.after` so parallel or repeated runs never collide on shared paths.
+- **Playwright `webServer` hygiene:** Configure `reuseExistingServer: !process.env.CI` with a bounded startup timeout and explicit readiness URL so orphaned server processes do not linger across runs.

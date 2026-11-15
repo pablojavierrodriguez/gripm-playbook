@@ -1200,4 +1200,155 @@ describe('mechanical state transitions (T0, T1, T2, T_unblock)', () => {
     });
   });
 
+  describe('taskless diff and verify mode (PLAY-075)', () => {
+    const CLI = path.join(ROOT, 'scripts', 'sync-playbook.mjs');
+
+    function runGitIn(dir, args) {
+      return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    }
+
+    function runCliIn(dir, script, args) {
+      try {
+        const stdout = execFileSync(process.execPath, [script, ...args], {
+          cwd: dir,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        return { code: 0, stdout };
+      } catch (err) {
+        if (err.status === undefined) throw err;
+        return { code: err.status, stdout: `${err.stdout || ''}${err.stderr || ''}` };
+      }
+    }
+
+    function makeStandaloneRepo({ initGit = true, commit = true, scripts } = {}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-diff-'));
+      fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({
+          name: 'standalone-app',
+          scripts: scripts ?? {
+            typecheck: 'node -e "process.exit(0)"',
+            test: 'node -e "process.exit(0)"',
+          },
+        }),
+      );
+      fs.writeFileSync(path.join(dir, 'src', 'index.ts'), 'export const answer = 42;\n', 'utf8');
+
+      if (initGit) {
+        runGitIn(dir, ['init']);
+        runGitIn(dir, ['config', 'user.email', 'test@example.com']);
+        runGitIn(dir, ['config', 'user.name', 'Test User']);
+        if (commit) {
+          runGitIn(dir, ['add', '.']);
+          runGitIn(dir, ['commit', '-m', 'init']);
+        }
+      }
+      return dir;
+    }
+
+    test('gate-qa.mjs --diff and playbook verify pass on standalone repo without backlog/tasks or .gripm', () => {
+      const dir = makeStandaloneRepo();
+      try {
+        assert.equal(fs.existsSync(path.join(dir, 'backlog')), false);
+        assert.equal(fs.existsSync(path.join(dir, '.gripm')), false);
+
+        const diffRes = runCliIn(dir, GATE, ['--diff']);
+        assert.equal(diffRes.code, 0, diffRes.stdout);
+        assert.match(diffRes.stdout, /VERIFY PASSED/);
+        assert.match(diffRes.stdout, /standalone mode \(no backlog\/tasks directory\)/);
+
+        const verifyRes = runCliIn(dir, CLI, ['verify']);
+        assert.equal(verifyRes.code, 0, verifyRes.stdout);
+        assert.match(verifyRes.stdout, /VERIFY PASSED/);
+
+        const gateDiffRes = runCliIn(dir, CLI, ['gate', '--diff']);
+        assert.equal(gateDiffRes.code, 0, gateDiffRes.stdout);
+        assert.match(gateDiffRes.stdout, /VERIFY PASSED/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('handles unborn HEAD (git init with staged/untracked changes), --base ref, and non-git directories', () => {
+      const unbornDir = makeStandaloneRepo({ initGit: true, commit: false });
+      try {
+        runGitIn(unbornDir, ['add', 'package.json']);
+        const unbornRes = runCliIn(unbornDir, GATE, ['--diff']);
+        assert.equal(unbornRes.code, 0, unbornRes.stdout);
+        assert.match(unbornRes.stdout, /unborn HEAD/);
+        assert.match(unbornRes.stdout, /src\/index\.ts/);
+      } finally {
+        fs.rmSync(unbornDir, { recursive: true, force: true });
+      }
+
+      const baseDir = makeStandaloneRepo({ initGit: true, commit: true });
+      try {
+        fs.writeFileSync(path.join(baseDir, 'src', 'feature.ts'), 'export const ok = true;\n', 'utf8');
+        runGitIn(baseDir, ['add', '.']);
+        runGitIn(baseDir, ['commit', '-m', 'feat']);
+        const baseRes = runCliIn(baseDir, GATE, ['--diff', '--base', 'HEAD~1']);
+        assert.equal(baseRes.code, 0, baseRes.stdout);
+        assert.match(baseRes.stdout, /Git diff vs HEAD~1/);
+        assert.match(baseRes.stdout, /src\/feature\.ts/);
+
+        const badBaseRes = runCliIn(baseDir, GATE, ['--diff', '--base', 'nonexistent-ref']);
+        assert.equal(badBaseRes.code, 2, badBaseRes.stdout);
+        assert.match(badBaseRes.stdout, /invalid git base ref/);
+      } finally {
+        fs.rmSync(baseDir, { recursive: true, force: true });
+      }
+
+      const nonGitDir = makeStandaloneRepo({ initGit: false });
+      try {
+        const nonGitRes = runCliIn(nonGitDir, GATE, ['--diff']);
+        assert.equal(nonGitRes.code, 0, nonGitRes.stdout);
+        assert.match(nonGitRes.stdout, /git repository not detected/);
+        assert.match(nonGitRes.stdout, /VERIFY PASSED/);
+      } finally {
+        fs.rmSync(nonGitDir, { recursive: true, force: true });
+      }
+    });
+
+    test('detects anti-slop type evasions in diff or untracked files and enforces --strict LOC / failing tests', () => {
+      const dir = makeStandaloneRepo();
+      try {
+        // Untracked file with type evasion must fail --diff and --diff --no-run
+        fs.writeFileSync(path.join(dir, 'src', 'bad.ts'), 'export const x = ({} as unknown as string);\n', 'utf8');
+        const slopRes = runCliIn(dir, GATE, ['--diff']);
+        assert.equal(slopRes.code, 1, slopRes.stdout);
+        assert.match(slopRes.stdout, /anti-slop: type evasion "as unknown as" detected in src\/bad\.ts/);
+        assert.match(slopRes.stdout, /VERIFY FAILED/);
+
+        const noRunFail = runCliIn(dir, GATE, ['--diff', '--no-run']);
+        assert.equal(noRunFail.code, 1, noRunFail.stdout);
+
+        // Remove bad.ts -> --no-run exits 2 cleanly
+        fs.unlinkSync(path.join(dir, 'src', 'bad.ts'));
+        const noRunOk = runCliIn(dir, GATE, ['--diff', '--no-run']);
+        assert.equal(noRunOk.code, 2, noRunOk.stdout);
+        assert.match(noRunOk.stdout, /DIFF INSPECTION PASSED/);
+
+        // Oversized file blocks with --strict
+        fs.writeFileSync(path.join(dir, 'src', 'huge.ts'), 'export const a = 1;\n'.repeat(1020), 'utf8');
+        const strictRes = runCliIn(dir, GATE, ['--diff', '--strict']);
+        assert.equal(strictRes.code, 1, strictRes.stdout);
+        assert.match(strictRes.stdout, /exceeding the 1000-line hard ceiling/);
+
+        // Failing test script blocks --diff
+        fs.unlinkSync(path.join(dir, 'src', 'huge.ts'));
+        fs.writeFileSync(
+          path.join(dir, 'package.json'),
+          JSON.stringify({ name: 'standalone-app', scripts: { test: 'node -e "process.exit(1)"' } }),
+        );
+        const testFailRes = runCliIn(dir, GATE, ['--diff']);
+        assert.equal(testFailRes.code, 1, testFailRes.stdout);
+        assert.match(testFailRes.stdout, /Headless tests: exit code 1/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
 });

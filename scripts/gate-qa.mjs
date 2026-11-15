@@ -11,14 +11,15 @@
  */
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { isDirectEntrypoint } from './lib/cli-router.mjs';
 import { readFrontmatter, readACs, mutateTaskFrontmatter } from './lib/frontmatter.mjs';
 import { c, printHeader } from './lib/terminal.mjs';
-import { resolvePyramidSteps, executePyramid, readScripts } from './lib/pyramid.mjs';
+import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot } from './lib/pyramid.mjs';
 import { checkStructuralHealth } from './lib/anti-slop.mjs';
+import { runDiffGate } from './lib/diff-verify.mjs';
 import {
   loadTasks as loadTasksFromDir,
   resolveTaskPath as resolveTaskPathFromDir,
@@ -31,91 +32,10 @@ import {
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-export function resolveProjectRoot(explicitRoot = null, targetPath = null) {
-  if (explicitRoot) return path.resolve(explicitRoot);
-  if (process.env.GRIPM_ROOT) return path.resolve(process.env.GRIPM_ROOT);
-
-  if (targetPath) {
-    const absTarget = path.resolve(targetPath);
-    if (fs.existsSync(absTarget) || targetPath.includes('/') || targetPath.includes('\\')) {
-      const targetRoot = fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory()
-        ? absTarget
-        : path.dirname(absTarget);
-      const tempRoot = path.resolve(os.tmpdir());
-      const relativeToTemp = path.relative(tempRoot, targetRoot);
-      const targetIsInTemp = relativeToTemp === '' ||
-        (relativeToTemp !== '..' &&
-          !relativeToTemp.startsWith(`..${path.sep}`) &&
-          !path.isAbsolute(relativeToTemp));
-      let curr = targetRoot;
-      while (true) {
-        if (
-          fs.existsSync(path.join(curr, 'backlog', 'tasks')) ||
-          fs.existsSync(path.join(curr, '.git')) ||
-          fs.existsSync(path.join(curr, '.playbook-manifest.json')) ||
-          fs.existsSync(path.join(curr, 'package.json')) ||
-          fs.existsSync(path.join(curr, 'AGENTS.md')) ||
-          fs.existsSync(path.join(curr, '.agents', 'TEAM_PLAYBOOK.md')) ||
-          fs.existsSync(path.join(curr, '.agents', 'STATE_MACHINE.md')) ||
-          fs.existsSync(path.join(curr, '.agents', 'rules', 'git-workflow.md'))
-        ) {
-          return curr;
-        }
-        if (targetIsInTemp && curr === tempRoot) break;
-        const parent = path.dirname(curr);
-        if (parent === curr) break;
-        curr = parent;
-      }
-      return targetRoot;
-    }
-  }
-
-  const scriptParent = path.resolve(SCRIPT_DIR, '..');
-  const isInNodeModules = SCRIPT_DIR.split(path.sep).includes('node_modules');
-  const cwd = process.cwd();
-
-  if (targetPath && !targetPath.includes('/') && !targetPath.includes('\\')) {
-    const cwdTasks = path.join(cwd, 'backlog', 'tasks');
-    if (fs.existsSync(cwdTasks) && resolveTaskPathFromDir(targetPath, cwdTasks)) return cwd;
-    const parentTasks = path.join(scriptParent, 'backlog', 'tasks');
-    if (fs.existsSync(parentTasks) && resolveTaskPathFromDir(targetPath, parentTasks)) return scriptParent;
-  }
-
-  if (isInNodeModules) return cwd;
-
-  let isPlaybookRepo = false;
-  try {
-    const pkgPath = path.join(scriptParent, 'package.json');
-    if (fs.existsSync(path.join(scriptParent, '.playbook-manifest.json')) && fs.existsSync(pkgPath)) {
-      isPlaybookRepo = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).name === '@gripm/playbook';
-    }
-  } catch {}
-
-  if (!isPlaybookRepo && (fs.existsSync(path.join(scriptParent, 'package.json')) || fs.existsSync(path.join(scriptParent, 'backlog', 'tasks')))) {
-    return scriptParent;
-  }
-  if (isPlaybookRepo && cwd !== scriptParent && (fs.existsSync(path.join(cwd, 'package.json')) || fs.existsSync(path.join(cwd, 'backlog', 'tasks')))) {
-    return cwd;
-  }
-  if (fs.existsSync(path.join(cwd, 'backlog', 'tasks')) || fs.existsSync(path.join(cwd, 'package.json'))) {
-    return cwd;
-  }
-  return scriptParent;
-}
-
-export function getExplicitRoot(argv = []) {
-  for (let i = 0; i < argv.length; i++) {
-    if ((argv[i] === '--root' || argv[i] === '--cwd') && argv[i + 1]) return argv[i + 1];
-    if (argv[i].startsWith('--root=')) return argv[i].split('=')[1];
-    if (argv[i].startsWith('--cwd=')) return argv[i].split('=')[1];
-  }
-  return null;
-}
-
 const ROOT = resolveProjectRoot();
 const TASKS_DIR = path.join(ROOT, 'backlog', 'tasks');
 
-export { readFrontmatter, readACs, mutateTaskFrontmatter, inspectTask, classifyCollisions, resolveActor, isSameActor, syncConsolidatedBacklog };
+export { resolveProjectRoot, getExplicitRoot, readFrontmatter, readACs, mutateTaskFrontmatter, inspectTask, classifyCollisions, resolveActor, isSameActor, syncConsolidatedBacklog };
 
 export function loadTasks(tasksDir, options) {
   return loadTasksFromDir(tasksDir || path.join(resolveProjectRoot(), 'backlog', 'tasks'), options);
@@ -143,7 +63,7 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
   const scripts = readScripts(root);
   const delegatesToPlaybook = (scriptName) => {
     const cmd = scripts[scriptName];
-    return typeof cmd === 'string' && /\bplaybook\s+(audit|review|loc)\b/.test(cmd);
+    return typeof cmd === 'string' && /\bplaybook\s+(audit|audit-ux|review|loc|check-loc)\b/.test(cmd);
   };
   const isStrict = Boolean(options.strict || (process.argv && process.argv.includes('--strict')));
 
@@ -210,13 +130,33 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
 function getPositionalTarget(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--by' || arg === '--as' || arg === '--to' || arg === '--root' || arg === '--cwd') {
+    if (arg === '--by' || arg === '--as' || arg === '--to' || arg === '--root' || arg === '--cwd' || arg === '--base' || arg === '--timeout' || arg === '--preset') {
       i += 1;
       continue;
     }
     if (!arg.startsWith('--')) return arg;
   }
   return null;
+}
+
+function printGateUsage() {
+  printHeader('QA Gate');
+  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>]');
+  console.log('       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--strict]\n');
+  console.log('  default     runs the pyramid and certifies (exit 0 = may promote)');
+  console.log('  --diff      taskless standalone diff & pyramid verification (no TASK-ID required)');
+  console.log('  --no-run    inspection only, exits 2: never certifies\n');
+}
+
+export async function diffMain(argv = []) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    printGateUsage();
+    process.exit(0);
+  }
+  const explicitRoot = getExplicitRoot(argv);
+  const projectRoot = resolveProjectRoot(explicitRoot, null);
+  const code = await runDiffGate(argv, { projectRoot, resolvePyramid });
+  process.exit(code);
 }
 
 export function unblockMain(argv) {
@@ -379,12 +319,17 @@ export async function submitMain(argv) {
 }
 
 export async function main(argv) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    printGateUsage();
+    process.exit(0);
+  }
+  if (argv.includes('--diff')) {
+    return await diffMain(argv);
+  }
+
   const target = getPositionalTarget(argv);
   if (!target) {
-    printHeader('QA Gate');
-    console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>]\n');
-    console.log('  default     runs the pyramid and certifies (exit 0 = may promote)');
-    console.log('  --no-run    inspection only, exits 2: never certifies\n');
+    printGateUsage();
     process.exit(2);
   }
 
@@ -481,11 +426,12 @@ export async function main(argv) {
   process.exit(1);
 }
 
-const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invokedDirectly = isDirectEntrypoint(process.argv[1], import.meta.url);
 if (invokedDirectly) {
   const args = process.argv.slice(2);
   if (args[0] === 'unblock') unblockMain(args.slice(1));
   else if (args[0] === 'start') startMain(args.slice(1));
   else if (args[0] === 'submit') await submitMain(args.slice(1));
+  else if (args[0] === 'diff') await diffMain(args.slice(1));
   else await main(args);
 }

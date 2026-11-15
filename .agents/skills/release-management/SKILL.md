@@ -1,6 +1,6 @@
 ---
 name: release-management
-description: Release management protocol and delivery lead. Leads the formal 6-phase release lifecycle, SemVer 2.0 version calculation, user-facing release notes consolidation, git release flow, deploy hooks, and post-deploy backlog reconciliation (ready -> done).
+description: Leads the 6-phase release lifecycle with SemVer 2.0 calculation, user-facing release notes consolidation, git main release flow, deploy verification, and ready-to-done reconciliation. Use when cutting a release, preparing changelogs, or shipping to production.
 ---
 
 # Release Management Skill
@@ -9,16 +9,25 @@ description: Release management protocol and delivery lead. Leads the formal 6-p
 
 Ensure that production releases deliver verified business value, adhere strictly to Semantic Versioning (SemVer 2.0), maintain total user-facing communication quality, and preserve state integrity across the repository.
 
-> **Exclusive Authority for Transition T4 (`ready` ➔ `done`):** Development work for engineers and AI agents concludes formally upon certification into `ready`. Moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) in conjunction with an actual production deployment. Marking an item `done` without an actual deployment is a state lie.
+> **Delivery Authority:** In **Standalone Mode (Default)**, Release Management packages verified changes from `dev` / release branches, tags SemVer 2.0 releases, executes deploy hooks, and reconciles `CHANGELOG.md` or external issue trackers without requiring `backlog/tasks/`. In **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present)**, moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) in conjunction with an actual production deployment (Transition T4), consuming items certified in clean-context QA per [`.agents/TEAM_PLAYBOOK.md`](../../TEAM_PLAYBOOK.md). Marking an item `done` without an actual deployment is a state lie.
+
+---
+
+## Operating Mode: Standalone (Default) vs. Tracked (Opt-in)
+
+This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
+
+- **Standalone Mode (Default):** Runs the 6-phase release protocol on any repository without requiring `backlog/tasks/`, `.agents/STATE_MACHINE.md`, `npx playbook gate <ID>`, or `@gripm/board` MCP tools. Phase 0 inspects `git log main..dev` and `git status --porcelain`; Phase 1 runs `npx playbook verify` / `npx playbook gate --diff` alongside the project's test/build scripts; Phase 2 - 5 compute SemVer 2.0, build user-facing release notes, run the canonical `dev -> main -> tag -> dev` git flow, and invoke the deploy hook; Phase 6 reconciles `CHANGELOG.md`, GitHub Releases, or external issue trackers (Linear, Jira, GitHub Issues) without requiring `backlog/tasks/`.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Enforces `ready -> done` backlog reconciliation, the `Production ⊆ done` invariant, `releasedAt: "vX.Y.Z"` stamping, `backlog/releases.json`, and `npm run backlog:sync`.
 
 ---
 
 ## Non-Negotiable Release Invariants
 
-1. **Anti-State-Lie Invariant (Real Deploy Mandatory):** No task or backlog item enters `status: done` without a confirmed, successful production deployment. A build passing locally or in staging never justifies `done`.
-2. **Production ⊆ `done` Invariant:** No feature, fix, or code artifact exists in production without its corresponding backlog item holding `status: done`.
+1. **Anti-State-Lie Invariant (Real Deploy Mandatory):** No task, issue, or release record is marked `done` / released without a confirmed, successful production deployment. A build passing locally or in staging never justifies `done`.
+2. **Production ⊆ `done` Invariant (Tracked Mode):** In repositories using `backlog/tasks/`, no feature, fix, or code artifact exists in production without its corresponding backlog item holding `status: done`.
 3. **Prohibition of Version Bumping in Daily Tasks:** Version numbers in `package.json`, release manifests, or documentation are **never bumped during daily development tasks or feature commits**. Version calculation is strictly decoupled and executed exclusively during the formal release cycle (Phases 2 and 4).
-4. **Decoupled Sprints and Releases:** Sprints and releases have **no 1:1 coupling**. Sprints are fixed timeboxes for continuous productivity; releases are packaged strictly by **delivered value**, grouping any certified items in `ready` (historical or current), with or without an active sprint.
+4. **Decoupled Sprints and Releases:** Sprints and releases have **no 1:1 coupling**. Releases are packaged strictly by **delivered value** (verified commits/PRs in Standalone Mode, or certified `ready` items in Tracked Mode), with or without an active sprint.
 5. **Anti-Dev-Production-Deploy Invariant:** Production deployments must originate physically and mechanically from the canonical trunk `main`, never from `dev` or feature branches.
 6. **Anti-Em-Dash / Anti-AI Cliché Rule:** Never use unicode em-dash or en-dash in release titles, release notes, changelogs, UI copy, or documentation. Always use the standard hyphen with spaces (` - `).
 7. **100% User-Facing Communication:** Public release notes describe user outcomes, improvements, and customer value. Internal tracking tokens (such as `DEV-XXX`, `PLAY-XXX`, `SPEC-XXX`) are prohibited from public headlines and release titles.
@@ -80,38 +89,43 @@ Before initiating a release cut, perform a comprehensive inspection of the git w
 
 A release cut is prohibited if any verification layer fails. Execute the Verification Pyramid in strict order on `dev`:
 
-1. **Strict Typecheck & Consistency:**
+1. **Unified Standalone Diff/Pyramid Gate (when `@gripm/playbook` is available):**
+   ```bash
+   npx playbook verify --base main --strict
+   # or: npx playbook gate --diff --base main --strict
+   ```
+2. **Strict Typecheck & Consistency:**
    ```bash
    npm run validate
    # and/or npx tsc --noEmit (0 errors)
    ```
-2. **Headless Unit and Integration Tests:**
+3. **Headless Unit and Integration Tests:**
    ```bash
    npm test
    # Must exit with code 0 across the entire test suite
    ```
-3. **Spec & Backlog Consistency:**
+4. **Spec & Backlog Consistency (Tracked Mode only, when `backlog/tasks/` exists):**
    ```bash
    npm run check:all
    # Or project backlog check scripts (e.g. npm run backlog:check)
    ```
-4. **File Budget & Modularity:**
+5. **File Budget & Modularity:**
    ```bash
    npx playbook check-loc
    # Confirm all files respect the 1000 LOC ceiling
    ```
-5. **Static UX Audit:**
+6. **Static UX Audit:**
    ```bash
    npx playbook audit --strict
    # Confirm zero critical UX regressions, accessibility flaws, or em-dash violations
    ```
-6. **Production Build:**
+7. **Production Build:**
    ```bash
    npm run build
    # Bundle and build artifacts compile cleanly without warnings or errors
    ```
 
-*Abort Condition:* If any step fails, the release process is immediately halted. Defective items must be identified and sent back to `doing` with actionable reports.
+*Abort Condition:* If any step fails, the release process is immediately halted. Defective items must be identified and returned to engineering with actionable reports.
 
 ---
 
@@ -204,20 +218,20 @@ npm run deploy:prod       # For web hosting, SaaS platforms, or production insta
 
 ---
 
-### Phase 6: Post-Deploy Backlog Reconciliation
+### Phase 6: Post-Deploy Reconciliation
 
 Once deployment to production is physically verified:
 
-1. **Promote Backlog Items to `done`:**
-   - Move all items packaged in this release from `status: ready` to `status: done`.
-   - Record release metadata on each task: `releasedAt: "vX.Y.Z"` or release date.
-2. **Synchronize Backlog Records:**
-   ```bash
-   npm run backlog:sync
-   ```
-3. **Verify State Invariant:**
-   - Confirm that every item deployed to production is in `status: done`.
-   - Confirm that no un-deployed item is left in `status: done`.
+- **Standalone Mode (Default):**
+  1. Publish GitHub Release notes (e.g. from `release-notes.txt`) and link the `vX.Y.Z` tag.
+  2. Close or label linked external issues/PRs (GitHub Issues, Linear, Jira) with the deployed version `vX.Y.Z`.
+- **Tracked Mode (when `backlog/tasks/` or `.gripm/` is present):**
+  1. **Promote Backlog Items to `done`:** Move all items packaged in this release from `status: ready` to `status: done`, recording `releasedAt: "vX.Y.Z"`.
+  2. **Synchronize Backlog Records:**
+     ```bash
+     npm run backlog:sync
+     ```
+  3. **Verify State Invariant:** Confirm every item deployed to production is `status: done` and no un-deployed item is `status: done`.
 
 ---
 
@@ -230,4 +244,4 @@ Once deployment to production is physically verified:
 - [ ] Explicit verbal confirmation received from human PO (`Phase 4`)
 - [ ] Fast-forward merge `dev` ➔ `main` and annotated tag created (`Phase 4`)
 - [ ] Project deploy hook executed successfully from `main` (`Phase 5`)
-- [ ] All packaged tasks transitioned from `ready` to `done` (`Phase 6`)
+- [ ] Post-deploy reconciliation completed: release/issues updated (Standalone Mode) or packaged tasks moved `ready` to `done` (Tracked Mode) (`Phase 6`)

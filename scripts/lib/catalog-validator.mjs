@@ -7,6 +7,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+export const VALID_UX_PROFILES = ['web-core', 'mobile-shell', 'editorial-hygiene'];
+
+function validateProfileField(value, label, report) {
+  if (value === undefined) return;
+  const values = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null;
+  if (!values) {
+    report(`${label} must be a string or array of valid profiles (${VALID_UX_PROFILES.join(', ')}, all).`);
+    return;
+  }
+  const trimmed = values.map((v) => (typeof v === 'string' ? v.trim() : v)).filter((v) => v !== '');
+  if (trimmed.length === 0) {
+    report(`${label} must not be empty. Allowed: ${VALID_UX_PROFILES.join(', ')}, all.`);
+    return;
+  }
+  for (const item of trimmed) {
+    if (typeof item !== 'string' || (item !== 'all' && !VALID_UX_PROFILES.includes(item))) {
+      report(`${label} contains invalid profile "${item}". Allowed: ${VALID_UX_PROFILES.join(', ')}, all.`);
+    }
+  }
+}
+
 export function validateLocalCatalog(root, canonicalRoot = root, onFail = null) {
   const localErrors = [];
   const report = (msg) => {
@@ -30,6 +51,11 @@ export function validateLocalCatalog(root, canonicalRoot = root, onFail = null) 
   } catch (err) {
     report(`.uxaudit.json is not valid JSON: ${err.message}`);
     return localErrors;
+  }
+
+  if (config) {
+    validateProfileField(config.profiles, '.uxaudit.json "profiles"', report);
+    validateProfileField(config.profile, '.uxaudit.json "profile"', report);
   }
 
   if (!config || !config.rules) return localErrors;
@@ -74,6 +100,10 @@ export function validateLocalCatalog(root, canonicalRoot = root, onFail = null) 
 
     if (rule.severity && !['ERROR', 'WARNING', 'INFO'].includes(rule.severity)) {
       report(`Local rule "${rule.id || '(unnamed)'}" has invalid severity "${rule.severity}". Allowed: ERROR, WARNING, INFO.`);
+    }
+
+    if (rule.profile !== undefined && (typeof rule.profile !== 'string' || !VALID_UX_PROFILES.includes(rule.profile))) {
+      report(`Local rule "${rule.id || '(unnamed)'}" has invalid profile "${rule.profile}". Allowed: ${VALID_UX_PROFILES.join(', ')}.`);
     }
 
     const hasValidCheck =

@@ -1,12 +1,13 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-14 por gripm
+> Consolidado generado el 2026-11-15 por gripm
 
 ## Resumen de Estados
 
-### 💡 Ideas / Discovery (1)
+### 🚀 Ready for Deploy (11)
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
 - **Prioridad**: `medium` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Playbook init currently offers adapters only for Antigravity, Cursor, and Claude Code. Users of VS Code Copilot and OpenCode cannot select native harness support, and an empty harness selection cannot be represented distinctly from the Antigravity default.
@@ -21,18 +22,17 @@ Playbook init currently offers adapters only for Antigravity, Cursor, and Claude
 - Duplicating the canonical agent rules into harness-specific files.
 
 **Criterios de Aceptación:**
-- [ ] #1 Research and document the supported native instruction surfaces for VS Code Copilot and OpenCode and how they point to the canonical Playbook instructions.
-- [ ] #2 The product decision explicitly distinguishes an omitted harness selection (default behavior) from an explicit no-harness selection.
-- [ ] #3 After refinement, `playbook init` can list and select VS Code Copilot and OpenCode using native adapters without duplicating governance content.
-- [ ] #4 After refinement, `playbook init` can explicitly install no harness adapters without silently falling back to Antigravity.
-- [ ] #5 Tests cover each new adapter and the explicit no-harness behavior; `npm run check:all` passes.
+- [x] #1 Research and document the supported native instruction surfaces for VS Code Copilot and OpenCode and how they point to the canonical Playbook instructions.
+- [x] #2 The product decision explicitly distinguishes an omitted harness selection (default behavior) from an explicit no-harness selection.
+- [x] #3 After refinement, `playbook init` can list and select VS Code Copilot and OpenCode using native adapters without duplicating governance content.
+- [x] #4 After refinement, `playbook init` can explicitly install no harness adapters without silently falling back to Antigravity.
+- [x] #5 Tests cover each new adapter and the explicit no-harness behavior; `npm run check:all` passes.
 
 ---
 
-### 📋 Backlog / Draft (10)
-
 #### [PLAY-074] Estructura raiz skills compatible con skills-sh y npx skills add
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Marketplaces and CLI package managers like `skills.sh` (`vercel-labs/skills`), `LinklyAI/best-skills`, and `awesomeskill.ai` discover and install individual skills from a root `skills/<skill-name>/SKILL.md` directory convention (`npx skills add <owner>/<repo> --skill <name>`). Because `gripm-playbook` stores skills inside `.agents/skills/` and `.agents/stacks/<stack>/skills/`, external users cannot install individual Playbook skills with `npx skills add` without running the full `npx @gripm/playbook init` wizard.
@@ -44,17 +44,19 @@ Marketplaces and CLI package managers like `skills.sh` (`vercel-labs/skills`), `
   - Preserve backward compatibility with `.agents/skills/` for `npx @gripm/playbook init` and `sync`.
 - **Out-of-Scope:**
   - Rewriting the internal prose of each skill (covered in `PLAY-075`).
+- **PO Approval (Gate R1):** Single source of truth stays in `.agents/`; root `skills/<skill-name>/` will be generated/synchronized as a mirror and enforced by `scripts/validate-repo.mjs`. Target release: `@gripm/playbook` `v3.0.0` (Wave 1).
 
 **Criterios de Aceptación:**
-- [ ] #1 Root directory `skills/<skill-name>/SKILL.md` exposes all core and stack skills for direct discovery by `npx skills add` and `skills.sh` indexers.
-- [ ] #2 `scripts/validate-repo.mjs` enforces parity between `skills/` and `.agents/skills/` (or single-source resolution) so definitions never drift.
-- [ ] #3 Running `npx @gripm/playbook init` and `sync` continues to install `.agents/skills/` without regressions.
-- [ ] #4 Automated tests in `tests/` verify skill discovery layout and `npm run check:all` exits with code 0.
+- [x] #1 Root directory `skills/<skill-name>/SKILL.md` exposes all core and stack skills for direct discovery by `npx skills add` and `skills.sh` indexers.
+- [x] #2 `scripts/validate-repo.mjs` enforces parity between `skills/` and `.agents/skills/` (or single-source resolution) so definitions never drift.
+- [x] #3 Running `npx @gripm/playbook init` and `sync` continues to install `.agents/skills/` without regressions.
+- [x] #4 Automated tests in `tests/` verify skill discovery layout and `npm run check:all` exits with code 0.
 
 ---
 
 #### [PLAY-075] Desacople de skills core para ejecucion Standalone sin requerir backlog-tasks ni gripm-board
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`, and `release-management` assume that the host repository uses `backlog/tasks/<ID>.md`, `.agents/STATE_MACHINE.md`, `npx playbook gate <ID>`, and `@gripm/board` MCP tools. When a developer installs a single skill (e.g. `principal-engineer` or `qa-auditor`) into a standard repository that uses GitHub Issues, Linear, Jira, or no tracker at all, the instructions fail or force unwanted file creation.
@@ -69,15 +71,16 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
   - Removing `gate-qa.mjs` or `STATE_MACHINE.md` for tracked projects.
 
 **Criterios de Aceptación:**
-- [ ] #1 All 7 core `SKILL.md` files explicitly separate Standalone Mode rules (zero dependency on `backlog/tasks/` or `STATE_MACHINE.md`) from Tracked Mode rules.
-- [ ] #2 In Standalone Mode, `qa-auditor` and `principal-engineer` can execute the Verification Pyramid and blind git diff audit without requiring a `TASK-ID` argument.
-- [ ] #3 `scripts/gate-qa.mjs` supports a taskless diff/pyramid verification flag (e.g. `npx playbook gate --diff` or `npx playbook verify`) for repositories without `backlog/tasks/`.
-- [ ] #4 Tests cover taskless verification and standalone skill validation; `npm run check:all` passes.
+- [x] #1 All 7 core `SKILL.md` files explicitly separate Standalone Mode rules (zero dependency on `backlog/tasks/` or `STATE_MACHINE.md`) from Tracked Mode rules.
+- [x] #2 In Standalone Mode, `qa-auditor` and `principal-engineer` can execute the Verification Pyramid and blind git diff audit without requiring a `TASK-ID` argument.
+- [x] #3 `scripts/gate-qa.mjs` supports a taskless diff/pyramid verification flag (e.g. `npx playbook gate --diff` or `npx playbook verify`) for repositories without `backlog/tasks/`.
+- [x] #4 Tests cover taskless verification and standalone skill validation; `npm run check:all` passes.
 
 ---
 
 #### [PLAY-076] Purga de sesgos de dogfooding personal y modularizacion de audit-ux en perfiles
 - **Prioridad**: `high` | **Tipo**: `refactor`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 `code-level-ux-auditor` and `scripts/ux-rules.json` bundle 20 rules into a single flat catalog where universal web/accessibility bugs (like `UX-010` unnamed icon buttons or `UX-015` viewport zoom locks) are mixed with rules specific to mobile bottom-nav shell architectures (`UX-006` `pb-32`, `UX-018`, `UX-019` `BottomNav`, `UX-020`) and editorial preferences (`UX-014` anti-em-dash). External teams adopting the auditor on desktop web apps, design systems, or non-BottomNav layouts face opinionated rules that feel tailored only to the author's personal apps.
@@ -89,17 +92,19 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
   - Review all core `SKILL.md` files to replace project-specific idioms (e.g. LATAM-only defaults, BottomNav assumptions, `gripm` internal conventions) with universal engineering standards.
 - **Out-of-Scope:**
   - Deleting or renumbering any existing `UX-001`..`UX-020` rule.
+- **PO Approval (Gate R1):** Default profile is `web-core`; `mobile-shell` is automatically included when a mobile stack is active; `all` activates every profile (`web-core` + `mobile-shell` + `editorial-hygiene`). Target release: `@gripm/playbook` `v3.0.0` (Wave 1).
 
 **Criterios de Aceptación:**
-- [ ] #1 Each rule in `scripts/ux-rules.json` declares a profile category (`web-core`, `mobile-shell`, or `editorial-hygiene`) while preserving all `UX-001`..`UX-020` IDs and severities.
-- [ ] #2 `scripts/audit-ux-code.cjs` and `.uxaudit.json` support filtering by profile (`--profile web-core | mobile-shell | editorial-hygiene | all`) without breaking existing consumers.
-- [ ] #3 Core `SKILL.md` files are audited and cleaned of personal project biases so examples and rules apply universally across web, backend, CLI, and mobile projects.
-- [ ] #4 Unit tests in `tests/audit-ux.test.mjs` verify profile filtering and backward compatibility; `npm run check:all` exits 0.
+- [x] #1 Each rule in `scripts/ux-rules.json` declares a profile category (`web-core`, `mobile-shell`, or `editorial-hygiene`) while preserving all `UX-001`..`UX-020` IDs and severities.
+- [x] #2 `scripts/audit-ux-code.cjs` and `.uxaudit.json` support filtering by profile (`--profile web-core | mobile-shell | editorial-hygiene | all`) without breaking existing consumers.
+- [x] #3 Core `SKILL.md` files are audited and cleaned of personal project biases so examples and rules apply universally across web, backend, CLI, and mobile projects.
+- [x] #4 Unit tests in `tests/audit-ux.test.mjs` verify profile filtering and backward compatibility; `npm run check:all` exits 0.
 
 ---
 
 #### [PLAY-077] Expansion de Stack Packs de alta demanda en el mercado
 - **Prioridad**: `medium` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 `.playbook-manifest.json` currently offers only 3 optional stack packs (`react` coupled specifically to RHF + Zod + Radix + Recharts, `mobile`, and `pwa`). Competing repositories like `vercel-labs/agent-skills` and `Gentleman-Skills` attract massive organic traffic because developers search for stack-specific skills such as Next.js App Router, TypeScript strict patterns, Node/Backend APIs, Testing (Vitest/Playwright), and Python/FastAPI.
@@ -117,15 +122,16 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
   - Installing runtime dependencies in consumer projects.
 
 **Criterios de Aceptación:**
-- [ ] #1 `.playbook-manifest.json` and `scripts/sync-playbook.mjs` include the new stack packs (`nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`) with complete `STACK.md` and `SKILL.md` files.
-- [ ] #2 `scripts/lib/adapters.mjs` auto-detects the new stacks from `package.json` or repository files (e.g. `pyproject.toml` / `requirements.txt` for `python-api`).
-- [ ] #3 Every new `SKILL.md` complies with frontmatter and link checks in `scripts/validate-repo.mjs`.
-- [ ] #4 Tests in `tests/` verify stack detection and sync installation for all new stack packs; `npm run check:all` passes.
+- [x] #1 `.playbook-manifest.json` and `scripts/sync-playbook.mjs` include the new stack packs (`nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`) with complete `STACK.md` and `SKILL.md` files.
+- [x] #2 `scripts/lib/adapters.mjs` auto-detects the new stacks from `package.json` or repository files (e.g. `pyproject.toml` / `requirements.txt` for `python-api`).
+- [x] #3 Every new `SKILL.md` complies with frontmatter and link checks in `scripts/validate-repo.mjs`.
+- [x] #4 Tests in `tests/` verify stack detection and sync installation for all new stack packs; `npm run check:all` passes.
 
 ---
 
 #### [PLAY-078] Niveles de adopcion progresiva en init y AGENTS-md lite standard y strict
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harness rules (`scripts/lib/adapters.mjs`) that immediately enforce maximum ceremony: mandatory `backlog/tasks/` creation for every code change, mandatory 8-question refinement interviews, mandatory English commits regardless of user preference, and strict `dev -> main` branching. This high initial friction causes developers to abandon the tool in favor of lighter alternatives like `gentle-ai`.
@@ -139,17 +145,19 @@ First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harne
   - Ensure `scripts/validate-commit-msg.mjs` respects the configured project language in `lite` and `standard` tiers.
 - **Out-of-Scope:**
   - Removing strict capabilities for teams that opt into `strict`.
+- **PO Approval (Gate R1):** Confirmed as part of `@gripm/playbook` SemVer `v3.0.0` (Wave 1 breaking default shift to `lite`/Standalone).
 
 **Criterios de Aceptación:**
-- [ ] #1 `scripts/init.mjs` and `scripts/lib/adapters.mjs` support governance tiers (`lite`, `standard`, `strict`) via interactive prompt and `--tier` / `--preset` flag.
-- [ ] #2 Generated `AGENTS.md`, `CLAUDE.md`, and harness rules in `lite` mode do not mandate creating files in `backlog/tasks/` for every code change.
-- [ ] #3 Commit language rule in adapters and `validate-commit-msg.mjs` respects the project language configured during `init` (allowing Spanish or English when configured in `lite`/`standard` mode).
-- [ ] #4 Onboarding and adapter tests verify rendered files for `lite`, `standard`, and `strict` tiers; `npm run check:all` exits 0.
+- [x] #1 `scripts/init.mjs` and `scripts/lib/adapters.mjs` support governance tiers (`lite`, `standard`, `strict`) via interactive prompt and `--tier` / `--preset` flag.
+- [x] #2 Generated `AGENTS.md`, `CLAUDE.md`, and harness rules in `lite` mode do not mandate creating files in `backlog/tasks/` for every code change.
+- [x] #3 Commit language rule in adapters and `validate-commit-msg.mjs` respects the project language configured during `init` (allowing Spanish or English when configured in `lite`/`standard` mode).
+- [x] #4 Onboarding and adapter tests verify rendered files for `lite`, `standard`, and `strict` tiers; `npm run check:all` exits 0.
 
 ---
 
 #### [PLAY-079] Abstraccion agnostica de sub-agentes y adaptadores nativos multi-harness
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 `TEAM_PLAYBOOK.md` and `pm-orchestrator/SKILL.md` hardcode Antigravity-specific tool calls (`invoke_subagent(TypeName: "self", Workspace: "share")`, `send_message(Recipient: claimed_by)`), while `scripts/lib/adapters.mjs` only generates a minimal `CLAUDE.md` pointer and `.cursor/rules/*.mdc` without generating native Claude Code sub-agents (`.claude/agents/*.md`), Windsurf rules, GitHub Copilot instructions (`.github/copilot-instructions.md`), or OpenCode configs.
@@ -162,15 +170,16 @@ First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harne
   - Modifying `@gripm/board` CLI flags (covered in `DEV-374`).
 
 **Criterios de Aceptación:**
-- [ ] #1 `TEAM_PLAYBOOK.md` and core `SKILL.md` files express sub-agent dispatch through a harness-agnostic contract with explicit mappings for Claude Code, Cursor, Antigravity, OpenCode, and Copilot.
-- [ ] #2 Selecting the `claude` harness in `init` generates native sub-agent files under `.claude/agents/` with proper YAML frontmatter (`name`, `description`, `tools`).
-- [ ] #3 `scripts/lib/adapters.mjs` supports `antigravity`, `claude`, `cursor`, `copilot`, `windsurf`, `opencode`, and explicit `none`.
-- [ ] #4 Automated tests verify generated adapter files for every supported harness; `npm run check:all` exits 0.
+- [x] #1 `TEAM_PLAYBOOK.md` and core `SKILL.md` files express sub-agent dispatch through a harness-agnostic contract with explicit mappings for Claude Code, Cursor, Antigravity, OpenCode, and Copilot.
+- [x] #2 Selecting the `claude` harness in `init` generates native sub-agent files under `.claude/agents/` with proper YAML frontmatter (`name`, `description`, `tools`).
+- [x] #3 `scripts/lib/adapters.mjs` supports `antigravity`, `claude`, `cursor`, `copilot`, `windsurf`, `opencode`, and explicit `none`.
+- [x] #4 Automated tests verify generated adapter files for every supported harness; `npm run check:all` exits 0.
 
 ---
 
 #### [PLAY-080] Suite de comandos slash accionables y manifiesto de Plugin para Claude Code
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Leading repositories like `phuryn/pm-skills` and `obra/superpowers` drive daily engagement through explicit `/slash` commands (`/discover`, `/write-prd`, `/verify`, `/review`) and 1-command plugin installation (`/plugin marketplace add owner/repo`). `gripm-playbook` currently lacks invocable slash commands and a Claude Code plugin marketplace manifest.
@@ -189,15 +198,16 @@ Leading repositories like `phuryn/pm-skills` and `obra/superpowers` drive daily 
   - Proprietary IDE extensions.
 
 **Criterios de Aceptación:**
-- [ ] #1 Six slash command templates (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) are defined in the repository and installed by `init`/`sync` for supported harnesses.
-- [ ] #2 Repository includes a valid Claude Code plugin manifest enabling installation via `/plugin marketplace add pablojavierrodriguez/gripm-playbook`.
-- [ ] #3 Each command works both in Standalone Mode (without `backlog/tasks/`) and Tracked Mode (with `backlog/tasks/`).
-- [ ] #4 Validation and unit tests verify command files and plugin manifest integrity; `npm run check:all` exits 0.
+- [x] #1 Six slash command templates (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) are defined in the repository and installed by `init`/`sync` for supported harnesses.
+- [x] #2 Repository includes a valid Claude Code plugin manifest enabling installation via `/plugin marketplace add pablojavierrodriguez/gripm-playbook`.
+- [x] #3 Each command works both in Standalone Mode (without `backlog/tasks/`) and Tracked Mode (with `backlog/tasks/`).
+- [x] #4 Validation and unit tests verify command files and plugin manifest integrity; `npm run check:all` exits 0.
 
 ---
 
 #### [PLAY-081] Kits de Product Discovery y Arquitectura en pm-orchestrator y market-researcher
 - **Prioridad**: `medium` | **Tipo**: `enhancement`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Compared to `phuryn/pm-skills`, our `pm-orchestrator` and `market-researcher` skills focus heavily on internal ticket state transitions (`draft -> doing -> review -> ready`) rather than providing actionable Product Management and Systems Architecture frameworks (such as Lean PRDs, Jobs-to-be-Done, Opportunity Solution Trees, Pre-Mortem risk matrices, and Architecture Decision Records).
@@ -209,15 +219,16 @@ Compared to `phuryn/pm-skills`, our `pm-orchestrator` and `market-researcher` sk
   - Turning the playbook into a non-software marketing toolkit.
 
 **Criterios de Aceptación:**
-- [ ] #1 `pm-orchestrator` and `market-researcher` include on-demand reference templates for Lean PRD, JTBD / Opportunity Solution Tree, Pre-Mortem Analysis, and ADR.
-- [ ] #2 `.playbook-manifest.json` and `FALLBACK_CORE_FILES` in `scripts/sync-playbook.mjs` include the new reference files.
-- [ ] #3 Root `SKILL.md` files stay concise (< 220 lines) by referencing the deep templates on demand.
-- [ ] #4 `npm run check:all` validates all links, manifest parity, and LOC budgets with code 0.
+- [x] #1 `pm-orchestrator` and `market-researcher` include on-demand reference templates for Lean PRD, JTBD / Opportunity Solution Tree, Pre-Mortem Analysis, and ADR.
+- [x] #2 `.playbook-manifest.json` and `FALLBACK_CORE_FILES` in `scripts/sync-playbook.mjs` include the new reference files.
+- [x] #3 Root `SKILL.md` files stay concise (< 220 lines) by referencing the deep templates on demand.
+- [x] #4 `npm run check:all` validates all links, manifest parity, and LOC budgets with code 0.
 
 ---
 
 #### [PLAY-082] Empaquetado portable de audit-ux audit-repo y check-loc para ejecucion desde skills-sh
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 Gripm Playbook's strongest differentiator over pure-prompt repositories (`gentle-ai`, `pm-skills`, `agensi.io`) is its zero-dependency, zero-token deterministic static analysis suite (`audit-ux`, `audit-repo`, `check-loc`). However, when a user installs a single skill via `npx skills add` without adding `@gripm/playbook` to `package.json`, running `npx playbook audit` can fail if the package is not installed locally.
@@ -229,14 +240,15 @@ Gripm Playbook's strongest differentiator over pure-prompt repositories (`gentle
   - Requiring global npm installation.
 
 **Criterios de Aceptación:**
-- [ ] #1 `scripts/sync-playbook.mjs` and bin entry points support direct zero-install execution via `npx -y @gripm/playbook <subcommand>` (`audit`, `audit-repo`, `check-loc`, `gate`, `review`).
-- [ ] #2 `code-level-ux-auditor`, `principal-engineer`, and `qa-auditor` `SKILL.md` document zero-install `npx -y @gripm/playbook` commands that work in any repository without prior `init`.
-- [ ] #3 CLI router tests verify all subcommands (`audit`, `audit-repo`, `check-loc`, `gate`, `review`) invoked through the main entry point; `npm run check:all` passes.
+- [x] #1 `scripts/sync-playbook.mjs` and bin entry points support direct zero-install execution via `npx -y @gripm/playbook <subcommand>` (`audit`, `audit-repo`, `check-loc`, `gate`, `review`).
+- [x] #2 `code-level-ux-auditor`, `principal-engineer`, and `qa-auditor` `SKILL.md` document zero-install `npx -y @gripm/playbook` commands that work in any repository without prior `init`.
+- [x] #3 CLI router tests verify all subcommands (`audit`, `audit-repo`, `check-loc`, `gate`, `review`) invoked through the main entry point; `npm run check:all` passes.
 
 ---
 
 #### [PLAY-083] Publicacion de llms-txt y optimizacion de metadatos para skills-sh y LinklyAI
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
 AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installing Score, `skills.sh`, `mcpmarket.com`, `awesomeskill.ai`) evaluate repositories based on `llms.txt` availability, YAML frontmatter trigger clarity (`name` and `description`), one-line install instructions (`npx skills add`), and clear value propositions.
@@ -250,10 +262,10 @@ AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installin
   - Paid external marketing campaigns.
 
 **Criterios de Aceptación:**
-- [ ] #1 Root `llms.txt` file is present, included in `package.json` `files`, and documents all skills, slash commands, CLI gates, and installation methods.
-- [ ] #2 Every `SKILL.md` frontmatter `description` is optimized for semantic trigger matching and marketplace discovery without exceeding 300 characters.
-- [ ] #3 `README.md` features clear installation paths for `npx skills add`, Claude Code Plugin Marketplace, and `npx @gripm/playbook init`.
-- [ ] #4 `scripts/validate-repo.mjs` verifies `llms.txt` existence and link validity; `npm run check:all` exits 0.
+- [x] #1 Root `llms.txt` file is present, included in `package.json` `files`, and documents all skills, slash commands, CLI gates, and installation methods.
+- [x] #2 Every `SKILL.md` frontmatter `description` is optimized for semantic trigger matching and marketplace discovery without exceeding 300 characters.
+- [x] #3 `README.md` features clear installation paths for `npx skills add`, Claude Code Plugin Marketplace, and `npx @gripm/playbook init`.
+- [x] #4 `scripts/validate-repo.mjs` verifies `llms.txt` existence and link validity; `npm run check:all` exits 0.
 
 ---
 

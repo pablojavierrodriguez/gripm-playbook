@@ -22,6 +22,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isDirectEntrypoint } from './lib/cli-router.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 
 /**
@@ -359,6 +361,6 @@ Options:
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+if (isDirectEntrypoint(process.argv[1], __filename)) {
   runCli();
 }

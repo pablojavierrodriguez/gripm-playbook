@@ -109,16 +109,30 @@ function gitOutput(projectRoot, args) {
 }
 
 function getChangedFiles(projectRoot) {
-  const tracked = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', 'HEAD', '--']);
-  if (!tracked.ok) return { files: null, untracked: new Set(), error: tracked.error };
-
+  const hasHead = gitOutput(projectRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']).ok;
   const untracked = gitOutput(projectRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
-  if (!untracked.ok) return { files: null, untracked: new Set(), error: untracked.error };
+  if (!untracked.ok) return { files: null, untracked: new Set(), hasHead, error: untracked.error };
+
+  const untrackedFiles = new Set(untracked.output.split('\0').filter(Boolean).map((file) => file.replace(/\\/g, '/')));
+
+  if (!hasHead) {
+    const staged = gitOutput(projectRoot, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
+    const unstaged = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
+    if (!staged.ok && !unstaged.ok) {
+      return { files: null, untracked: new Set(), hasHead: false, error: staged.error || unstaged.error };
+    }
+    const stagedFiles = staged.ok ? staged.output.split('\0').filter(Boolean) : [];
+    const unstagedFiles = unstaged.ok ? unstaged.output.split('\0').filter(Boolean) : [];
+    const newFiles = new Set([...stagedFiles, ...unstagedFiles, ...untrackedFiles].map((file) => file.replace(/\\/g, '/')));
+    return { files: newFiles, untracked: newFiles, hasHead: false, error: null };
+  }
+
+  const tracked = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', 'HEAD', '--']);
+  if (!tracked.ok) return { files: null, untracked: new Set(), hasHead: true, error: tracked.error };
 
   const trackedFiles = tracked.output.split('\0').filter(Boolean);
-  const untrackedFiles = new Set(untracked.output.split('\0').filter(Boolean).map((file) => file.replace(/\\/g, '/')));
   const files = new Set([...trackedFiles, ...untrackedFiles].map((file) => file.replace(/\\/g, '/')));
-  return { files, untracked: untrackedFiles, error: null };
+  return { files, untracked: untrackedFiles, hasHead: true, error: null };
 }
 
 function countLines(content) {

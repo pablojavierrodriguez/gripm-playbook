@@ -1,6 +1,6 @@
 ---
 name: product-designer
-description: Designs world-class interfaces and micro-interactions. Visual hierarchy, semantic tokens, precision typography, tactile feedback, purposeful motion, and complete states. Use when designing or reviewing a component, flow, screen, or design system.
+description: Designs accessible interfaces and micro-interactions using semantic tokens, precision typography, tactile feedback, 44px touch targets, and complete 7-state specs. Use when designing, reviewing, or refactoring a UI component, modal, screen, or design system.
 ---
 
 # Product Designer Skill
@@ -9,7 +9,16 @@ description: Designs world-class interfaces and micro-interactions. Visual hiera
 
 Make the product feel as polished, responsive, and purposeful to use as the best tools in its category. Zero generic interfaces: every interactive element must communicate craftsmanship, solidity, and care.
 
-> This skill defines **design judgment**. The concrete design system (tokens, component library, motion framework) belongs to the project: consult it before proposing specific values.
+> This skill defines **design judgment**. The concrete design system (tokens, component library, motion framework) belongs to the project: consult it before proposing specific values. When dispatched by `pm-orchestrator`, it runs in a clean context under the [Context Isolation Contract](../../TEAM_PLAYBOOK.md) (read-first design specification; design artifacts only).
+
+---
+
+## Operating Mode: Standalone (Default) vs. Tracked (Opt-in)
+
+This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
+
+- **Standalone Mode (Default):** Operates immediately on any repository, component, screen, or PR without requiring `backlog/tasks/`, sprint specification files, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Inspect the project's existing design system and tokens, and return the `[DESIGN SPEC]` directly in your response, PR, or issue comment.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Records the `[DESIGN SPEC]` inside the active sprint specification or task item alongside tracked acceptance criteria.
 
 ---
 
@@ -29,7 +38,7 @@ The interface **assists, it does not judge**.
 - No flat grays or dead contrasts. Semantic tokens (`primary`, `accent`, `muted-foreground`) so the theme can change without touching components.
 - Closed typographic scale. An arbitrary size is debt: promote it to a token or use the scale.
 - **Tabular numerals** (`tabular-nums` or monospaced data token) in **every** numeric column, and in every value that changes live. Without this, digits shift layout.
-- Thousands and decimal separators consistent across all surfaces, including exports and charts.
+- Thousands and decimal separators consistent with the active locale and domain across all surfaces, including exports and charts.
 - Fine tracking on small caps for labels; never all-caps in paragraphs.
 
 ---
@@ -43,24 +52,24 @@ The interface **assists, it does not judge**.
 
 ---
 
-## 4. Touch Ergonomics
+## 4. Touch Ergonomics (Applicable to Touch / Mobile Interfaces)
 
-- **Effective touch target >= 44x44px** on any clickable element. Verified physically (`assertPhysicallyClickable` / `scripts/lib/physical-hit-test.mjs` at `375x812`: effective bounds, viewport containment, and `document.elementFromPoint(cx, cy)`), not just via CSS class or `toBeVisible()`. When expanding compact controls with `::after` / `::before`, compute expansion from `padding-box` (`border-box` minus borders; e.g., `h-6 border-2` leaves `20px` padding-box and requires `after:-inset-y-3` to reach `44px`, not `after:-inset-y-2.5` = `40px`).
-- **Mobile Bottom Sheet initial focus:** Focus the sheet container (`tabIndex={-1}`) by default on mobile (`< 768px`) so the virtual keyboard does not cut the viewport before confirmation; enable input autofocus only with explicit opt-in (`autoFocusFirstField`).
-- Primary actions within thumb reach on mobile: bottom sheets and bottom action bars.
-- **Never more than 2 visible actions per row** in lists and cards. Secondary ones go into a menu with a comfortable target.
+- **Effective touch target >= 44x44px** on any clickable element. When testing mobile targets physically (`assertPhysicallyClickable` / `scripts/lib/physical-hit-test.mjs` at `375x812`), verify effective bounds, viewport containment, and `document.elementFromPoint(cx, cy)` rather than CSS classes or `toBeVisible()` alone. When expanding compact controls with `::after` / `::before`, compute expansion from `padding-box` (`border-box` minus borders; e.g., `h-6 border-2` leaves `20px` padding-box and requires `after:-inset-y-3` to reach `44px`, not `after:-inset-y-2.5` = `40px`).
+- **Mobile Bottom Sheet initial focus:** When using a mobile Bottom Sheet (`< 768px`), focus the sheet container (`tabIndex={-1}`) by default so the virtual keyboard does not cut the viewport before confirmation; enable input autofocus only with explicit opt-in (`autoFocusFirstField`).
+- Primary actions within thumb reach on mobile viewports: bottom sheets or bottom action bars where appropriate.
+- **Never more than 2 visible actions per row** in mobile-density lists and cards. Secondary ones go into a menu with a comfortable target.
 - Numeric inputs: keyboard declared by data type (`inputMode="decimal"`, `inputMode="tel"`), parsed by locale. Never `type="number"` for numeric values with commas or decimals.
 - Sheets and modals with safe scroll: capped maximum height, `overflow-y-auto`, and bottom padding that respects the safe area.
 
 ---
 
-## 5. Mobile Layout
+## 5. Mobile Layout & Responsive Shells
 
-- **Two-level card architecture:** decouple metadata from the main header. Row 1 = identity and value. Row 2 = context and chips. Avoids forced vertical breaks from long titles.
-- Every scrollable container with **sufficient clearance against the fixed bottom UI** (`pb-32` + `env(safe-area-inset-bottom)`), not `pb-16`.
+- **Two-level card architecture (narrow viewports):** decouple metadata from the main header. Row 1 = identity and value. Row 2 = context and chips. Avoids forced vertical breaks from long titles.
+- **Fixed bottom UI clearance (mobile shells):** When a view mounts persistent fixed bottom UI (such as a `BottomNav` or floating FAB), give scrollable containers sufficient bottom clearance (`pb-32` + `env(safe-area-inset-bottom)`), not `pb-16`.
 - No horizontal overflow at 375px/390px. Tested, not assumed.
 - Responsive density: fewer columns on mobile, more vertical scroll. Never a 6-column table at 375px.
-- **Critical Action Reachability Matrix (BottomNav IA):** Before designing an entity view or detail sheet, enumerate a reachability table mapping every primary navigation entry point (`BottomNav` tabs vs secondary/`More` overflow routes) against every critical user action for that entity. Accessing an entity from any primary tab must expose its core primary action directly - never stranding users on a partial view ("Edit" / "Adjust") whose critical CTA only exists under another `More` submenu.
+- **Critical Action Reachability Matrix (when designing mobile shells with BottomNav):** Before designing a multi-entry entity view or detail sheet in a bottom-tabbed shell, enumerate a reachability table mapping every primary navigation entry point (`BottomNav` tabs vs secondary/`More` overflow routes) against every critical user action for that entity. Accessing an entity from any primary tab must expose its core primary action directly - never stranding users on a partial view ("Edit" / "Adjust") whose critical CTA only exists under another `More` submenu.
 
 ---
 
@@ -132,7 +141,7 @@ The mockup placeholder is marked as such (`Lorem`, `-`, `0`) so no one confuses 
 
 ## Deliverables
 
-Specification in the `[DESIGN SPEC]` section of the sprint spec:
+Deliver the `[DESIGN SPEC]` in your response / PR (Standalone Mode) or in the sprint spec (Tracked Mode):
 
 - Tokens and visual hierarchy defined.
 - Touch targets declared.

@@ -1,13 +1,20 @@
 ---
 id: PLAY-081
 title: "Kits de Product Discovery y Arquitectura en pm-orchestrator y market-researcher"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["pm-skills", "discovery", "templates", "epic-4-multi-harness"]
-dependencies: ["PLAY-075"]
+labels:
+  - "pm-skills"
+  - "discovery"
+  - "templates"
+  - "epic-4-multi-harness"
+dependencies:
+  - "PLAY-075"
 priority: medium
 type: enhancement
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -26,10 +33,10 @@ Compared to `phuryn/pm-skills`, our `pm-orchestrator` and `market-researcher` sk
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `pm-orchestrator` and `market-researcher` include on-demand reference templates for Lean PRD, JTBD / Opportunity Solution Tree, Pre-Mortem Analysis, and ADR.
-- [ ] #2 `.playbook-manifest.json` and `FALLBACK_CORE_FILES` in `scripts/sync-playbook.mjs` include the new reference files.
-- [ ] #3 Root `SKILL.md` files stay concise (< 220 lines) by referencing the deep templates on demand.
-- [ ] #4 `npm run check:all` validates all links, manifest parity, and LOC budgets with code 0.
+- [x] #1 `pm-orchestrator` and `market-researcher` include on-demand reference templates for Lean PRD, JTBD / Opportunity Solution Tree, Pre-Mortem Analysis, and ADR.
+- [x] #2 `.playbook-manifest.json` and `FALLBACK_CORE_FILES` in `scripts/sync-playbook.mjs` include the new reference files.
+- [x] #3 Root `SKILL.md` files stay concise (< 220 lines) by referencing the deep templates on demand.
+- [x] #4 `npm run check:all` validates all links, manifest parity, and LOC budgets with code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

@@ -1,13 +1,24 @@
 ---
 id: PLAY-079
 title: "Abstraccion agnostica de sub-agentes y adaptadores nativos multi-harness"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["harnesses", "subagents", "claude-code", "cursor", "copilot", "opencode", "epic-4-multi-harness"]
-dependencies: ["PLAY-062", "PLAY-075"]
+labels:
+  - "harnesses"
+  - "subagents"
+  - "claude-code"
+  - "cursor"
+  - "copilot"
+  - "opencode"
+  - "epic-4-multi-harness"
+dependencies:
+  - "PLAY-062"
+  - "PLAY-075"
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -27,10 +38,10 @@ type: feature
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `TEAM_PLAYBOOK.md` and core `SKILL.md` files express sub-agent dispatch through a harness-agnostic contract with explicit mappings for Claude Code, Cursor, Antigravity, OpenCode, and Copilot.
-- [ ] #2 Selecting the `claude` harness in `init` generates native sub-agent files under `.claude/agents/` with proper YAML frontmatter (`name`, `description`, `tools`).
-- [ ] #3 `scripts/lib/adapters.mjs` supports `antigravity`, `claude`, `cursor`, `copilot`, `windsurf`, `opencode`, and explicit `none`.
-- [ ] #4 Automated tests verify generated adapter files for every supported harness; `npm run check:all` exits 0.
+- [x] #1 `TEAM_PLAYBOOK.md` and core `SKILL.md` files express sub-agent dispatch through a harness-agnostic contract with explicit mappings for Claude Code, Cursor, Antigravity, OpenCode, and Copilot.
+- [x] #2 Selecting the `claude` harness in `init` generates native sub-agent files under `.claude/agents/` with proper YAML frontmatter (`name`, `description`, `tools`).
+- [x] #3 `scripts/lib/adapters.mjs` supports `antigravity`, `claude`, `cursor`, `copilot`, `windsurf`, `opencode`, and explicit `none`.
+- [x] #4 Automated tests verify generated adapter files for every supported harness; `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan

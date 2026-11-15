@@ -1,6 +1,6 @@
 ---
 name: ui-radix-tailwind
-description: Usar esta skill siempre que se construyan o modifiquen componentes de UI usando primitivos de Radix estilados con Tailwind, o cuando el usuario mencione design system, componentes accesibles, o patrones de UI reutilizables.
+description: Accessible UI component patterns built with Radix UI primitives and Tailwind CSS, including focus rings, keyboard navigation, dialogs, and design tokens. Use when building or refactoring React UI components, modals, or reusable design system primitives.
 ---
 
 # UI: Radix + Tailwind

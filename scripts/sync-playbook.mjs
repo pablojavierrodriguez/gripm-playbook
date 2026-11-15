@@ -40,24 +40,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { routeCli } from './lib/cli-router.mjs';
-import { c, promptConfirm } from './lib/terminal.mjs';
+import { isDirectEntrypoint, routeCli } from './lib/cli-router.mjs';
+import { c, promptConfirm, printSyncSummary } from './lib/terminal.mjs';
 import { HISTORY_BUDGET, makeBudget, fetchRemoteFile, resolveRef, findCanonicalProvenance } from './lib/provenance.mjs';
 import {
-  CANONICAL_LOCK_PATH, LEGACY_LOCK_PATH, LOCK_PATH, sha256, classifyLocalFile,
-  findOrphanedFiles, pruneOrphanedFiles, pruneLegacyScripts, readLock, planFiles,
+  CANONICAL_LOCK_PATH, FALLBACK_STACKS, sha256, classifyLocalFile,
+  findOrphanedFiles, pruneOrphanedFiles, pruneLegacyScripts, readLock, writeLockFile, planFiles,
 } from './lib/sync-classifier.mjs';
 import {
-  loadCatalogFromManifest, parseSelectionList, VALID_SCRIPTS, VALID_DOCS, resolveSelection,
-  resolveSyncSelection, applySelectionFlag,
+  loadCatalogFromManifest, resolveSyncSelection, applySelectionFlag, parseHarnessSelection,
 } from './lib/selection.mjs';
+import { syncHarnessCommands } from './lib/commands-plugin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 
 const DEFAULT_REMOTE = 'pablojavierrodriguez/gripm-playbook';
 const MANIFEST_PATH = '.playbook-manifest.json';
 
-export { findCanonicalProvenance, classifyLocalFile, findOrphanedFiles };
+export { FALLBACK_STACKS, findCanonicalProvenance, classifyLocalFile, findOrphanedFiles };
 
 /**
  * Fallback used only when the remote manifest cannot be fetched.
@@ -68,13 +68,23 @@ export const FALLBACK_CORE_FILES = [
   '.agents/STATE_MACHINE.md',
   '.agents/rules/git-workflow.md',
   '.agents/skills/pm-orchestrator/SKILL.md',
+  '.agents/skills/pm-orchestrator/references/prd-lean-template.md',
+  '.agents/skills/pm-orchestrator/references/pre-mortem-matrix.md',
+  '.agents/skills/pm-orchestrator/references/adr-template.md',
   '.agents/skills/market-researcher/SKILL.md',
+  '.agents/skills/market-researcher/references/opportunity-tree-jtbd.md',
   '.agents/skills/product-designer/SKILL.md',
   '.agents/skills/principal-engineer/SKILL.md',
   '.agents/skills/principal-engineer/references/oxlint-anti-slop.md',
   '.agents/skills/qa-auditor/SKILL.md',
   '.agents/skills/code-level-ux-auditor/SKILL.md',
   '.agents/skills/release-management/SKILL.md',
+  '.agents/workflows/discover.md',
+  '.agents/workflows/refine.md',
+  '.agents/workflows/audit-ux.md',
+  '.agents/workflows/audit-health.md',
+  '.agents/workflows/qa-blind.md',
+  '.agents/workflows/ship.md',
   'scripts/audit-ux-code.cjs',
   'scripts/gate-qa.mjs',
   'scripts/gate-review-items.mjs',
@@ -87,39 +97,27 @@ export const FALLBACK_CORE_FILES = [
   'scripts/lib/frontmatter.mjs',
   'scripts/lib/terminal.mjs',
   'scripts/lib/adapters.mjs',
+  'scripts/lib/harness-templates.mjs',
+  'scripts/lib/tier-templates.mjs',
+  'scripts/lib/init-writers.mjs',
   'scripts/lib/pyramid.mjs',
   'scripts/lib/task-inspection.mjs',
   'scripts/lib/anti-slop.mjs',
+  'scripts/lib/diff-verify.mjs',
   'scripts/lib/provenance.mjs',
   'scripts/lib/sync-classifier.mjs',
   'scripts/lib/cli-router.mjs',
   'scripts/lib/selection.mjs',
+  'scripts/lib/commands-plugin.mjs',
   'scripts/lib/ux-catalog.cjs',
   'scripts/lib/ux-jsx-parser.cjs',
+  'scripts/lib/ux-profiles.cjs',
   'scripts/lib/physical-hit-test.mjs',
   'scripts/extract-release-notes.mjs',
   'templates/ci-release-template.yml',
   'docs/sprints/SPRINT_SPEC_TEMPLATE.md',
   'docs/DOMAIN_TEMPLATE.md',
 ];
-
-export const FALLBACK_STACKS = {
-  react: [
-    '.agents/stacks/react/STACK.md',
-    '.agents/stacks/react/skills/forms-rhf-zod/SKILL.md',
-    '.agents/stacks/react/skills/ui-radix-tailwind/SKILL.md',
-    '.agents/stacks/react/skills/recharts-reporting/SKILL.md',
-  ],
-  mobile: [
-    '.agents/stacks/mobile/STACK.md',
-    '.agents/stacks/mobile/skills/mobile-ux-design/SKILL.md',
-  ],
-  pwa: [
-    '.agents/stacks/pwa/STACK.md',
-    '.agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md',
-    '.agents/stacks/pwa/skills/pwa-assets-audit/scripts/validate-manifest.mjs',
-  ],
-};
 
 async function loadManifest(remote, ref, sourceDir = null) {
   const content = await fetchRemoteFile(remote, ref, MANIFEST_PATH, sourceDir);
@@ -209,6 +207,7 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
 
   const stats = { created: 0, updated: 0, unchanged: 0, adopted: 0, protected: 0, recognizedCanonical: 0, missingUpstream: 0 };
   const protectedFiles = [];
+  const workflowContents = new Map();
   const backupRoot = path.join(targetRepo, '.gripm', 'backups');
 
   for (const relativePath of files) {
@@ -226,6 +225,8 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
       stats.missingUpstream += 1;
       continue;
     }
+
+    if (relativePath.startsWith('.agents/workflows/')) workflowContents.set(relativePath, remoteContent);
 
     const remoteHash = sha256(remoteContent);
     const targetFile = path.join(targetRepo, relativePath);
@@ -354,49 +355,31 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
     }
   }
 
+  const resolvedHarnesses = Array.isArray(options.harnesses)
+    ? options.harnesses
+    : Array.isArray(lock.harnesses)
+      ? lock.harnesses
+      : null;
+
+  syncHarnessCommands({
+    targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
+    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
+  });
+
   if (writeManifest && !isDryRun && !unknown.length) {
-    const lockPayload = {
-      $comment: 'Generated by @gripm/playbook. Do not edit by hand.',
-      playbook: remote,
-      ref,
-      version: manifest && manifest.version ? manifest.version : null,
-      stacks,
-      syncedAt: new Date().toISOString(),
-      selection: activeSelection,
-      files: nextLockFiles,
-      customizations: [...nextCustomizations].sort(),
-    };
-    const lockTarget = path.join(targetRepo, CANONICAL_LOCK_PATH);
-    fs.mkdirSync(path.dirname(lockTarget), { recursive: true });
-    fs.writeFileSync(lockTarget, `${JSON.stringify(lockPayload, null, 2)}\n`, 'utf8');
-    const legacyPath = path.join(targetRepo, LEGACY_LOCK_PATH);
-    if (fs.existsSync(legacyPath)) {
-      try { fs.unlinkSync(legacyPath); } catch {}
-    }
+    writeLockFile(targetRepo, {
+      remote, ref, manifest,
+      resolvedTier: options.tier || lock.tier || null,
+      resolvedCommitLanguage: options.commitLanguage || lock.commitLanguage || null,
+      resolvedHarnesses, stacks, activeSelection, nextLockFiles, nextCustomizations,
+    });
     console.log(`  ${c.green('✔')} ${c.green('lockfile'.padEnd(10))} ${CANONICAL_LOCK_PATH} ${c.dim(`(${Object.keys(nextLockFiles).length} files, ${nextCustomizations.size} customizations)`)}`);
   }
 
-  console.log(`\n  ${c.bold('Summary')}\n    ${c.dim('created:')}    ${stats.created}\n    ${c.dim('updated:')}    ${stats.updated}\n    ${c.dim('unchanged:')}  ${stats.unchanged}`);
-  if (stats.adopted) console.log(`    ${c.dim('adopted:')}    ${stats.adopted}`);
-  if (stats.recognizedCanonical) console.log(`    ${c.dim('canonical:')}  ${stats.recognizedCanonical} ${c.dim('(older revision recognized, updated forward)')}`);
-  console.log(`    ${c.dim('protected:')}  ${stats.protected ? c.yellow(stats.protected) : 0}${stats.protected ? c.dim(' (local modifications kept)') : ''}`);
-  if (stats.missingUpstream) console.log(`    ${c.dim('missing:')}    ${c.yellow(stats.missingUpstream)} ${c.dim(`(not found upstream at ${ref})`)}`);
-  if (budget.remaining < HISTORY_BUDGET) console.log(`    ${c.dim('note:')}       ${c.dim(`provenance lookups used ${HISTORY_BUDGET - budget.remaining}/${HISTORY_BUDGET} requests`)}`);
-
-  if (protectedFiles.length) {
-    console.log(`\n  ${c.dim('Files with local changes (protected in .gripm/playbook-lock.json):')}\n${protectedFiles.map((f) => `    ${c.yellow('•')} ${f}`).join('\n')}\n\n  ${c.dim('Re-run with --force to replace them, or --adopt to accept them as baseline.')}`);
-  }
-
-  if (orphans.length) {
-    console.log(`\n  ${c.yellow('▲')}  ${c.yellow('Obsolete customized framework files retained in .agents/:')}\n${orphans.map((f) => `    ${c.dim('•')} ${f}`).join('\n')}\n  ${c.dim('Review and remove them if no longer needed.')}`);
-  }
-
-  if (orphans.length || (!isDryRun && protectedFiles.length) || stats.missingUpstream) {
-    if (stats.missingUpstream) console.log(`\n  ${c.yellow('▲')}  Completed with warnings.\n`);
-    process.exitCode = 1;
-  } else {
-    console.log(`\n  ${c.green('✔')}  ${c.green('Project now carries the canonical framework layer')} ${c.dim(`(${ref})`)}.\n`);
-  }
+  printSyncSummary({
+    stats, protectedFiles, orphans, ref, isDryRun,
+    budgetRemaining: budget.remaining, historyBudget: HISTORY_BUDGET,
+  });
 
   return { ...stats, protectedFiles, orphans, ref, manifestFound: !!manifest };
 }
@@ -417,7 +400,7 @@ async function listStacks(remote, sourceDir = null) {
 function parseArgs(argv) {
   const catalog = loadCatalogFromManifest();
   const opts = {
-    repo: process.cwd(), source: null, tag: null, remote: null, stacks: [],
+    repo: process.cwd(), source: null, tag: null, remote: null, stacks: [], rawHarnesses: [], harnesses: null,
     initAgents: false, dryRun: false, force: false, yes: false, manifest: true,
     adopt: false, history: true, listStacks: false, help: false, installScripts: false,
     skills: null, rules: null, scripts: null, docs: null, noSkills: false, noRules: false, noScripts: false, noDocs: false,
@@ -433,6 +416,8 @@ function parseArgs(argv) {
       case '--tag': case '-t': case '--branch': case '-b': opts.tag = next(); break;
       case '--remote': opts.remote = next(); break;
       case '--stack': case '-s': opts.stacks.push(next()); break;
+      case '--harness': case '--harnesses': opts.rawHarnesses.push(next()); break;
+      case '--no-harness': case '--no-harnesses': opts.rawHarnesses.push('none'); break;
       case '--skills': case '--scripts': case '--no-scripts': case '--docs': case '--no-docs':
       case '--rules': case '--no-rules':
         applySelectionFlag(arg, next, catalog, opts);
@@ -453,6 +438,10 @@ function parseArgs(argv) {
     }
   }
 
+  if (opts.rawHarnesses.length) {
+    try { opts.harnesses = parseHarnessSelection(opts.rawHarnesses); }
+    catch (err) { console.error(`Fatal: ${err.message}`); process.exit(2); }
+  }
   if (opts.skills !== null || opts.rules !== null || opts.scripts !== null || opts.docs !== null || opts.noScripts || opts.noDocs || opts.noRules) {
     opts.selection = { skills: opts.skills, rules: opts.noRules ? [] : opts.rules, scripts: opts.noScripts ? [] : opts.scripts, docs: opts.noDocs ? [] : opts.docs };
   }
@@ -463,7 +452,7 @@ function printUsage() {
   console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^\/\*\*?/, '').replace(/^ \* ?/gm, ''));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+if (isDirectEntrypoint(process.argv[1], __filename)) {
   const [subcommand, ...rest] = process.argv.slice(2);
   routeCli(subcommand, rest, (args) => {
     const opts = parseArgs(args);

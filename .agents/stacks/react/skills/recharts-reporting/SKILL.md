@@ -1,6 +1,6 @@
 ---
 name: recharts-reporting
-description: Usar esta skill siempre que se construyan gráficos, dashboards, reportes o vistas de estadísticas con Recharts, o cuando el usuario mencione charts, gráficos, reportes visuales o visualización de datos.
+description: Data visualization and reporting conventions for Recharts dashboards, responsive charts, accessible legends, tooltips, and numeric formatting. Use when building or reviewing charts, analytics dashboards, reports, or statistical views in React.
 ---
 
 # Recharts: convenciones de reportes

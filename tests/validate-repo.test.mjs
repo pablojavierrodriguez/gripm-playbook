@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,13 +29,13 @@ const CANONICAL_STATUSES = [
  */
 function sandbox(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-'));
-  for (const rel of ['scripts', 'docs', '.agents', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
     }
   }
-  for (const rel of ['package.json', '.playbook-manifest.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', '.locignore', '.gitignore']) {
+  for (const rel of ['package.json', '.playbook-manifest.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
   }
@@ -318,4 +318,133 @@ describe('Mobile Information Architecture & BottomNav Reachability (PLAY-072)', 
     assert.match(mob, /Arquitectura de Informacion Movil y Alcanzabilidad \(BottomNav\)/);
   });
 });
+
+describe('Harness-Agnostic Context Isolation Contract (PLAY-079)', () => {
+  test('TEAM_PLAYBOOK.md documents Context Isolation Contract and all 7 harness mappings', () => {
+    const tp = fs.readFileSync(path.join(ROOT, '.agents', 'TEAM_PLAYBOOK.md'), 'utf8');
+    assert.match(tp, /### Context Isolation Contract/);
+    assert.match(tp, /### 🔌 Per-Harness Mapping Table/);
+    for (const label of [
+      'Claude Code',
+      'Antigravity',
+      'Cursor',
+      'OpenCode',
+      'VS Code Copilot',
+      'Windsurf',
+      'Fallback Clean-Session Protocol',
+    ]) {
+      assert.ok(tp.includes(label), `TEAM_PLAYBOOK.md mapping table missing "${label}"`);
+    }
+    assert.ok(!tp.includes('Harness Invocation (`invoke_subagent`)'), 'TEAM_PLAYBOOK.md Handoff Matrix must stay harness-agnostic');
+    const tpWithoutMapping = tp.replace(/### 🔌 Per-Harness Mapping Table[\s\S]*?### 🟢 When to Parallelize/, '');
+    assert.ok(!tpWithoutMapping.includes('TypeName:'), 'TEAM_PLAYBOOK.md outside the Antigravity mapping row must not hardcode TypeName syntax');
+    assert.ok(!/[—–]/.test(tp.replace(/`[^`]*`/g, '')), 'TEAM_PLAYBOOK.md prose must not contain em-dash or en-dash');
+  });
+
+  test('core skills and STATE_MACHINE.md avoid Antigravity-only invoke_subagent requirement', () => {
+    const checked = [
+      '.agents/STATE_MACHINE.md',
+      '.agents/skills/pm-orchestrator/SKILL.md',
+      '.agents/skills/qa-auditor/SKILL.md',
+      '.agents/skills/principal-engineer/SKILL.md',
+    ];
+    for (const rel of checked) {
+      const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.ok(!content.includes('TypeName:'), `${rel} must not hardcode Antigravity TypeName syntax`);
+      assert.ok(!/[—–]/.test(content.replace(/`[^`]*`/g, '')), `${rel} prose must not contain em-dash or en-dash`);
+    }
+    const pm = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'pm-orchestrator', 'SKILL.md'), 'utf8');
+    assert.match(pm, /Context Isolation Contract/);
+    assert.match(pm, /\.claude\/agents\/\*\.md/);
+  });
+});
+
+describe('llms.txt, skill description metadata <= 300 chars, and package payload (PLAY-083)', () => {
+  test('fails when root llms.txt is missing', () => {
+    const dir = sandbox((root) => {
+      fs.rmSync(path.join(root, 'llms.txt'), { force: true });
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /\[llms\].*Root llms\.txt is missing/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when llms.txt contains a broken local link or em/en-dash', () => {
+    const dir = sandbox((root) => {
+      const llmsPath = path.join(root, 'llms.txt');
+      fs.writeFileSync(
+        llmsPath,
+        `${fs.readFileSync(llmsPath, 'utf8')}\n- [Broken](./skills/does-not-exist/SKILL.md) — broken\n`,
+        'utf8',
+      );
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /\[llms\].*llms\.txt links to a missing path: \.\/skills\/does-not-exist\/SKILL\.md/);
+    assert.match(stdout, /\[llms\].*unicode em-dash or en-dash/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when any SKILL.md frontmatter description exceeds 300 characters', () => {
+    const dir = sandbox((root) => {
+      const skillPath = path.join(root, '.agents', 'skills', 'principal-engineer', 'SKILL.md');
+      const longDesc = 'A'.repeat(301);
+      const updated = fs.readFileSync(skillPath, 'utf8').replace(/^description:.*$/m, `description: ${longDesc}`);
+      fs.writeFileSync(skillPath, updated, 'utf8');
+      fs.writeFileSync(path.join(root, 'skills', 'principal-engineer', 'SKILL.md'), updated, 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /\[frontmatter\].*exceeds 300 characters \(301\)/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('all 17 SKILL.md descriptions stay <= 300 chars without em/en-dashes and README links cleanly', () => {
+    const skillDirs = fs
+      .readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+    assert.equal(skillDirs.length, 17);
+
+    for (const name of skillDirs) {
+      const content = fs.readFileSync(path.join(ROOT, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+      const fm = content.slice(4, content.indexOf('\n---', 4));
+      const desc = fm.match(/^description:\s*(.+)$/m)[1].trim();
+      assert.ok(desc.length > 0 && desc.length <= 300, `skills/${name}/SKILL.md description length ${desc.length} > 300`);
+      assert.ok(!/[—–]/.test(desc), `skills/${name}/SKILL.md description must not contain em/en-dash`);
+    }
+
+    const llms = fs.readFileSync(path.join(ROOT, 'llms.txt'), 'utf8');
+    const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    assert.ok(!/[—–]/.test(llms), 'llms.txt must not contain em/en-dash');
+    assert.ok(!/[—–]/.test(readme), 'README.md must not contain em/en-dash');
+    assert.match(readme, /npx skills add pablojavierrodriguez\/gripm-playbook/);
+    assert.match(readme, /\/plugin marketplace add pablojavierrodriguez\/gripm-playbook/);
+    assert.match(readme, /npx @gripm\/playbook init/);
+    assert.match(readme, /llms\.txt/);
+  });
+
+  test('package.json files and npm pack --dry-run include llms.txt', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.ok(Array.isArray(pkg.files) && pkg.files.includes('llms.txt'), 'package.json files must include llms.txt');
+
+    const res = process.platform === 'win32'
+      ? spawnSync('npm.cmd pack --dry-run --json', {
+          cwd: ROOT,
+          encoding: 'utf8',
+          shell: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+      : spawnSync('npm', ['pack', '--dry-run', '--json'], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    assert.equal(res.status, 0, `npm pack --dry-run failed: ${res.stderr || res.stdout}`);
+    assert.match(res.stdout, /"path":\s*"llms\.txt"/);
+  });
+});
+
+
 

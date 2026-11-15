@@ -1,13 +1,20 @@
 ---
 id: PLAY-078
 title: "Niveles de adopcion progresiva en init y AGENTS-md lite standard y strict"
-status: draft
+status: ready
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["onboarding", "dx", "governance", "epic-3-progressive-governance"]
-dependencies: ["PLAY-075"]
+labels:
+  - "onboarding"
+  - "dx"
+  - "governance"
+  - "epic-3-progressive-governance"
+dependencies:
+  - "PLAY-075"
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -25,15 +32,16 @@ First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harne
   - Ensure `scripts/validate-commit-msg.mjs` respects the configured project language in `lite` and `standard` tiers.
 - **Out-of-Scope:**
   - Removing strict capabilities for teams that opt into `strict`.
+- **PO Approval (Gate R1):** Confirmed as part of `@gripm/playbook` SemVer `v3.0.0` (Wave 1 breaking default shift to `lite`/Standalone).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `scripts/init.mjs` and `scripts/lib/adapters.mjs` support governance tiers (`lite`, `standard`, `strict`) via interactive prompt and `--tier` / `--preset` flag.
-- [ ] #2 Generated `AGENTS.md`, `CLAUDE.md`, and harness rules in `lite` mode do not mandate creating files in `backlog/tasks/` for every code change.
-- [ ] #3 Commit language rule in adapters and `validate-commit-msg.mjs` respects the project language configured during `init` (allowing Spanish or English when configured in `lite`/`standard` mode).
-- [ ] #4 Onboarding and adapter tests verify rendered files for `lite`, `standard`, and `strict` tiers; `npm run check:all` exits 0.
+- [x] #1 `scripts/init.mjs` and `scripts/lib/adapters.mjs` support governance tiers (`lite`, `standard`, `strict`) via interactive prompt and `--tier` / `--preset` flag.
+- [x] #2 Generated `AGENTS.md`, `CLAUDE.md`, and harness rules in `lite` mode do not mandate creating files in `backlog/tasks/` for every code change.
+- [x] #3 Commit language rule in adapters and `validate-commit-msg.mjs` respects the project language configured during `init` (allowing Spanish or English when configured in `lite`/`standard` mode).
+- [x] #4 Onboarding and adapter tests verify rendered files for `lite`, `standard`, and `strict` tiers; `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan

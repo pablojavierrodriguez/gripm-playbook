@@ -23,18 +23,25 @@
       "withinComponent": "Fire only when the element is rendered inside ANY of these JSX component tags (e.g. [\"Dialog\", \"Modal\"]). Checks the real AST ancestor tree rather than file names, matching exact component names and dotted names (e.g. <Dialog.Content> matches \"Dialog\").",
       "unlessComponent": "Suppress the finding when the element is rendered inside ANY of these JSX component tags (e.g. [\"Tooltip\"]).",
       "requires.deps": "Fire only when the dependency exists in the target package.json. Omit for stack-agnostic rules. Rules with no dependency gate run everywhere.",
-      "window": "Line radius used by nearby / unlessNearby. Defaults to 6."
+      "window": "Line radius used by nearby / unlessNearby. Defaults to 6.",
+      "profile": "Rule execution profile: 'web-core' (universal web/UI invariants), 'mobile-shell' (BottomNav, viewport/fixed overlays, Sheet/Drawer mobile shells), or 'editorial-hygiene' (copy/typography/AI-cliche punctuation checks)."
     },
-    "suppression": "Inline '// ux-audit-ignore' disables every rule on that line. '// ux-audit-ignore UX-004' disables only that rule. Project-level opt-out lives in .uxaudit.json (disableRules / exclude).",
+    "profiles": {
+      "web-core": "Universal web/React/DOM accessibility, gesture, input, and layout invariants.",
+      "mobile-shell": "Mobile app shell invariants: BottomNav clearance, portaled overlays, sticky footers, and mobile Sheet/Drawer slots.",
+      "editorial-hygiene": "Copy and editorial hygiene checks (anti-em-dash / anti-AI typography rules)."
+    },
+    "suppression": "Inline '// ux-audit-ignore' disables every rule on that line. '// ux-audit-ignore UX-004' disables only that rule. Project-level opt-out lives in .uxaudit.json (disableRules / exclude / profiles).",
     "localCatalog": "A project can add its own signatures without forking the engine: name a catalog of its own in .uxaudit.json under 'rules'. Its rules run alongside the canonical ones. UX-NNN is reserved for this file so that one id means one thing across every consumer; a local rule using that pattern is rejected with an error, not merged."
   },
   "rules": [
     {
       "id": "UX-001",
+      "profile": "web-core",
       "title": "Regional decimal comma blocker (input[type=number])",
       "severity": "ERROR",
       "signature": "<input type=\"number\"> used to capture numeric values with decimals.",
-      "impact": "On LATAM mobile keyboards the native numeric pad often exposes only ',' and disables '.', while HTML5 type=\"number\" rejects ',' in WebKit/Blink, yielding an empty value or a silent error.",
+      "impact": "On mobile keyboards configured for comma-decimal locales (such as European and LATAM regions) the native numeric pad often exposes only ',' and disables '.', while HTML5 type=\"number\" rejects ',' in WebKit/Blink, yielding an empty value or a silent error.",
       "fix": "Replace with inputMode=\"decimal\" plus locale-aware format/parse helpers.",
       "check": {
         "line": ["type=\"number\"", "type='number'"],
@@ -45,6 +52,7 @@
     },
     {
       "id": "UX-002",
+      "profile": "web-core",
       "title": "Physical keyboard shortcuts leaking into touch layouts",
       "severity": "INFO",
       "signature": "<kbd> chips, the command glyph or 'Ctrl+' strings rendered without responsive hiding.",
@@ -58,6 +66,7 @@
     },
     {
       "id": "UX-003",
+      "profile": "web-core",
       "title": "Drag gesture colliding with a scroll container",
       "severity": "WARNING",
       "signature": "<Reorder.Group> or drag=\"y\" mounted inside an overflow-y-auto container without scroll compensation.",
@@ -72,6 +81,7 @@
     },
     {
       "id": "UX-004",
+      "profile": "web-core",
       "title": "Temporal localisation leak (month/day names without locale)",
       "severity": "WARNING",
       "signature": "format(date, \"MMM yyyy\") or format(date, \"EEEE\") without a locale argument.",
@@ -89,6 +99,7 @@
     },
     {
       "id": "UX-005",
+      "profile": "web-core",
       "title": "Autocapitalise / autocorrect trap on identity inputs",
       "severity": "ERROR",
       "signature": "<input type=\"email\"> without autoCapitalize=\"none\" and value normalisation.",
@@ -103,6 +114,7 @@
     },
     {
       "id": "UX-006",
+      "profile": "mobile-shell",
       "title": "Fixed bottom UI occluding scrollable content",
       "severity": "WARNING",
       "signature": "Main scroll views padded with pb-16 / pb-20 / pb-24 while a fixed bottom bar or FAB is present, instead of pb-32 plus safe-area-inset-bottom.",
@@ -118,6 +130,7 @@
     },
     {
       "id": "UX-007",
+      "profile": "web-core",
       "title": "Horizontal crowding on mobile cards (< 640px)",
       "severity": "INFO",
       "signature": "A justify-between flex row packing three or more complex nodes (icon + label + state + badge + value) without truncate or wrap.",
@@ -132,6 +145,7 @@
     },
     {
       "id": "UX-008",
+      "profile": "web-core",
       "title": "Micro-Jank: synchronous I/O or heavy compute per frame",
       "severity": "WARNING",
       "signature": "localStorage writes or fetch() inside scroll/drag/pointermove handlers.",
@@ -147,6 +161,7 @@
     },
     {
       "id": "UX-009",
+      "profile": "web-core",
       "title": "Sub-44px touch target",
       "severity": "WARNING",
       "signature": "Interactive element with an explicit size below 36px (h-6/h-7/h-8, w-6..w-8, size-6..size-8) and no compensating padding, hit-slop or minimum size.",
@@ -161,6 +176,7 @@
     },
     {
       "id": "UX-010",
+      "profile": "web-core",
       "title": "Icon-only button without an accessible name",
       "severity": "WARNING",
       "signature": "Icon-only button with no aria-label, no title and no visually hidden text.",
@@ -176,6 +192,7 @@
     },
     {
       "id": "UX-011",
+      "profile": "web-core",
       "title": "Arbitrary font size outside the canonical type scale",
       "severity": "INFO",
       "signature": "text-[Npx] with a value outside the design-system scale.",
@@ -189,6 +206,7 @@
     },
     {
       "id": "UX-012",
+      "profile": "web-core",
       "title": "Clickable element without tactile feedback",
       "severity": "INFO",
       "signature": "Element with onClick and cursor-pointer but no active or hover state transition.",
@@ -202,6 +220,7 @@
     },
     {
       "id": "UX-013",
+      "profile": "web-core",
       "title": "Numeric value without tabular numerals",
       "severity": "INFO",
       "signature": "Numeric values rendered through a number or quantity formatter without tabular-nums or a monospace data font.",
@@ -218,6 +237,7 @@
     },
     {
       "id": "UX-014",
+      "profile": "editorial-hygiene",
       "title": "Anti-em-dash / anti-AI cliché in UI or metadata",
       "severity": "WARNING",
       "signature": "Em-dash (—) or en-dash (–) rendered in UI text, titles, select options or metadata instead of standard hyphen.",
@@ -231,6 +251,7 @@
     },
     {
       "id": "UX-015",
+      "profile": "web-core",
       "title": "Viewport touch zoom lock",
       "severity": "WARNING",
       "signature": "<meta name=\"viewport\"> or viewport configuration locking zoom with maximum-scale=1 or user-scalable=no/0.",
@@ -257,6 +278,7 @@
     },
     {
       "id": "UX-016",
+      "profile": "web-core",
       "title": "Blocking native dialog in UI code",
       "severity": "WARNING",
       "signature": "window.confirm(), window.alert(), window.prompt() or bare confirm/alert/prompt dialogs in UI code.",
@@ -304,6 +326,7 @@
     },
     {
       "id": "UX-017",
+      "profile": "web-core",
       "title": "Mobile modal backdrop-blur compositor collision",
       "severity": "WARNING",
       "signature": "backdrop-blur combined with reduced opacity background (bg-*/95, bg-*/90, bg-opacity-) inside modal or sheet surface.",
@@ -335,6 +358,7 @@
     },
     {
       "id": "UX-018",
+      "profile": "mobile-shell",
       "title": "Unportaled fixed overlay stacking context trap",
       "severity": "WARNING",
       "signature": "Overlay or modal/sheet backdrop using fixed inset-0 with z-30/z-40/z-50/willChange without createPortal or Portal primitive.",
@@ -367,6 +391,7 @@
     },
     {
       "id": "UX-019",
+      "profile": "mobile-shell",
       "title": "Mobile page sticky bottom footer occluded by BottomNav",
       "severity": "WARNING",
       "signature": "Page-level sticky bottom-0 action bar without mobile BottomNav vertical compensation (bottom-16 md:bottom-0 z-30).",
@@ -405,6 +430,7 @@
     },
     {
       "id": "UX-020",
+      "profile": "mobile-shell",
       "title": "Scrollable sheet body sticky footer hides CTA on mobile scroll or keyboard",
       "severity": "WARNING",
       "signature": "sticky bottom-0 element placed inside a Sheet, ResponsiveSheet, Drawer, Dialog, or Modal instead of a dedicated non-scrolling footer slot.",

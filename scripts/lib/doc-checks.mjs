@@ -7,11 +7,51 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+export const MAX_SKILL_DESCRIPTION_LENGTH = 300;
+const EM_OR_EN_DASH_RE = /[—–]/;
+
+export function checkLlmsTxt(root, onFail) {
+  const llmsPath = path.join(root, 'llms.txt');
+  if (!fs.existsSync(llmsPath)) {
+    onFail('llms', 'Root llms.txt is missing');
+    return;
+  }
+
+  const content = fs.readFileSync(llmsPath, 'utf8');
+  if (EM_OR_EN_DASH_RE.test(content)) {
+    onFail('llms', 'llms.txt contains unicode em-dash or en-dash; use standard " - "');
+  }
+
+  for (const match of content.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    const target = match[1];
+    if (/^(https?:|mailto:|#)/.test(target)) continue;
+    const clean = target.split('#')[0];
+    if (!clean) continue;
+    const resolved = path.resolve(root, clean);
+    const relToRoot = path.relative(root, resolved);
+    if (relToRoot.startsWith('..') || path.isAbsolute(relToRoot) || !fs.existsSync(resolved)) {
+      onFail('llms', `llms.txt links to a missing path: ${target}`);
+    }
+  }
+}
+
+export function checkReadmeHygiene(root, onFail) {
+  const readmePath = path.join(root, 'README.md');
+  if (!fs.existsSync(readmePath)) return;
+  const content = fs.readFileSync(readmePath, 'utf8');
+  if (EM_OR_EN_DASH_RE.test(content)) {
+    onFail('docs', 'README.md contains unicode em-dash or en-dash; use standard " - "');
+  }
+}
+
 export function checkMarkdownLinks(root, onFail) {
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === '.git' || entry.name === 'node_modules') continue;
+      // Root skills/ is a byte-identical mirror of .agents/ skills; canonical
+      // relative links (e.g. ../../STATE_MACHINE.md) are checked in .agents/.
+      if (dir === root && entry.name === 'skills') continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name.endsWith('.md')) files.push(path.relative(root, full));
@@ -33,12 +73,16 @@ export function checkMarkdownLinks(root, onFail) {
 }
 
 export function checkSkillFrontmatter(root, onFail, onWarn) {
-  const dirs = [
-    '.agents/skills',
-    '.agents/stacks/react/skills',
-    '.agents/stacks/mobile/skills',
-    '.agents/stacks/pwa/skills',
-  ];
+  const dirs = ['.agents/skills'];
+  const stacksDir = path.join(root, '.agents', 'stacks');
+  if (fs.existsSync(stacksDir)) {
+    for (const entry of fs.readdirSync(stacksDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) dirs.push(`.agents/stacks/${entry.name}/skills`);
+    }
+  }
+  if (fs.existsSync(path.join(root, 'skills'))) {
+    dirs.push('skills');
+  }
 
   for (const dir of dirs) {
     const abs = path.join(root, dir);
@@ -69,9 +113,22 @@ export function checkSkillFrontmatter(root, onFail, onWarn) {
       else if (name[1].trim() !== entry.name) {
         onFail('frontmatter', `${rel} declares name "${name[1].trim()}" but lives in folder "${entry.name}"`);
       }
-      if (!description) onFail('frontmatter', `${rel} has no "description"`);
-      else if (description[1].trim().length < 40 && onWarn) {
-        onWarn('frontmatter', `${rel} has a very short description; skill triggering depends on it`);
+      if (!description) {
+        onFail('frontmatter', `${rel} has no "description"`);
+      } else {
+        const desc = description[1].trim();
+        if (desc.length < 40 && onWarn) {
+          onWarn('frontmatter', `${rel} has a very short description; skill triggering depends on it`);
+        }
+        if (desc.length > MAX_SKILL_DESCRIPTION_LENGTH) {
+          onFail(
+            'frontmatter',
+            `${rel} description exceeds ${MAX_SKILL_DESCRIPTION_LENGTH} characters (${desc.length}); skills.sh and marketplace discovery requires <= ${MAX_SKILL_DESCRIPTION_LENGTH}`,
+          );
+        }
+        if (EM_OR_EN_DASH_RE.test(desc)) {
+          onFail('frontmatter', `${rel} description contains unicode em-dash or en-dash; use standard " - "`);
+        }
       }
     }
   }

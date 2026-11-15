@@ -1,0 +1,71 @@
+# Gripm Playbook (@gripm/playbook)
+
+> Deterministic multi-agent agile delivery governance, standalone role skills, slash commands, stack packs, and zero-install static verification gates for AI coding agents.
+
+## Installation
+
+- Granular skill install via skills.sh: `npx skills add pablojavierrodriguez/gripm-playbook`
+- Claude Code Plugin Marketplace: `/plugin marketplace add pablojavierrodriguez/gripm-playbook` then `/plugin install gripm-playbook@gripm-playbook`
+- Full or Lite repository governance (`lite`, `standard`, `strict` tiers across 7 harness adapters): `npx @gripm/playbook init`
+- Non-destructive sync and stack pack updates: `npx @gripm/playbook sync --stack <name>`
+
+## Zero-Install CLI Gates
+
+Run deterministic quality, UX, and modularity gates directly without permanent installation:
+
+- `npx -y @gripm/playbook audit` - Static code-level UX and accessibility audit (`UX-001` to `UX-020`, profiles: `web-core`, `mobile-shell`, `editorial-hygiene`)
+- `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, LOC budget, and anti-slop diagnostic
+- `npx -y @gripm/playbook check-loc` - File modularity and 1000 LOC ceiling checker
+- `npx -y @gripm/playbook verify` - Taskless diff and Verification Pyramid runner (Standalone Mode)
+- `npx -y @gripm/playbook gate --diff` - Mechanical diff gate against `--base <branch>`
+
+## Core Skills (7 Stack-Agnostic Roles)
+
+- [pm-orchestrator](./skills/pm-orchestrator/SKILL.md) - Agile delivery hub, Gate R1 refinement, mode routing, and PO sovereignty
+- [market-researcher](./skills/market-researcher/SKILL.md) - Competitive benchmarks (>= 3 products), API research, and edge-case matrices
+- [product-designer](./skills/product-designer/SKILL.md) - Semantic tokens, 44px touch targets, 7-state UX specs, and Purpose Test
+- [principal-engineer](./skills/principal-engineer/SKILL.md) - Strictly typed modular implementation (< 1000 LOC), domain invariants, and minimum viable diffs
+- [qa-auditor](./skills/qa-auditor/SKILL.md) - Verification Pyramid certification, blind diff audit, and exclusive review-to-ready authority
+- [code-level-ux-auditor](./skills/code-level-ux-auditor/SKILL.md) - Static AST and source analysis for mobile UX, scroll collisions, and accessibility
+- [release-management](./skills/release-management/SKILL.md) - 6-phase release lifecycle, SemVer 2.0 calculation, release notes, and ready-to-done reconciliation
+
+## Stack Skills (10 Technology Packs)
+
+- [forms-rhf-zod](./skills/forms-rhf-zod/SKILL.md) - React Hook Form + Zod schema validation, controlled inputs, and numeric formatting
+- [ui-radix-tailwind](./skills/ui-radix-tailwind/SKILL.md) - Accessible Radix UI primitives styled with Tailwind CSS and focus management
+- [recharts-reporting](./skills/recharts-reporting/SKILL.md) - Responsive Recharts dashboards, accessible legends, tooltips, and reporting conventions
+- [nextjs-app-router](./skills/nextjs-app-router/SKILL.md) - Next.js App Router RSC/client boundaries, parallel fetching, caching, and bundle hygiene
+- [typescript-strict](./skills/typescript-strict/SKILL.md) - Strict TypeScript tsconfig posture, boundary schema parsing, and zero type evasion
+- [node-api](./skills/node-api/SKILL.md) - Node.js HTTP API standards (Fastify, Express, NestJS, Hono), idempotency, and RFC 7807 errors
+- [python-api](./skills/python-api/SKILL.md) - FastAPI and Pydantic v2 strict typing, async I/O safety, and pytest + httpx testing
+- [testing-patterns](./skills/testing-patterns/SKILL.md) - Verification Pyramid testing with Vitest, Jest, RTL user-event, and Playwright hit-testing
+- [mobile-ux-design](./skills/mobile-ux-design/SKILL.md) - Mobile-first responsive UX, 44px targets, bottom navigation reachability, sheets, and safe areas
+- [pwa-assets-audit](./skills/pwa-assets-audit/SKILL.md) - Progressive Web App manifest, maskable icons, service worker, and install config audit
+
+## Actionable Slash Commands (6 Workflows)
+
+- [/discover](./.claude/commands/discover.md) - Product discovery, competitive benchmarking, and domain edge-case analysis
+- [/refine](./.claude/commands/refine.md) - Gate R1 requirement refinement and measurable Acceptance Criteria generation
+- [/audit-ux](./.claude/commands/audit-ux.md) - Static code-level UX and accessibility audit (`audit-ux`)
+- [/audit-health](./.claude/commands/audit-health.md) - Repository health, modularity (< 1000 LOC), and anti-slop diagnostic
+- [/qa-blind](./.claude/commands/qa-blind.md) - Isolated clean-context QA certification on current diff (`verify` / `gate`)
+- [/ship](./.claude/commands/ship.md) - Pre-release verification, SemVer 2.0 calculation, release notes, and ship checklist
+
+## Stack Packs (8 Optional Modules)
+
+- [mobile](./.agents/stacks/mobile/STACK.md) - Responsive mobile UX, virtual keyboard safety, and BottomNav ergonomics
+- [nextjs](./.agents/stacks/nextjs/STACK.md) - Next.js App Router server/client architecture and caching rules
+- [node-api](./.agents/stacks/node-api/STACK.md) - Node.js HTTP boundary validation, idempotency, and graceful shutdown
+- [pwa](./.agents/stacks/pwa/STACK.md) - Progressive Web App manifest and icon consistency rules
+- [python-api](./.agents/stacks/python-api/STACK.md) - FastAPI, Pydantic v2, mypy/pyright, and pytest standards
+- [react](./.agents/stacks/react/STACK.md) - React Hook Form + Zod, Radix + Tailwind, and Recharts reporting
+- [testing](./.agents/stacks/testing/STACK.md) - Vitest/Jest, RTL, Playwright hit-testing, and anti-hanging guardrails
+- [typescript-strict](./.agents/stacks/typescript-strict/STACK.md) - Strict TypeScript boundary validation and discriminated union narrowing
+
+## Governance Contracts & Documentation
+
+- [AGENTS.md](./AGENTS.md) - Canonical root instructions, operating principles, and verification rules
+- [TEAM_PLAYBOOK.md](./.agents/TEAM_PLAYBOOK.md) - Role matrix, Context Isolation Contract, 7 harness mappings, and SDD/worktree isolation
+- [STATE_MACHINE.md](./.agents/STATE_MACHINE.md) - Canonical delivery statuses, transition guards, and release invariants
+- [git-workflow.md](./.agents/rules/git-workflow.md) - Commit discipline, multi-agent peer discovery, and release deployment protocol
+- [README.md](./README.md) - Framework overview, installation paths, tiers, and CLI reference

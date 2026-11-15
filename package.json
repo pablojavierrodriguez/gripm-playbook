@@ -28,6 +28,7 @@
   },
   "scripts": {
     "sync": "node scripts/sync-playbook.mjs",
+    "skills:sync": "node scripts/sync-root-skills.mjs",
     "init": "node scripts/init.mjs",
     "playbook:sync": "node scripts/sync-playbook.mjs",
     "stacks": "node scripts/sync-playbook.mjs --list-stacks",
@@ -78,12 +79,14 @@
     ".playbook-manifest.json",
     "docs",
     "scripts",
+    "skills",
     "templates",
     "AGENTS.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "llms.txt"
   ],
   "publishConfig": {
     "access": "public"

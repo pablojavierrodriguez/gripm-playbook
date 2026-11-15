@@ -1,13 +1,23 @@
 ---
 id: PLAY-083
 title: "Publicacion de llms-txt y optimizacion de metadatos para skills-sh y LinklyAI"
-status: draft
+status: ready
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
-labels: ["llms-txt", "seo", "marketplace", "docs", "epic-5-marketplace-growth"]
-dependencies: ["PLAY-074", "PLAY-080", "PLAY-082"]
+updated_date: '2026-11-15'
+labels:
+  - "llms-txt"
+  - "seo"
+  - "marketplace"
+  - "docs"
+  - "epic-5-marketplace-growth"
+dependencies:
+  - "PLAY-074"
+  - "PLAY-080"
+  - "PLAY-082"
 priority: high
 type: feature
+milestone: "v3.0.0"
+claimed_by: "antigravity:dev-85100317"
 ---
 
 ## Description
@@ -28,10 +38,10 @@ AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installin
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Root `llms.txt` file is present, included in `package.json` `files`, and documents all skills, slash commands, CLI gates, and installation methods.
-- [ ] #2 Every `SKILL.md` frontmatter `description` is optimized for semantic trigger matching and marketplace discovery without exceeding 300 characters.
-- [ ] #3 `README.md` features clear installation paths for `npx skills add`, Claude Code Plugin Marketplace, and `npx @gripm/playbook init`.
-- [ ] #4 `scripts/validate-repo.mjs` verifies `llms.txt` existence and link validity; `npm run check:all` exits 0.
+- [x] #1 Root `llms.txt` file is present, included in `package.json` `files`, and documents all skills, slash commands, CLI gates, and installation methods.
+- [x] #2 Every `SKILL.md` frontmatter `description` is optimized for semantic trigger matching and marketplace discovery without exceeding 300 characters.
+- [x] #3 `README.md` features clear installation paths for `npx skills add`, Claude Code Plugin Marketplace, and `npx @gripm/playbook init`.
+- [x] #4 `scripts/validate-repo.mjs` verifies `llms.txt` existence and link validity; `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan
