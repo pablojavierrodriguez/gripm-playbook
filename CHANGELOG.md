@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.0] - 2026-11-14 - Open Skills, Standalone Core, Progressive Governance, and Multi-Harness Support
+
+### Breaking Changes
+
+- **Standalone Mode & `lite` Tier as Default:** Core role skills, `init`, and `verify` / `gate --diff` now default to **Standalone Mode** and the zero-ceremony `lite` tier when `@gripm/board` or `backlog/tasks/` is absent, eliminating mandatory backlog file creation and heavy initial ceremony. Teams using `@gripm/board` or tracked sprints can opt into `standard` or `strict` via `--tier`.
+- **Profile-Scoped Static UX Audits (`web-core` Default):** `audit-ux` now categorizes its 20 AST signatures across `web-core`, `mobile-shell`, and `editorial-hygiene` profiles, defaulting to `web-core` (auto-adding `mobile-shell` when a mobile stack is active, or running everything via `--profile all` / `--strict`).
+
+### Added
+
+- **Root `skills/` Mirror for `skills.sh` & `npx skills add`:** Exposed all 17 canonical role and stack skills under `skills/<skill-name>/SKILL.md`, with automated mirror synchronization (`npm run skills:sync`) and byte-level parity validation in `scripts/validate-repo.mjs`.
+- **Taskless Diff & Pyramid Verification (`verify` / `gate --diff`):** Added zero-backlog diff inspection and Verification Pyramid execution across any Git repository (`npx -y @gripm/playbook verify`, `npx -y @gripm/playbook gate --diff`).
+- **Actionable Slash Commands & Claude Code Plugin Marketplace:** Added 6 dual-mode commands (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) across `.agents/workflows/` and `.claude/commands/`, plus `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
+- **Multi-Harness Adapters & Native Claude Sub-Agents:** Expanded `init` and `sync` to support `antigravity`, `claude` (generating native `.claude/agents/*.md` sub-agents), `cursor`, `copilot` (`.github/copilot-instructions.md`), `windsurf` (`.windsurf/rules/playbook.md` and workflows), `opencode` (non-destructive `opencode.json` merge), and explicit `--harnesses none`.
+- **Five High-Demand Stack Packs:** Added `nextjs`, `typescript-strict`, `node-api`, `testing`, and `python-api` stack packs and skills under `.agents/stacks/` and `skills/`, with automatic dependency and config file detection.
+- **Product Discovery & Architecture Reference Kits:** Added Progressive Disclosure templates (`prd-lean-template.md`, `pre-mortem-matrix.md`, `adr-template.md`, `opportunity-tree-jtbd.md`) under `pm-orchestrator` and `market-researcher`.
+- **Zero-Install CLI Routing & Marketplace SEO (`llms.txt`):** Made `npx -y @gripm/playbook` (`audit`, `audit-repo`, `check-loc`, `verify`, `gate`, `review`) work safely from any external repository via symlink-aware entrypoint checks, published root `llms.txt`, and tuned skill frontmatter trigger descriptions under 300 characters.
+
+### Changed
+
+- **Harness-Agnostic Context Isolation Contract & Universal Core Skills:** Replaced Antigravity-only sub-agent syntax in `.agents/TEAM_PLAYBOOK.md`, `.agents/STATE_MACHINE.md`, `AGENTS.md`, and core `SKILL.md` files with a portable Context Isolation Contract and per-harness mapping table, while removing opinionated project-specific assumptions.
+- **Language-Aware Conventional Commit Validation:** Extended `validate-commit-msg.mjs` and generated harness rules to honor configured commit languages (`en`, `es`, `bilingual`, `any`) in `lite` and `standard` tiers while retaining strict imperative English in `strict`.
+
+---
+
 ## [2.11.0] - 2026-11-14 - Mobile Occlusion Guardrails, Physical Hit-Testing, and Scoped Backlog Integrity
 
 `PLAY-070` · `PLAY-071` · `PLAY-072` · `PLAY-073`

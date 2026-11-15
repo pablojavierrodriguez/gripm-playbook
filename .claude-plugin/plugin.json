@@ -1,6 +1,6 @@
 {
   "name": "gripm-playbook",
-  "version": "2.11.0",
+  "version": "3.0.0",
   "description": "Autonomous multi-agent agile framework with standalone-ready slash commands, role skills, and mechanical quality gates.",
   "author": {
     "name": "Pablo Javier Rodriguez",
