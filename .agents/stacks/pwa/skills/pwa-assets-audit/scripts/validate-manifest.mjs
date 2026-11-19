@@ -6,8 +6,9 @@
  * Validates Progressive Web App (PWA) manifest consistency:
  * - Checks existence and valid JSON syntax of webmanifest
  * - Validates required fields (name, short_name, start_url, display)
- * - Verifies physical existence of referenced icons on disk
- * - Checks for maskable icon declaration
+ * - Validates stable manifest "id" and splash/theme colors (background_color, theme_color)
+ * - Verifies physical existence of referenced icons on disk and maskable declaration
+ * - Checks HTML entrypoints (index.html, public/index.html) for invariant manifest URLs
  *
  * Exit codes: 0 valid · 1 validation errors · 2 fatal usage error
  */
@@ -40,6 +41,40 @@ function resolveManifestPath(targetRoot, explicitPath = null) {
   }
 
   return null;
+}
+
+function extractHtmlAttribute(tag, attrName) {
+  const regex = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+  const match = tag.match(regex);
+  if (!match) return null;
+  return match[1] ?? match[2] ?? match[3] ?? '';
+}
+
+function checkHtmlManifestLinks(root, errors) {
+  const entrypoints = ['index.html', 'public/index.html'];
+
+  for (const relPath of entrypoints) {
+    const absPath = path.resolve(root, relPath);
+    if (!fs.existsSync(absPath)) continue;
+
+    const html = fs.readFileSync(absPath, 'utf8');
+    const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+
+    for (const tag of linkTags) {
+      const rel = extractHtmlAttribute(tag, 'rel');
+      if (!rel) continue;
+
+      const relTokens = rel.toLowerCase().trim().split(/\s+/);
+      if (!relTokens.includes('manifest')) continue;
+
+      const href = extractHtmlAttribute(tag, 'href');
+      if (href && href.includes('?')) {
+        errors.push(
+          `HTML entrypoint "${relPath}" has non-invariant manifest link "${href}". Remove query strings (e.g. ?v=hash) so Android WebAPK updates preserve identity.`,
+        );
+      }
+    }
+  }
 }
 
 export function validateManifest(options = {}) {
@@ -82,6 +117,30 @@ export function validateManifest(options = {}) {
   if (!manifest.display || !validDisplays.includes(manifest.display)) {
     errors.push(`Manifest "display" must be one of: ${validDisplays.join(', ')}. Found: "${manifest.display}".`);
   }
+
+  // Stable WebAPK identity ("id")
+  if (manifest.id === undefined || manifest.id === null || (typeof manifest.id === 'string' && !manifest.id.trim())) {
+    warnings.push('Manifest is missing explicit "id" (recommended e.g. "id": "/" for stable Android WebAPK identity).');
+  } else if (typeof manifest.id !== 'string') {
+    errors.push('Manifest "id" must be a non-empty string.');
+  } else if (manifest.id.includes('?') || manifest.id.includes('#')) {
+    errors.push('Manifest "id" must not contain query strings ("?") or fragments ("#") to preserve WebAPK identity.');
+  }
+
+  // Android 12+ splash & theming colors
+  const appDisplays = ['standalone', 'fullscreen', 'minimal-ui'];
+  if (appDisplays.includes(manifest.display)) {
+    if (!manifest.background_color || typeof manifest.background_color !== 'string' || !manifest.background_color.trim()) {
+      errors.push(`Manifest with display "${manifest.display}" must declare "background_color" for Android 12+ splash screens.`);
+    }
+  }
+
+  if (!manifest.theme_color || typeof manifest.theme_color !== 'string' || !manifest.theme_color.trim()) {
+    warnings.push('Manifest is missing "theme_color" (recommended for browser UI and status bar theming).');
+  }
+
+  // HTML entrypoints invariant manifest link check
+  checkHtmlManifestLinks(root, errors);
 
   // Icons validation
   if (!manifest.icons || !Array.isArray(manifest.icons) || manifest.icons.length === 0) {
