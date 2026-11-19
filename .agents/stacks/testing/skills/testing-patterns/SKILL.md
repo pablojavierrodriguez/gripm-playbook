@@ -14,6 +14,7 @@ Fast, deterministic, non-flaky verification aligned with the Verification Pyrami
 1. **Pure unit & domain tests (`node --test` / `vitest` / `jest` / `pytest`):** Test invariants, parsers, state reducers, and edge cases in milliseconds with zero DOM or network overhead.
 2. **Headless component & API integration tests (React Testing Library / Supertest / `httpx`):**
    - Use `@testing-library/react` with `@testing-library/user-event` (`const user = userEvent.setup()`) to simulate real user flows (typing, tabbing, selecting, submitting).
+   - **Wrap rendered UI trees in `<React.StrictMode>` by default:** Pass `{ wrapper: React.StrictMode }` (or use a shared test `render` helper that wraps `<React.StrictMode>`) so React double-invokes state updaters and effects, immediately catching impure `setState(prev => ...)` callbacks (ID generation, storage/cache writes, network sync, or cross-store mutations).
    - Query by accessible semantics first (`getByRole`, `getByLabelText`, `getByText`), never brittle CSS selectors or internal component state.
    - Verify validation errors, optimistic rollback, empty states, and keyboard interactions headlessly before considering a browser.
 3. **Browser E2E & physical hit-testing (Playwright):**
@@ -47,3 +48,11 @@ Hanging handles cause test runners to stall after all assertions pass (especiall
 - **Unbind global listeners and clear intervals:** Remove `process.on(...)`, `window.addEventListener(...)`, and `clearInterval` / `clearTimeout` handles created during a test.
 - **Temp directory hygiene:** Use `fs.mkdtempSync(path.join(os.tmpdir(), ...))` per test and clean up in `afterEach` / `t.after` so parallel or repeated runs never collide on shared paths.
 - **Playwright `webServer` hygiene:** Configure `reuseExistingServer: !process.env.CI` with a bounded startup timeout and explicit readiness URL so orphaned server processes do not linger across runs.
+
+---
+
+## 5. Upgrade-Path & Migration Testing
+
+- **Hydrate production-format fixtures first:** Before executing any local storage, client cache, or database schema migration in a test, seed the store or database using the **current production payload/schema format** (not the post-migration shape).
+- **Assert lossless transformation and defaults:** Verify that existing records survive the migration without data loss, omitted fields receive valid defaults, and post-migration domain invariants hold.
+- **Verify migration idempotency:** Run the migration routine a second time against the already-migrated state and assert identical output with zero errors or duplicate entries.

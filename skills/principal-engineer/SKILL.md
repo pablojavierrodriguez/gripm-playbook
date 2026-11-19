@@ -46,6 +46,7 @@ This skill works identically whether installed standalone via `npx skills add` o
 - **Empty collection truth ("Empty Array != Fallback"):** In offline-first, cached, or local-first architectures (local databases, client storage, or remote sync queries), an HTTP 200 response with an empty collection (`[]`) is an authoritative assertion of server state (zero records exist). Treating an empty array as falsy or falling back to stale cache (`remoteData?.length ? remoteData : localCache`) is a critical defect that resurrects deleted entities as zombies. Local cache must be cleared or reconciled via tombstone records.
 - **Explicit loading states:** `idle` / `loading` / `success` / `error` / `empty`. Empty state is **not** an error state.
 - **Persisted state hydration:** rehydration from local storage must never be destroyed by a transient null-session render. A `user === null` on cold start is not a reason to wipe what the user already had.
+- **Pure, idempotent state updaters:** state updater callbacks (functional state setters, reducers, and store transitions) must be pure and idempotent. Never perform side effects inside an updater callback - including ID generation, storage or cache writes, network sync calls, or cross-store mutations - because strict development and concurrent rendering wrappers invoke updaters multiple times. Compute IDs and trigger persistence or sync outside the updater boundary, and verify UI components under strict double-invocation test wrappers.
 
 ### 3. Domain Invariants
 
@@ -82,6 +83,7 @@ Categories that appear in nearly every domain:
 - Schema migrations are idempotent and reversible, or fail before touching anything.
 - Every migration adding a NOT NULL column defines an explicit default or backfill.
 - Indexes are added in the same change as the query that requires them.
+- **Upgrade-path hydration tests (mandatory):** Every local storage, client cache, or database schema migration must include an automated upgrade-path test that hydrates persisted fixtures in the **current production payload/schema format** before executing the migration, asserting lossless transformation, valid post-migration invariants, and idempotency when re-run.
 
 ### 6. Performance
 
@@ -195,6 +197,12 @@ If a fix attempt fails to pass the red test or introduces secondary failures:
 - **Maximum 2 attempts:** After two consecutive failed fix attempts, **immediately STOP**.
 - **Revert and Reset:** Revert all speculative code modifications (`git restore` on touched files in the active worktree or branch).
 - **Re-evaluate:** Do not stack workarounds on top of a failed hypothesis. Re-examine baseline assumptions, retrace data flow from scratch, or consult the human PO for missing business domain clarification.
+
+#### Module Hotfix 2-Strikes Rule (Release-Series Escalation)
+
+- **Second consecutive hotfix halts ad-hoc patching:** When the same module or critical zone requires a second consecutive hotfix within a release series, **immediately STOP** writing incremental patches.
+- **Mandatory freeze deliverables:** Before any further code changes, document: (1) a formal Root Cause Analysis (RCA) explaining why the prior fix failed to hold, (2) a domain invariant review of the module's contracts and state boundaries, and (3) a regression test gap analysis explaining why the automated suite missed both failures.
+- **Red test before resuming:** Implementation may resume only after adding the missing invariant or upgrade-path regression test and observing it fail (RED).
 
 ---
 

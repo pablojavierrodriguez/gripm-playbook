@@ -57,6 +57,7 @@ npm test
 
 The headless test suite certifies both pure business logic and (when the project has UI components) interactive UI components without spinning up browser binaries:
 - **Component & Store Integration First:** For UI apps, interactive flows (dialogs, drawers, form validation, masked inputs, selector interactions, and atomic store dispatches) MUST be certified in this step via headless tests (e.g. `.test.tsx` with React Testing Library / `@testing-library/react`, `renderHook`, and JSDOM or Happy-DOM). For headless/CLI/backend packages, run the domain unit and integration test suite directly.
+- **Strict Double-Invocation & Pure Updaters:** UI component tests must mount rendered trees inside the framework's strict double-invocation wrapper by default so impure state updaters (ID generation, storage/cache writes, network sync, or cross-store mutations inside functional state setters or reducers) fail immediately in headless tests.
 - **Zero-Waste State Verification:** If headless component integration tests pass at 100%, invoking real browsers (Step 7) is **strictly prohibited for verifying state, API contracts, or interaction logic**. Real browser runs are reserved exclusively for visual layout not statically deducible or explicit user request.
 
 #### Anti-Hanging Guardrails (Test Suite Hygiene)
@@ -100,7 +101,7 @@ If the project does not have the package installed, manually audit the signature
 > [!CAUTION]
 > **Neither prose nor same-thread roleplay constitutes a gate.** An agent asked to "act as QA Auditor" in the same thread that wrote the code ticks criteria by inertia and justifies its own shortcuts. That is why certification requires **both conditions**:
 > 1. **Mechanical Gate:** `npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` (Standalone Mode, no `TASK-ID` required) or `npx -y @gripm/playbook gate TASK-ID` (Tracked Mode) with **exit code 0**.
-> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against every requirement or AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all 7 mandatory headless audits.
+> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against every requirement or AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all mandatory headless audits.
 
 ```bash
 # Standalone Mode (no backlog/tasks/, prior init, or TASK-ID required)
@@ -169,7 +170,7 @@ A non-`blocked` item is not affected by this command: it exits with `exit 0` and
 
 ## Mandatory Headless Audits
 
-*(Applicable scopes depend on project type: sections 1, 5, 6, and 7 apply to all projects; sections 2, 3, and 4 apply to UI / interactive applications as relevant.)*
+*(Applicable scopes depend on project type: sections 1, 5, 6, and 7 apply to all projects; sections 2, 3, and 4 apply to UI / interactive applications as relevant; section 8 applies whenever local or database migrations are touched.)*
 
 ### 1. Zero State (cold start)
 
@@ -201,6 +202,9 @@ Test **every view and every metric with 0 records**. A calm neutral state must b
 
 Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-negativity, atomic rollback, absence-is-not-deficit, unit normalization) are in the `principal-engineer` skill; project-specific ones **take precedence**.
 
+- **Pure, idempotent state updaters:** Confirm that state updater callbacks (functional state setters, reducers, and store transitions) contain no side effects - no ID generation, storage or cache writes, network sync, or cross-store mutations - and that UI component tests run under strict double-invocation wrappers.
+- **Module Hotfix 2-Strikes Audit:** When auditing a second consecutive hotfix on the same module or zone in a release series, verify that a documented Root Cause Analysis (RCA), domain invariant review, and regression test gap analysis accompany the new regression test; reject (`REJECTED`) any ad-hoc patch that lacks them.
+
 ### 6. Memory Leaks
 
 - Every subscription, listener, observer, or interval is cleaned up on teardown.
@@ -212,6 +216,11 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 - **1000-line budget and Debt Visibility:** Verify whether any new or modified file reaches or exceeds **1000 lines of code**. If a file exceeds this threshold, QA documents it as a technical debt finding. The PO arbitrates whether an immediate refactor is required before certifying (`REJECTED → doing`) or the delivery is approved while registering a properly prioritized refactor task in the backlog to avoid blocking priority value delivery.
 - **Anti-God-File & Decoupling:** Verify that UI, pure domain logic, and network/data-access calls have not been concentrated in a single monolithic file. Business logic must reside in its own decoupled domain modules.
 - **Anti-Slop Debt & Health Non-Regression:** Verify that changes do not introduce type evasions (`as unknown as`, `as any as`) or AI code slop. When `@gripm/board` is active, check `gripm_get_repo_health` via MCP (or run `npm run audit:repo` in terminal when absent) to confirm that the health score was not degraded by the pull request or task.
+
+### 8. Upgrade-Path & Migration Integrity
+
+- Every local storage, client cache, or database schema migration must include an automated upgrade-path test that hydrates data in the **current production payload/schema format** before executing the migration.
+- Verify lossless transformation, valid post-migration defaults/invariants, and idempotency when the migration runs more than once.
 
 ---
 

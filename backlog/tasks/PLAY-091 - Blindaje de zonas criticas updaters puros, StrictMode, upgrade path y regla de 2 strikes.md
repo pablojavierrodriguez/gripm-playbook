@@ -1,7 +1,7 @@
 ---
 id: PLAY-091
 title: "Blindaje de zonas criticas: updaters puros, StrictMode, upgrade path y regla de 2 strikes"
-status: draft
+status: ready
 created_date: '2026-11-19'
 updated_date: '2026-11-19'
 labels:
@@ -47,11 +47,11 @@ Real-world production regressions highlighted three critical engineering and QA 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 .agents/skills/principal-engineer/SKILL.md and .agents/skills/qa-auditor/SKILL.md enforce pure, idempotent state updater callbacks (prohibiting ID generation, storage/cache writes, network sync, or cross-store mutations inside updaters) in stack-agnostic language compatible with checkCorePurity().
-- [ ] #2 .agents/stacks/react/STACK.md and .agents/stacks/testing/skills/testing-patterns/SKILL.md explicitly prescribe pure setState(prev => ...) updaters and wrapping rendered UI trees in <React.StrictMode> by default in headless component tests.
-- [ ] #3 .agents/skills/principal-engineer/SKILL.md (Section 5), .agents/skills/qa-auditor/SKILL.md (Mandatory Headless Audits), and .agents/stacks/testing/skills/testing-patterns/SKILL.md mandate upgrade-path tests that hydrate data in the current production payload/schema format before running local or database migrations.
-- [ ] #4 .agents/skills/principal-engineer/SKILL.md (Section 14 Circuit Breaker), .agents/skills/pm-orchestrator/SKILL.md, and .agents/skills/qa-auditor/SKILL.md establish the Module Hotfix 2-Strikes Rule: a second consecutive hotfix on the same module/zone in a release series halts ad-hoc patching until RCA, domain invariant review, and regression test gap analysis are documented.
-- [ ] #5 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
+- [x] #1 .agents/skills/principal-engineer/SKILL.md and .agents/skills/qa-auditor/SKILL.md enforce pure, idempotent state updater callbacks (prohibiting ID generation, storage/cache writes, network sync, or cross-store mutations inside updaters) in stack-agnostic language compatible with checkCorePurity().
+- [x] #2 .agents/stacks/react/STACK.md and .agents/stacks/testing/skills/testing-patterns/SKILL.md explicitly prescribe pure setState(prev => ...) updaters and wrapping rendered UI trees in <React.StrictMode> by default in headless component tests.
+- [x] #3 .agents/skills/principal-engineer/SKILL.md (Section 5), .agents/skills/qa-auditor/SKILL.md (Mandatory Headless Audits), and .agents/stacks/testing/skills/testing-patterns/SKILL.md mandate upgrade-path tests that hydrate data in the current production payload/schema format before running local or database migrations.
+- [x] #4 .agents/skills/principal-engineer/SKILL.md (Section 14 Circuit Breaker), .agents/skills/pm-orchestrator/SKILL.md, and .agents/skills/qa-auditor/SKILL.md establish the Module Hotfix 2-Strikes Rule: a second consecutive hotfix on the same module/zone in a release series halts ad-hoc patching until RCA, domain invariant review, and regression test gap analysis are documented.
+- [x] #5 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
 <!-- AC:END -->
 
 ## Implementation Plan
