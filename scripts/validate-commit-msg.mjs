@@ -30,7 +30,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 
 export const CONVENTIONAL_COMMIT_REGEX =
-  /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\([a-zA-Z0-9_.\-\/#]+\))?!?: (.+)$/;
+  /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|release)(?:\([a-zA-Z0-9_.\-\/#]+\))?!?: (.+)$/;
 
 export const IGNORED_PREFIXES = [
   /^Merge (?:branch|pull request|remote-tracking branch|tag)\b/i,
@@ -141,7 +141,7 @@ export function validateCommitMessage(rawMessage, options = {}) {
   if (!match) {
     errors.push(
       `Header "${header}" does not follow Conventional Commits format: <type>(<scope>): <subject> or <type>: <subject>.\n` +
-        `    Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.`,
+        `    Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, release.`,
     );
   } else {
     const [, , subject] = match;

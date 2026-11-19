@@ -32,6 +32,8 @@ This skill works identically whether installed standalone via `npx skills add` o
 6. **Anti-Em-Dash / Anti-AI Cliché Rule:** Never use unicode em-dash or en-dash in release titles, release notes, changelogs, UI copy, or documentation. Always use the standard hyphen with spaces (` - `).
 7. **100% User-Facing Communication:** Public release notes describe user outcomes, improvements, and customer value. Internal tracking tokens (such as `DEV-XXX`, `PLAY-XXX`, `SPEC-XXX`) are prohibited from public headlines and release titles.
 8. **Explicit Human Authorization for Git Operations:** Commits and pushes during the release workflow require explicit verbal confirmation from the user for each action.
+9. **Pure Release Commit Invariant:** A `release(vX.Y.Z): ...` commit may touch only version manifests (`package.json`, `package-lock.json`), release notes/changelogs (`CHANGELOG.md`, `backlog/releases.json`, `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable. Application or business logic changes are strictly forbidden in release commits so features/fixes and version cuts remain independently revertible. Legacy `chore(release): ...` remains supported for backwards compatibility.
+10. **Pre-Cut Go / No-Go Brief & Point of No Return:** Before Phase 4, the release manager must present a Go / No-Go Brief declaring a Rollback Plan (frontend/package rollback and DB/local schema migration backward compatibility) and an explicit Point of No Return prior to irreversible steps.
 
 ---
 
@@ -50,8 +52,11 @@ This skill works identically whether installed standalone via `npx skills add` o
 [ Phase 3: User-Facing Notes Consolidation ]
          │ (Anti-Em-Dash, zero internal IDs, outcome-focused)
          ▼
+[ Pre-Cut Gate: Go / No-Go Brief ]
+         │ (Rollback Plan, DB/local migration compatibility, Point of No Return)
+         ▼
 [ Phase 4: Canonical Git Flow ]
-         │ (dev ➔ version commit ➔ merge to main ➔ git tag ➔ dev)
+         │ (dev ➔ release(vX.Y.Z) commit ➔ merge to main ➔ git tag ➔ dev)
          ▼
 [ Phase 5: Project Deploy Hook ]
          │ (npm publish, cloud deploy, or container rollout)
@@ -165,20 +170,34 @@ Consolidate release notes that speak to users, stakeholders, and consumers rathe
 
 ---
 
+### Pre-Cut Go / No-Go Brief (Mandatory Gate Before Phase 4)
+
+Before creating the release commit or mutating `main`, present a concise **Go / No-Go Brief** to the human PO and obtain explicit Go confirmation:
+
+1. **Rollback Plan:**
+   - **Frontend / Package Rollback:** State the exact rollback procedure if production degrades (e.g. instant deployment rollback to previous build, `git revert` on the release/feature commit, or `npm deprecate` / `npm dist-tag` recovery).
+   - **DB / Local Schema Migration Backward Compatibility:** Confirm that any database or local schema migrations included in `main..dev` are additive and backward-compatible with the previous `N-1` version, or document the exact down-migration / fallback safeguard.
+2. **Explicit Point of No Return:**
+   - Declare the exact irreversible boundary for this release (such as destructive DDL, `npm publish` registry immutability, or `git push origin main --tags`), and confirm all reversible checks are green before crossing it.
+
+---
+
 ### Phase 4: Canonical Git Protocol (`dev` ➔ `main` ➔ `dev`)
 
 Follow the strict, non-destructive release branch workflow:
 
-1. **Stage Version Updates on `dev`:**
+1. **Stage Version Updates on `dev` (Pure Release Commit):**
    - Update `package.json` (and `package-lock.json` if applicable) with the calculated version `X.Y.Z`.
-   - Update release records (`CHANGELOG.md`, `backlog/releases.json`, or `docs/RELEASE_NOTES.md`).
+   - Update release records (`CHANGELOG.md`, `backlog/releases.json`, or `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable.
+   - **Pure Release Commit Invariant:** Do not include any application or business logic changes in this commit.
 2. **Request Explicit User Authorization:**
    - Ask the human PO for verbal confirmation to create the release commit and push tags.
 3. **Create Release Commit on `dev`:**
    ```bash
    git add package.json package-lock.json CHANGELOG.md
-   git commit -m "chore(release): prepare vX.Y.Z"
+   git commit -m "release(vX.Y.Z): prepare vX.Y.Z"
    ```
+   *(Note: `release(vX.Y.Z): ...` is the canonical first-class release commit format; legacy `chore(release): ...` remains accepted for backwards compatibility.)*
 4. **Switch to Main Trunk and Fast-Forward Merge:**
    ```bash
    git checkout main
@@ -241,6 +260,8 @@ Once deployment to production is physically verified:
 - [ ] Verification Pyramid green on `dev` (`Phase 1`)
 - [ ] SemVer 2.0 version objectively calculated (`Phase 2`)
 - [ ] Release notes user-facing, anti-em-dash compliant, zero internal IDs (`Phase 3`)
+- [ ] Pre-Cut Go / No-Go Brief presented declaring Rollback Plan (frontend/package + DB/local migration backward compatibility) and explicit Point of No Return (`Before Phase 4`)
+- [ ] Pure `release(vX.Y.Z)` commit contains only version manifests, release notes/changelogs, backlog reconciliation, and release SQL (`Phase 4`)
 - [ ] Explicit verbal confirmation received from human PO (`Phase 4`)
 - [ ] Fast-forward merge `dev` ➔ `main` and annotated tag created (`Phase 4`)
 - [ ] Project deploy hook executed successfully from `main` (`Phase 5`)

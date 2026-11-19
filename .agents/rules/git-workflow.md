@@ -21,7 +21,7 @@ Strict rules governing Git operations to prevent unintentional code loss or vagu
 - **Agent Translation Duty:** Even if the backlog task, ticket title, or conversation with the user is in Spanish (e.g. `[PLAY-047] Regla de git commits en ingles`), the agent has the methodological obligation to translate the commit header and body to English when committing (e.g. `feat(git-workflow): enforce english commits and commit-msg hook`). Never write commit messages in Spanish (e.g. `feat: agrega regla...` or `fix: corrige error...`).
 - **No Generic Messages:** Vague commits (e.g., *"fix bugs"*, *"update files"*, *"wip"*) are strictly forbidden.
 - **Structured Commit Anatomy:**
-  - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
+  - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`, `release(vX.Y.Z)`).
   - **Body:** When a commit touches multiple areas, include a structured bulleted summary detailing the exact scope of changes so anyone outside the team understands what was changed and why.
 - **Mechanical Hook Enforcement:** Playbook provides `scripts/validate-commit-msg.mjs` (invocable via `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
 
@@ -94,7 +94,7 @@ git worktree prune                # clean references to manually deleted worktre
 When all items for a release are verified and certified in `ready`:
 1. **Verification on `dev`:** Ensure `npm test` and `npm run validate` pass with 0 errors on `dev`.
 2. **Promote certified items to `done`:** Update task files from `ready` to `done` on disk and regenerate `BACKLOG.md`.
-3. **Commit release on `dev`:** Create the release commit (`chore(release): vX.Y.Z`).
+3. **Pure Release Commit on `dev`:** Create the release commit (`release(vX.Y.Z): prepare vX.Y.Z`; legacy `chore(release): ...` remains accepted for backwards compatibility). **Pure Release Commit Invariant:** `release(vX.Y.Z)` commits may touch only version manifests (`package.json`, `package-lock.json`), release notes/changelogs (`CHANGELOG.md`, `backlog/releases.json`, `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable - strictly forbidding application or business logic changes.
 4. **Fast-forward merge into `main`:**
    ```bash
    git checkout main

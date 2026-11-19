@@ -275,3 +275,38 @@ describe('Language and tier-aware commit validation (PLAY-078)', () => {
     }
   });
 });
+
+describe('release commit type support (PLAY-089)', () => {
+  test('accepts release(vX.Y.Z) and release: headers in imperative English', () => {
+    const validReleaseHeaders = [
+      'release(v1.2.0): prepare v1.2.0',
+      'release(v1.2.0-rc.1): cut release candidate',
+      'release: cut v1.2.0',
+      'chore(release): prepare v1.2.0',
+    ];
+
+    for (const msg of validReleaseHeaders) {
+      const res = validateCommitMessage(msg);
+      assert.equal(res.valid, true, `expected "${msg}" to be valid`);
+      assert.equal(res.errors.length, 0);
+    }
+
+    const parsed = validateCommitMessage('release(v1.2.0): prepare v1.2.0');
+    assert.equal(parsed.type, 'release');
+    assert.equal(parsed.subject, 'prepare v1.2.0');
+  });
+
+  test('rejects Spanish and em-dash violations in release commits', () => {
+    const spanishRelease = validateCommitMessage('release(v1.2.0): agrega notas de version');
+    assert.equal(spanishRelease.valid, false);
+    assert.match(spanishRelease.errors[0], /imperative English/);
+
+    const emDashRelease = validateCommitMessage('release(v1.2.0): cut release \u2014 initial');
+    assert.equal(emDashRelease.valid, false);
+    assert.match(emDashRelease.errors[0], /Anti-Em-Dash violation/);
+
+    const enDashRelease = validateCommitMessage('release: cut v1.2.0 \u2013 hotfix');
+    assert.equal(enDashRelease.valid, false);
+    assert.match(enDashRelease.errors[0], /Anti-Em-Dash violation/);
+  });
+});
