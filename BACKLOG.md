@@ -1,7 +1,70 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-15 por gripm
+> Consolidado generado el 2026-11-19 por gripm
 
 ## Resumen de Estados
+
+### 💡 Ideas / Discovery (3)
+
+#### [PLAY-084] Especificacion canonica de agentes y compilador multi-harness (.agents/agents/)
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Currently `@gripm/playbook` hardcodes 4 static role definitions exclusively for Claude Code (`.claude/agents/*.md` in `scripts/lib/harness-templates.mjs`), while Cursor (`.cursor/agents/`), GitHub Copilot (`.github/agents/*.agent.md`), and OpenCode (`.opencode/agents/`) do not receive native agent profiles. Furthermore, agent definitions are not modeled as composable units referencing Skills, Stack Packs, permissions, and isolation boundaries.
+
+### Exploratory Scope & Architecture Sketch
+- **Definition of a Gripm Agent:** An isolated, least-privilege execution unit composed of 5 declarative pieces: (1) I/O contract, (2) context/worktree isolation, (3) tool & write-permission boundary, (4) linked `skills[]` and `stacks[]` (referenced, never copied), and (5) deterministic `auditors[]` + optional `gripm-mcp` / `memoryScopes[]` hooks.
+- **Canonical Source:** Store harness-agnostic definitions in `.agents/agents/<name>.md` with YAML frontmatter.
+- **Multi-Harness Compiler:** Extend `scripts/lib/harness-templates.mjs` and `scripts/lib/adapters.mjs` with pure renderers targeting Claude Code, Cursor, GitHub Copilot, and OpenCode (keeping `.agents/agents/` + `TEAM_PLAYBOOK.md` for Antigravity/Windsurf/fallback). Expose compiled agents in `.claude-plugin/plugin.json`.
+- **Standalone Graceful Degradation:** When `@gripm/board` / `gripm-mcp` is absent, omit MCP instructions and bind CLI auditors (`npx @gripm/playbook verify`, `audit`, `check-loc`).
+- **Dependencies:** Intra-repo `PLAY-079` (Context Isolation Contract & multi-harness adapters). Note: still in `ideas` pending Gate R1 refinement and effort sizing.
+
+**Criterios de Aceptación:**
+- [ ] #1 Canonical `.agents/agents/<name>.md` schema is defined and documented (YAML frontmatter: `name`, `description`, `mode`, `isolation`, `permissions`, `skills`, `stacks`, `auditors`, `mcpTools`, `memoryScopes`).
+- [ ] #2 `scripts/lib/harness-templates.mjs` and `scripts/lib/adapters.mjs` compile canonical agent profiles natively into `.claude/agents/*.md`, `.cursor/agents/*.md`, `.github/agents/*.agent.md`, and `.opencode/agents/*.md`, plus `.claude-plugin/plugin.json`.
+- [ ] #3 Compiled agents degrade gracefully in Standalone Mode (omitting `gripm-mcp` clauses and defaulting to CLI auditors when `@gripm/board` is not configured) without duplicating `SKILL.md` or `AGENTS.md` prose.
+- [ ] #4 Unit and adapter snapshot tests verify multi-harness agent compilation and `npm run check:all` exits 0.
+
+---
+
+#### [PLAY-085] Catalogo modular de agentes especialistas listos para instanciar (playbook agent add)
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Teams adopting `@gripm/playbook` need ready-to-use specialist agents tailored to common engineering boundaries (security auditing, database/migrations, test engineering, UX review) without suffering the "all-or-nothing" bureaucratic bloat of frameworks like BMAD.
+
+### Exploratory Scope & Architecture Sketch
+- **Core Role Refactor:** Migrate the 4 core roles (`principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`) to canonical `.agents/agents/*.md` definitions that compose core Skills and active Stack Packs.
+- **Opt-In Specialist Catalog:** Ship a curated, modular catalog of specialist agents (`security-auditor`, `db-architect`, `test-engineer`, `ux-reviewer`) installed only on demand (`npx @gripm/playbook agent add <name>`), with explicit read-only vs. write boundaries.
+- **CLI & Provenance Integration:** Add `agent list`, `agent add`, and `agent sync` subcommands in `scripts/lib/cli-router.mjs`, registering template hashes in `.playbook-manifest.json` / `.gripm/playbook-lock.json` via the existing sync classifier.
+- **Dependencies:** Intra-repo `PLAY-084` (canonical schema + multi-harness compiler) and `PLAY-077` (Stack Packs catalog). Note: exploratory `ideas` item pending Gate R1 refinement.
+
+**Criterios de Aceptación:**
+- [ ] #1 The 4 core roles (`principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`) are expressed as canonical `.agents/agents/*.md` profiles composing existing Skills and detected Stack Packs.
+- [ ] #2 An opt-in catalog of ready-to-use specialist agents (e.g. `security-auditor`, `db-architect`, `test-engineer`, `ux-reviewer`) is installable on demand without adding bloat to default `init`.
+- [ ] #3 CLI exposes `agent list`, `agent add <name>`, and `agent sync` with provenance tracking so user edits are never silently overwritten.
+- [ ] #4 Validation checks and CLI tests verify catalog integrity, on-demand installation, and `npm run check:all` exits 0.
+
+---
+
+#### [PLAY-086] Scaffolding y validacion de agentes custom por proyecto (playbook agent create)
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+Real-world projects require domain-specific custom agents (e.g., billing reviewer, regulatory compliance checker, legacy module migrator) tied to their own `DOMAIN.md` and local rules. Today there is no scaffold CLI, schema validator, or cross-harness compilation path for user-authored agents.
+
+### Exploratory Scope & Architecture Sketch
+- **Custom Agent Scaffold:** `npx @gripm/playbook agent create <name>` (interactive wizard or flags `--mode`, `--isolation`, `--skills`, `--stacks`) creates `.agents/agents/<name>.md` and compiles native targets for configured harnesses.
+- **Static Validation:** Extend `scripts/lib/catalog-validator.mjs` and `scripts/validate-repo.mjs` to validate agent frontmatter fields and catch broken `skills[]` / `stacks[]` references.
+- **Non-Destructive Upgrades:** Ensure `sync-playbook.mjs` preserves `user-authored` agents while still recompiling their harness outputs (`.claude/agents/`, `.cursor/agents/`, `.github/agents/`, `.opencode/agents/`).
+- **Dependencies:** Intra-repo `PLAY-084` (canonical schema + multi-harness compiler). Note: exploratory `ideas` item pending Gate R1 refinement.
+
+**Criterios de Aceptación:**
+- [ ] #1 `npx @gripm/playbook agent create <name>` scaffolds a valid `.agents/agents/<name>.md` file (with permissions, isolation, skills, stacks, and optional `DOMAIN.md` reference) and compiles it to active harnesses.
+- [ ] #2 `scripts/validate-repo.mjs` and sync checks validate agent frontmatter syntax and verify that referenced `skills[]` and `stacks[]` exist.
+- [ ] #3 `sync-playbook.mjs` classifies project-authored custom agents as `user-authored` and preserves them across Playbook upgrades while regenerating their harness targets.
+- [ ] #4 Automated tests verify custom agent scaffolding, validation errors on invalid skills/permissions, and non-destructive upgrade syncs.
+
+---
 
 ### 🚀 Ready for Deploy (11)
 
@@ -266,6 +329,199 @@ AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installin
 - [x] #2 Every `SKILL.md` frontmatter `description` is optimized for semantic trigger matching and marketplace discovery without exceeding 300 characters.
 - [x] #3 `README.md` features clear installation paths for `npx skills add`, Claude Code Plugin Marketplace, and `npx @gripm/playbook init`.
 - [x] #4 `scripts/validate-repo.mjs` verifies `llms.txt` existence and link validity; `npm run check:all` exits 0.
+
+---
+
+### 📋 Backlog / Draft (6)
+
+#### [PLAY-087] Paridad de version entre package.json, manifiestos y lockfile de sincronizacion
+- **Prioridad**: `high` | **Tipo**: `bug`
+
+### Problem Statement
+When `@gripm/playbook@2.11.0` was released (commit `2f016b1`), `package.json` and `CHANGELOG.md` were bumped to `2.11.0` while `.playbook-manifest.json` remained at `"2.10.0"`. Because `writeLockFile()` in `scripts/lib/sync-classifier.mjs` persists `manifest.version`, consumer projects executing `sync` recorded `"version": "2.10.0"` in `.gripm/playbook-lock.json` despite running `@gripm/playbook@2.11.0`.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Extend `checkManifest()` in `scripts/validate-repo.mjs` to enforce exact `version` equality between `package.json`, `.playbook-manifest.json`, and `.claude-plugin/plugin.json` (complementing existing `plugin.json` vs `marketplace.json` parity in `scripts/lib/commands-plugin.mjs`).
+  - Ensure `scripts/sync-playbook.mjs` / `scripts/lib/sync-classifier.mjs` (`writeLockFile`) resolves and records the bundled `package.json` version as a fallback or consistency source when syncing from a local npm package bundle (`packageBundleRoot` / `localSourceDir`).
+  - Add regression tests in `tests/validate-repo.test.mjs` and `tests/sync.test.mjs`.
+- **Out-of-Scope:**
+  - Automating `CHANGELOG.md` edits or modifying `npm version` lifecycle hooks.
+
+### Technical Blast Radius
+- `scripts/validate-repo.mjs` (`checkManifest`)
+- `scripts/sync-playbook.mjs`, `scripts/lib/sync-classifier.mjs` (`writeLockFile`)
+- `tests/validate-repo.test.mjs`, `tests/sync.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 scripts/validate-repo.mjs checkManifest() verifies exact version equality across package.json, .playbook-manifest.json, and .claude-plugin/plugin.json, failing with exit code 1 on mismatch.
+- [ ] #2 writeLockFile() in scripts/lib/sync-classifier.mjs and runPlaybookSync() in scripts/sync-playbook.mjs guarantee .gripm/playbook-lock.json records the active package version when syncing from a local package bundle or manifest.
+- [ ] #3 Unit tests in tests/validate-repo.test.mjs and tests/sync.test.mjs verify version drift detection and lockfile version accuracy.
+- [ ] #4 npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-088] Eliminar falsos positivos en UX-016 (metodos .prompt) y UX-010 (expresiones miembro en hijos)
+- **Prioridad**: `high` | **Tipo**: `bug`
+
+### Problem Statement
+Two static UX audit false positives surfaced in real consumer usage of `@gripm/playbook@2.11.0`:
+1. `UX-016` in `scripts/ux-rules.json` matches `"prompt("`, `"confirm("`, and `"alert("` as raw substrings via `lineMatches()`, causing standard PWA `BeforeInstallPromptEvent` calls (`deferredPrompt.prompt()`) and component method calls (`modal.confirm()`) to trigger blocking native dialog warnings. Note that adding `".prompt("` to `unlessLine` is invalid because it would also suppress `window.prompt(`.
+2. `UX-010` in `scripts/lib/ux-jsx-parser.cjs` (`isTextExpression`) only accepts single identifiers (`^[A-Za-z_$][\w$]*$`), causing accessible buttons with dynamic member labels like `<button><Icon /><span>{item.name}</span></button>` or `{user?.displayName}` to be falsely reported as icon-only buttons without `aria-label`.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Add regex matcher support (`lineRegex` / `alsoContentRegex`) to `lineMatches()` in `scripts/lib/ux-jsx-parser.cjs` and update `scripts/lib/catalog-validator.mjs` / `scripts/ux-rules.json` schema documentation accordingly.
+  - Scope `UX-016` in `scripts/ux-rules.json` to match bare global calls (`prompt(`, `confirm(`, `alert(`) or `window.` / `globalThis.` / `self.` prefixed calls without matching arbitrary object method calls like `deferredPrompt.prompt()`.
+  - Extend `isTextExpression()` in `scripts/lib/ux-jsx-parser.cjs` to accept dotted / optional-chaining member expressions (`^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*$`) matching label semantics (`label|title|text|name|caption|heading|message|placeholder|summary|subtitle`) and `??` / `||` fallbacks whose fallback branch is a text expression.
+  - Keep existing sensitivity guards (`{cond && 'texto'}`, `{cond && <span>texto</span>}`, `{items.map(...)}`) green and add regression tests in `tests/audit-ux.test.mjs`.
+- **Out-of-Scope:**
+  - Creating new `UX-NNN` rule IDs or changing `UX-010` / `UX-016` severities.
+
+### Technical Blast Radius
+- `scripts/lib/ux-jsx-parser.cjs` (`lineMatches`, `isTextExpression`)
+- `scripts/lib/catalog-validator.mjs` (if check keys are validated)
+- `scripts/ux-rules.json` (`UX-016`, `authoring.checkSemantics`)
+- `tests/audit-ux.test.mjs` and fixtures under `tests/fixtures/`
+
+**Criterios de Aceptación:**
+- [ ] #1 lineMatches() in scripts/lib/ux-jsx-parser.cjs supports regex pattern matchers (e.g. lineRegex / alsoContentRegex) documented in scripts/ux-rules.json authoring.checkSemantics.
+- [ ] #2 UX-016 flags window.prompt(), globalThis.prompt(), self.prompt(), and bare prompt()/confirm()/alert() calls while ignoring receiver method calls such as deferredPrompt.prompt(), modal.confirm(), or toast.alert().
+- [ ] #3 isTextExpression() in scripts/lib/ux-jsx-parser.cjs recognizes dotted and optional-chaining member expressions with label semantics (e.g. {item.name}, {user?.displayName}, {props.label}) and nullish/logical fallback labels (?? / ||) without suppressing {cond && 'text'}, {cond && <span>text</span>}, or .map(...) regressions.
+- [ ] #4 Regression tests in tests/audit-ux.test.mjs verify both UX-016 (deferredPrompt.prompt vs window.prompt/prompt) and UX-010 ({item.name} vs unlabelled controls), and npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-089] Entidad propia de commit release(vX.Y.Z), Brief Go/No-Go con Rollback Plan y commit de release puro
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits instead of having their own first-class `release` commit entity. In addition, the release protocol in `.agents/skills/release-management/SKILL.md` does not require a pre-cut Go / No-Go Brief declaring a Rollback Plan and explicit Point of No Return, nor does it mechanically/canonically prohibit mixing application code into the release commit (which prevents cleanly reverting features/fixes independently from version/changelog cuts).
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Promote `release` to a first-class Conventional Commit type in `scripts/validate-commit-msg.mjs` (`CONVENTIONAL_COMMIT_REGEX`, supporting `release(vX.Y.Z): ...` and `release: ...`) while retaining `chore(release): ...` compatibility.
+  - Update `.agents/rules/git-workflow.md`, `.agents/skills/release-management/SKILL.md`, and `.agents/workflows/ship.md` (mirroring to `.claude/commands/ship.md` and `skills/release-management/SKILL.md` via `npm run skills:sync`) to:
+    1. Mandate a **Pre-Cut Go / No-Go Brief** before Phase 4 with explicit **Rollback Plan** (frontend/package rollback and DB/local schema migration backward compatibility) and explicit **Point of No Return** prior to irreversible steps (destructive DDL, `npm publish`, or `git push origin main --tags`).
+    2. Enforce the **Pure Release Commit** invariant (`release(vX.Y.Z): ...` commits contain only version bumps, release notes/changelogs, backlog reconciliation, and pure release SQL if applicable - zero application/business logic).
+  - Add unit tests in `tests/validate-commit-msg.test.mjs`.
+- **Out-of-Scope:**
+  - Rejecting legacy `chore(release): ...` commits in existing repos or CI pipelines.
+
+### Technical Blast Radius
+- `scripts/validate-commit-msg.mjs`
+- `.agents/skills/release-management/SKILL.md`, `skills/release-management/SKILL.md`
+- `.agents/workflows/ship.md`, `.claude/commands/ship.md`
+- `.agents/rules/git-workflow.md`
+- `tests/validate-commit-msg.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 scripts/validate-commit-msg.mjs accepts release as a first-class Conventional Commit type (e.g. release(vX.Y.Z): ... and release: ...) while preserving backwards compatibility for chore(release): ... and maintaining English + anti-em-dash validation.
+- [ ] #2 .agents/skills/release-management/SKILL.md and .agents/workflows/ship.md (plus .claude/commands/ship.md mirror) require a Pre-Cut Go / No-Go Brief before Phase 4 declaring Rollback Plan (frontend/package + DB/local migration backward compatibility) and explicit Point of No Return prior to irreversible steps.
+- [ ] #3 .agents/skills/release-management/SKILL.md and .agents/rules/git-workflow.md enforce the Pure Release Commit invariant: release(vX.Y.Z) commits may touch only version manifests, release notes/changelogs, backlog reconciliation, and release SQL if applicable, strictly forbidding application logic changes.
+- [ ] #4 Unit tests in tests/validate-commit-msg.test.mjs cover release(vX.Y.Z) commit headers, npm run skills:sync produces 0 drift, and npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-090] Guardarraíl mecanico done <-> releasedAt en inspeccion de backlog y gates
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+`STATE_MACHINE.md` and `release-management` prohibit marking tasks `done` without an actual production release (`releasedAt`), yet `inspectTask()` in `scripts/lib/task-inspection.mjs`, `scripts/gate-review-items.mjs`, and `scripts/lib/diff-verify.mjs` do not mechanically enforce `done` <-> `releasedAt` consistency. As a result, agents can manually edit task frontmatter to `status: done` and skip `ready` and formal release reconciliation.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Support reading both `releasedAt` (`releasedat` in flat lowercased frontmatter) and `released_at` as valid release tags.
+  - Add scoped bidirectional validation in `scripts/lib/task-inspection.mjs`, `scripts/gate-review-items.mjs` (`npx playbook review`), and `scripts/lib/diff-verify.mjs` (`npx playbook verify` / `gate --diff` when `backlog/tasks/` exists):
+    1. **Blocking (exit 1):** Any task in an **active sprint** (`loadActiveSprintIds`) or **added/modified in the current git diff** with `status: done` and missing/empty `releasedAt` (`released_at`).
+    2. **Blocking (exit 1):** Any task with `status !== 'done'` that declares `releasedAt` (`released_at`).
+    3. **Advisory warning (blocking with `--strict`):** Pre-existing historical `done` tasks outside active sprints and untouched in the current diff that lack `releasedAt` (aligned with `PLAY-073` scoped backlog integrity so older backlogs using `milestone:` / `release:` do not fail retroactively).
+  - Add unit tests in `tests/gate-qa.test.mjs`.
+- **Out-of-Scope:**
+  - Retroactively editing historical `done` task files in `@gripm/playbook` or consumer repositories.
+
+### Technical Blast Radius
+- `scripts/lib/task-inspection.mjs`
+- `scripts/gate-review-items.mjs`
+- `scripts/lib/diff-verify.mjs`
+- `tests/gate-qa.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 inspectTask() in scripts/lib/task-inspection.mjs checks bidirectional done <-> releasedAt/released_at consistency when validating backlog items (flagging non-done tasks with releasedAt as errors, and done tasks without releasedAt according to scope/strictness).
+- [ ] #2 scripts/gate-review-items.mjs and scripts/lib/diff-verify.mjs (playbook review / verify / gate --diff) block with exit code 1 when any task in an active sprint or added/modified in the current git diff has status done without releasedAt/released_at, or has releasedAt while status is not done.
+- [ ] #3 Historical done tasks outside active sprints and untouched by the current git diff that lack releasedAt emit non-blocking warnings by default (and fail only under --strict), preserving compatibility with legacy backlogs.
+- [ ] #4 Unit tests in tests/gate-qa.test.mjs cover active-sprint blocking, git-diff blocking, inverse non-done with releasedAt, and historical warning tolerance, and npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-091] Blindaje de zonas criticas: updaters puros, StrictMode, upgrade path y regla de 2 strikes
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Real-world production regressions highlighted three critical engineering and QA blind spots missing from Playbook skills and stack packs:
+1. Side effects (UUID generation, storage/cache sync, cross-store `setState`) inside state updater callbacks (`setState(prev => ...)`) pass tests mounted without `<React.StrictMode>` and fail in development/production under React 18+ double-invocation.
+2. Migrations lack explicit upgrade-path verification against real production-format persisted payloads before applying local or schema transforms.
+3. Repeated consecutive hotfixes in the same critical module/zone accumulate fragile patches without forcing a Root Cause Analysis and invariant review (currently the Circuit Breaker only covers 2 failed red-test attempts inside one debug session).
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Update `.agents/skills/principal-engineer/SKILL.md` and `.agents/skills/qa-auditor/SKILL.md` (keeping core prose stack-agnostic for `validate-repo.mjs` `checkCorePurity()`) to codify:
+    1. Pure, idempotent state updater callbacks (zero side effects inside updater functions, verified under strict double-invocation wrappers).
+    2. Upgrade-path testing from production-format data fixtures prior to running migrations.
+    3. **Module Hotfix 2-Strikes Rule** extending Section 14 Circuit Breaker (halting ad-hoc patches on a 2nd consecutive hotfix to the same module/zone in a release series until RCA and invariant review complete).
+  - Update `.agents/skills/pm-orchestrator/SKILL.md` to enforce the 2-strikes escalation before dispatching a second consecutive hotfix to the same module.
+  - Update `.agents/stacks/react/STACK.md` and `.agents/stacks/testing/skills/testing-patterns/SKILL.md` with explicit `setState(prev => ...)` purity rules, `<React.StrictMode>` default test wrappers, and upgrade-path fixture patterns.
+  - Synchronize `skills/` mirror via `npm run skills:sync`.
+- **Out-of-Scope:**
+  - Adding new AST linter rules to `scripts/ux-rules.json` for `setState` callback parsing.
+
+### Technical Blast Radius
+- `.agents/skills/principal-engineer/SKILL.md`, `skills/principal-engineer/SKILL.md`
+- `.agents/skills/qa-auditor/SKILL.md`, `skills/qa-auditor/SKILL.md`
+- `.agents/skills/pm-orchestrator/SKILL.md`, `skills/pm-orchestrator/SKILL.md`
+- `.agents/stacks/react/STACK.md`
+- `.agents/stacks/testing/skills/testing-patterns/SKILL.md`, `skills/testing-patterns/SKILL.md`
+
+**Criterios de Aceptación:**
+- [ ] #1 .agents/skills/principal-engineer/SKILL.md and .agents/skills/qa-auditor/SKILL.md enforce pure, idempotent state updater callbacks (prohibiting ID generation, storage/cache writes, network sync, or cross-store mutations inside updaters) in stack-agnostic language compatible with checkCorePurity().
+- [ ] #2 .agents/stacks/react/STACK.md and .agents/stacks/testing/skills/testing-patterns/SKILL.md explicitly prescribe pure setState(prev => ...) updaters and wrapping rendered UI trees in <React.StrictMode> by default in headless component tests.
+- [ ] #3 .agents/skills/principal-engineer/SKILL.md (Section 5), .agents/skills/qa-auditor/SKILL.md (Mandatory Headless Audits), and .agents/stacks/testing/skills/testing-patterns/SKILL.md mandate upgrade-path tests that hydrate data in the current production payload/schema format before running local or database migrations.
+- [ ] #4 .agents/skills/principal-engineer/SKILL.md (Section 14 Circuit Breaker), .agents/skills/pm-orchestrator/SKILL.md, and .agents/skills/qa-auditor/SKILL.md establish the Module Hotfix 2-Strikes Rule: a second consecutive hotfix on the same module/zone in a release series halts ad-hoc patching until RCA, domain invariant review, and regression test gap analysis are documented.
+- [ ] #5 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-092] Endurecer stack PWA (pwa-assets-audit): URL invariante de manifest, id, splash Android 12+ y maskable
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+`.agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md` and `scripts/validate-manifest.mjs` currently perform only basic JSON/file existence checks and omit real-world Android WebAPK and Android 12+ splash-screen requirements: cache-busted manifest URLs (`?v=hash`) or missing `"id": "/"` break Android WebAPK updates, inconsistent `maskable` icon scale factors cause icon cropping/zoom jumps, transparent or mismatched `maskable` icon backgrounds break Android 12+ splash screens, and icon changes require circular-mask visual inspection before committing.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Update `.agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md` (standardized in English matching v3.0.0 stack skills, synced to `skills/pwa-assets-audit/SKILL.md`) with explicit rules and checklist for:
+    1. Invariant `manifest.webmanifest` URL (zero `?v=hash` query strings) + explicit `"id": "/"` so Android WebAPK updates preserve identity.
+    2. Single uniform scale factor across `maskable` icon sizes within the 80% safe zone.
+    3. Opaque solid background matching `background_color` for Android 12+ splash screens.
+    4. Mandatory visual PNG inspection under a circular mask (DevTools Application -> Manifest maskable preview) before committing.
+  - Extend `.agents/stacks/pwa/skills/pwa-assets-audit/scripts/validate-manifest.mjs` (keeping zero external dependencies) to check:
+    - Manifest `"id"` (warning if missing, error if it contains `?` or `#`).
+    - `background_color` (error/warning when missing on `standalone`/`fullscreen`/`minimal-ui`) and `theme_color` warning.
+    - HTML entrypoints (`index.html`, `public/index.html` when present) for `<link rel="manifest" href="...">` containing `?` query strings (error when non-invariant).
+  - Expand `tests/validate-manifest.test.mjs` and run `npm run skills:sync`.
+- **Out-of-Scope:**
+  - Adding native binary image decoders (`sharp`, `canvas`) to parse PNG pixel buffers inside `validate-manifest.mjs`.
+
+### Technical Blast Radius
+- `.agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md`, `skills/pwa-assets-audit/SKILL.md`
+- `.agents/stacks/pwa/skills/pwa-assets-audit/scripts/validate-manifest.mjs`
+- `tests/validate-manifest.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 .agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md (and skills/pwa-assets-audit/SKILL.md mirror) documents invariant manifest.webmanifest URLs, explicit id "/", uniform scale factor across maskable icons, opaque solid background matching background_color for Android 12+ splash, and mandatory circular-mask PNG visual inspection before commit.
+- [ ] #2 validate-manifest.mjs validates stable manifest id (warning if missing, error if containing query string or hash), background_color presence for standalone/fullscreen/minimal-ui displays, and HTML entrypoint <link rel="manifest"> URLs rejecting cache-busting query params (?v=hash).
+- [ ] #3 Unit tests in tests/validate-manifest.test.mjs verify stable id, invariant manifest link URL detection, background_color checks, and maskable icon consistency.
+- [ ] #4 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
 
 ---
 
