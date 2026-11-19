@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkVersionParity } from '../scripts/validate-repo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VALIDATOR = path.join(ROOT, 'scripts', 'validate-repo.mjs');
@@ -445,6 +446,77 @@ describe('llms.txt, skill description metadata <= 300 chars, and package payload
     assert.match(res.stdout, /"path":\s*"llms\.txt"/);
   });
 });
+
+describe('version parity across package.json, .playbook-manifest.json, and plugin.json (PLAY-087)', () => {
+  test('fails when .playbook-manifest.json version drifts from package.json', () => {
+    const dir = sandbox((root) => {
+      const manifestPath = path.join(root, '.playbook-manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest.version = '0.0.1-drift';
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+    });
+
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.equal(code, 1);
+      assert.match(stdout, /\[manifest\].*\.playbook-manifest\.json version \(0\.0\.1-drift\) does not match package\.json version/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('fails when .claude-plugin/plugin.json version drifts from package.json', () => {
+    const dir = sandbox((root) => {
+      const pluginPath = path.join(root, '.claude-plugin', 'plugin.json');
+      const plugin = JSON.parse(fs.readFileSync(pluginPath, 'utf8'));
+      plugin.version = '0.0.1-drift';
+      fs.writeFileSync(pluginPath, JSON.stringify(plugin, null, 2), 'utf8');
+    });
+
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.equal(code, 1);
+      assert.match(stdout, /\[manifest\].*\.claude-plugin\/plugin\.json version \(0\.0\.1-drift\) does not match package\.json version/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('fails when .playbook-manifest.json is missing version', () => {
+    const dir = sandbox((root) => {
+      const manifestPath = path.join(root, '.playbook-manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      delete manifest.version;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+    });
+
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.equal(code, 1);
+      assert.match(stdout, /\[manifest\].*\.playbook-manifest\.json is missing a valid "version"/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('checkVersionParity helper passes when package.json, manifest, and plugin.json versions match', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ver-parity-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
+      fs.writeFileSync(path.join(dir, '.playbook-manifest.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
+      fs.mkdirSync(path.join(dir, '.claude-plugin'), { recursive: true });
+      fs.writeFileSync(path.join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
+
+      const reported = [];
+      const found = checkVersionParity(dir, (check, msg) => reported.push(`[${check}] ${msg}`));
+      assert.deepEqual(found, []);
+      assert.deepEqual(reported, []);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 
 
 

@@ -48,6 +48,7 @@
     "scripts/lib/selection.mjs",
     "scripts/lib/commands-plugin.mjs",
     "scripts/lib/ux-catalog.cjs",
+    "scripts/lib/ux-expressions.cjs",
     "scripts/lib/ux-jsx-parser.cjs",
     "scripts/lib/ux-profiles.cjs",
     "scripts/lib/physical-hit-test.mjs",

@@ -10,6 +10,7 @@
     },
     "checkSemantics": {
       "line": "Substring matchers. The rule fires when ANY is present in the candidate line.",
+      "lineRegex": "Regular expression matchers (ECMAScript pattern strings compiled with new RegExp(pattern)) evaluated against the candidate line. When present, supersedes `line` substring matching; keep `line` populated on canonical rules for catalog completeness.",
       "alsoLine": "When present, at least one of these must ALSO appear in the same candidate line.",
       "unlessLine": "Suppress the finding when ANY is present in the same line.",
       "unlessNearby": "Suppress the finding when ANY is present within +/- window lines of the candidate line.",
@@ -17,6 +18,7 @@
       "needsContent": "Fire only when at least one of these exists in the element's own subtree (element + descendants).",
       "unlessContent": "Disable the whole rule when ANY of these exists in the element's own subtree.",
       "alsoContent": "Fire when the element's own content - excluding nested elements - matches. Use it when the element that renders a value is the one to report, rather than its wrapper.",
+      "alsoContentRegex": "Regular expression matchers (ECMAScript pattern strings compiled with new RegExp(pattern)) evaluated against the element's own content - excluding nested elements. When present, supersedes `alsoContent` substring matching.",
       "unlessVisibleText": "true disables the rule when the element renders visible text. Tags, nested elements and {expressions} are excluded by construction.",
       "unlessFile": "Disable the whole rule when the file path contains ANY of these substrings.",
       "onlyFile": "Run the rule only when the file path contains ANY of these substrings. The positive counterpart of unlessFile; without it a rule scoped by context cannot be expressed.",
@@ -293,6 +295,9 @@
           "alert(",
           "prompt("
         ],
+        "lineRegex": [
+          "(?:^|[^\\w$.])(?:(?:window|globalThis|self)\\??\\.)?(?:confirm|alert|prompt)\\s*\\("
+        ],
         "alsoContent": [
           "window.confirm(",
           "window.alert(",
@@ -300,6 +305,9 @@
           "confirm(",
           "alert(",
           "prompt("
+        ],
+        "alsoContentRegex": [
+          "(?:^|[^\\w$.])(?:(?:window|globalThis|self)\\??\\.)?(?:confirm|alert|prompt)\\s*\\("
         ],
         "unlessLine": [
           "//",

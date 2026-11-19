@@ -1,7 +1,7 @@
 ---
 id: PLAY-088
 title: "Eliminar falsos positivos en UX-016 (metodos .prompt) y UX-010 (expresiones miembro en hijos)"
-status: draft
+status: ready
 created_date: '2026-11-19'
 updated_date: '2026-11-19'
 labels:
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: bug
+claimed_by: "antigravity:38694881-ab80-46fd-b00d-76f31f81922b"
 ---
 
 ## Description
@@ -41,10 +42,10 @@ Two static UX audit false positives surfaced in real consumer usage of `@gripm/p
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 lineMatches() in scripts/lib/ux-jsx-parser.cjs supports regex pattern matchers (e.g. lineRegex / alsoContentRegex) documented in scripts/ux-rules.json authoring.checkSemantics.
-- [ ] #2 UX-016 flags window.prompt(), globalThis.prompt(), self.prompt(), and bare prompt()/confirm()/alert() calls while ignoring receiver method calls such as deferredPrompt.prompt(), modal.confirm(), or toast.alert().
-- [ ] #3 isTextExpression() in scripts/lib/ux-jsx-parser.cjs recognizes dotted and optional-chaining member expressions with label semantics (e.g. {item.name}, {user?.displayName}, {props.label}) and nullish/logical fallback labels (?? / ||) without suppressing {cond && 'text'}, {cond && <span>text</span>}, or .map(...) regressions.
-- [ ] #4 Regression tests in tests/audit-ux.test.mjs verify both UX-016 (deferredPrompt.prompt vs window.prompt/prompt) and UX-010 ({item.name} vs unlabelled controls), and npm run check:all exits with code 0.
+- [x] #1 lineMatches() in scripts/lib/ux-jsx-parser.cjs supports regex pattern matchers (e.g. lineRegex / alsoContentRegex) documented in scripts/ux-rules.json authoring.checkSemantics.
+- [x] #2 UX-016 flags window.prompt(), globalThis.prompt(), self.prompt(), and bare prompt()/confirm()/alert() calls while ignoring receiver method calls such as deferredPrompt.prompt(), modal.confirm(), or toast.alert().
+- [x] #3 isTextExpression() in scripts/lib/ux-jsx-parser.cjs recognizes dotted and optional-chaining member expressions with label semantics (e.g. {item.name}, {user?.displayName}, {props.label}) and nullish/logical fallback labels (?? / ||) without suppressing {cond && 'text'}, {cond && <span>text</span>}, or .map(...) regressions.
+- [x] #4 Regression tests in tests/audit-ux.test.mjs verify both UX-016 (deferredPrompt.prompt vs window.prompt/prompt) and UX-010 ({item.name} vs unlabelled controls), and npm run check:all exits with code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

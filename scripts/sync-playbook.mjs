@@ -110,6 +110,7 @@ export const FALLBACK_CORE_FILES = [
   'scripts/lib/selection.mjs',
   'scripts/lib/commands-plugin.mjs',
   'scripts/lib/ux-catalog.cjs',
+  'scripts/lib/ux-expressions.cjs',
   'scripts/lib/ux-jsx-parser.cjs',
   'scripts/lib/ux-profiles.cjs',
   'scripts/lib/physical-hit-test.mjs',
@@ -368,7 +369,7 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
 
   if (writeManifest && !isDryRun && !unknown.length) {
     writeLockFile(targetRepo, {
-      remote, ref, manifest,
+      remote, ref, manifest, sourceDir: localSourceDir,
       resolvedTier: options.tier || lock.tier || null,
       resolvedCommitLanguage: options.commitLanguage || lock.commitLanguage || null,
       resolvedHarnesses, stacks, activeSelection, nextLockFiles, nextCustomizations,

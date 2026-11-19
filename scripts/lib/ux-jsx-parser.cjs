@@ -7,6 +7,13 @@
  * Extracts structural units, scopes, visible text nodes, and component hierarchy.
  */
 
+const {
+  EXPRESSION_LABEL,
+  stripExpressions,
+  isTextExpression,
+  anyRegexIn,
+} = require('./ux-expressions.cjs');
+
 const TAG_OPEN = /<[A-Za-z][\w.]*/g;
 
 /**
@@ -77,104 +84,6 @@ function findTagEnd(text, from) {
   }
 
   return -1;
-}
-
-/** Stands in for a label expression that survived `stripExpressions`. */
-const EXPRESSION_LABEL = 'label';
-
-/**
- * Removes `{...}` expression containers, respecting nesting and quotes.
- *
- * A JSX expression renders whatever it evaluates to, not its own source, so the
- * source cannot be read as visible text - with one exception, `keep`. An
- * expression sitting in the CHILD LIST that is itself a label does render text:
- * `{t('header.newItem')}` is the whole reason an internationalized control used
- * to be indistinguishable from an icon-only one.
- */
-function stripExpressions(source, keep = () => false) {
-  let result = '';
-  let i = 0;
-
-  while (i < source.length) {
-    if (source[i] === '{') {
-      const exprStart = i;
-      let depth = 0;
-      let inQuote = null;
-
-      while (i < source.length) {
-        const ch = source[i];
-
-        if (inQuote) {
-          if (ch === '\\') {
-            i += 2;
-            continue;
-          }
-          if (ch === inQuote) inQuote = null;
-          i += 1;
-          continue;
-        }
-
-        if (ch === '"' || ch === "'" || ch === '`') {
-          inQuote = ch;
-          i += 1;
-          continue;
-        }
-
-        if (ch === '{') depth += 1;
-        else if (ch === '}') {
-          depth -= 1;
-          if (depth === 0) {
-            i += 1;
-            break;
-          }
-        }
-        i += 1;
-      }
-
-      const inner = source.slice(exprStart + 1, i - 1);
-      if (keep(inner)) {
-        result += EXPRESSION_LABEL;
-      }
-      continue;
-    }
-
-    result += source[i];
-    i += 1;
-  }
-
-  return result;
-}
-
-/**
- * Tests whether an expression sitting directly in the child list renders a label.
- *
- * Translation helpers, string literals, string interpolations and ternary
- * expressions whose branches are labels all produce visible text.
- */
-function isTextExpression(inner) {
-  const trimmed = inner.trim();
-
-  // Translation helpers: `t('key')`, `i18n.t('key')`, `formatMessage({ id: 'x' })`.
-  if (/\b(?:t|formatMessage|msg)\s*\(/.test(trimmed)) return true;
-
-  // Raw string literal: `{'Submit'}`.
-  if (/^(['"`]).*\1$/s.test(trimmed)) return true;
-
-  // Simple identifier passed down: `{label}`, `{title}`, `{labelText}`.
-  if (/^[A-Za-z_$][\w$]*$/.test(trimmed) && /(label|title|text|name|caption)/i.test(trimmed)) {
-    return true;
-  }
-
-  // Ternary where either branch could be a label: `{loading ? 'Saving...' : 'Save'}`.
-  const question = trimmed.indexOf('?');
-  const colon = trimmed.lastIndexOf(':');
-  if (question !== -1 && colon > question) {
-    const left = trimmed.slice(question + 1, colon).trim();
-    const right = trimmed.slice(colon + 1).trim();
-    if (isTextExpression(left) || isTextExpression(right)) return true;
-  }
-
-  return false;
 }
 
 const CONDITIONAL_PREFIX = /[&|?:(]/;
@@ -417,8 +326,18 @@ function lineMatches(rule, unit, lines, unitIndex, content) {
   const anyIn = (list) => list.some((token) => text.includes(token));
   const anyInScope = (list) => list.some((token) => scope.includes(token));
 
-  if (!(check.line || []).some((token) => text.includes(token))
-      && !(check.alsoContent || []).some((token) => (unit.ownContent || scope).includes(token))) return false;
+  const hasLineRegex = Array.isArray(check.lineRegex) && check.lineRegex.length > 0;
+  const hasAlsoContentRegex = Array.isArray(check.alsoContentRegex) && check.alsoContentRegex.length > 0;
+  const contentTarget = unit.ownContent || scope;
+
+  const lineMatched = hasLineRegex
+    ? anyRegexIn(text, check.lineRegex)
+    : (check.line || []).some((token) => text.includes(token));
+  const alsoContentMatched = hasAlsoContentRegex
+    ? anyRegexIn(contentTarget, check.alsoContentRegex)
+    : (check.alsoContent || []).some((token) => contentTarget.includes(token));
+
+  if (!lineMatched && !alsoContentMatched) return false;
   if ((check.alsoLine || []).length && !anyIn(check.alsoLine)) return false;
   if (anyIn(check.unlessLine || [])) return false;
   if (anyInScope(check.unlessContent || [])) return false;

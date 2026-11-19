@@ -243,4 +243,52 @@ describe('runPlaybookSync with local source', () => {
     fs.rmSync(srcDir, { recursive: true, force: true });
     fs.rmSync(targetDir, { recursive: true, force: true });
   });
+
+  test('records local bundle package.json version when manifest.version is missing (PLAY-087)', async () => {
+    const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-src-pkgver-'));
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-tgt-pkgver-'));
+
+    try {
+      fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: '@gripm/playbook', version: '2.11.0' }), 'utf8');
+      fs.writeFileSync(
+        path.join(srcDir, '.playbook-manifest.json'),
+        JSON.stringify({ core: ['.agents/STATE_MACHINE.md'] }),
+        'utf8',
+      );
+      fs.mkdirSync(path.join(srcDir, '.agents'), { recursive: true });
+      fs.writeFileSync(path.join(srcDir, '.agents/STATE_MACHINE.md'), '# State Machine Local', 'utf8');
+
+      await runPlaybookSync(targetDir, { source: srcDir, yes: true });
+
+      const lock = JSON.parse(fs.readFileSync(path.join(targetDir, '.gripm', 'playbook-lock.json'), 'utf8'));
+      assert.equal(lock.version, '2.11.0');
+    } finally {
+      fs.rmSync(srcDir, { recursive: true, force: true });
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
+
+  test('prefers local bundle package.json version over stale manifest.version (PLAY-087)', async () => {
+    const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-src-drift-'));
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-tgt-drift-'));
+
+    try {
+      fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: '@gripm/playbook', version: '2.11.0' }), 'utf8');
+      fs.writeFileSync(
+        path.join(srcDir, '.playbook-manifest.json'),
+        JSON.stringify({ version: '2.10.0', core: ['.agents/STATE_MACHINE.md'] }),
+        'utf8',
+      );
+      fs.mkdirSync(path.join(srcDir, '.agents'), { recursive: true });
+      fs.writeFileSync(path.join(srcDir, '.agents/STATE_MACHINE.md'), '# State Machine Local', 'utf8');
+
+      await runPlaybookSync(targetDir, { source: srcDir, yes: true });
+
+      const lock = JSON.parse(fs.readFileSync(path.join(targetDir, '.gripm', 'playbook-lock.json'), 'utf8'));
+      assert.equal(lock.version, '2.11.0');
+    } finally {
+      fs.rmSync(srcDir, { recursive: true, force: true });
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
 });

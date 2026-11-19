@@ -1,7 +1,7 @@
 ---
 id: PLAY-087
 title: "Paridad de version entre package.json, manifiestos y lockfile de sincronizacion"
-status: draft
+status: ready
 created_date: '2026-11-19'
 updated_date: '2026-11-19'
 labels:
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: bug
+claimed_by: "antigravity:38694881-ab80-46fd-b00d-76f31f81922b"
 ---
 
 ## Description
@@ -37,10 +38,10 @@ When `@gripm/playbook@2.11.0` was released (commit `2f016b1`), `package.json` an
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 scripts/validate-repo.mjs checkManifest() verifies exact version equality across package.json, .playbook-manifest.json, and .claude-plugin/plugin.json, failing with exit code 1 on mismatch.
-- [ ] #2 writeLockFile() in scripts/lib/sync-classifier.mjs and runPlaybookSync() in scripts/sync-playbook.mjs guarantee .gripm/playbook-lock.json records the active package version when syncing from a local package bundle or manifest.
-- [ ] #3 Unit tests in tests/validate-repo.test.mjs and tests/sync.test.mjs verify version drift detection and lockfile version accuracy.
-- [ ] #4 npm run check:all exits with code 0.
+- [x] #1 scripts/validate-repo.mjs checkManifest() verifies exact version equality across package.json, .playbook-manifest.json, and .claude-plugin/plugin.json, failing with exit code 1 on mismatch.
+- [x] #2 writeLockFile() in scripts/lib/sync-classifier.mjs and runPlaybookSync() in scripts/sync-playbook.mjs guarantee .gripm/playbook-lock.json records the active package version when syncing from a local package bundle or manifest.
+- [x] #3 Unit tests in tests/validate-repo.test.mjs and tests/sync.test.mjs verify version drift detection and lockfile version accuracy.
+- [x] #4 npm run check:all exits with code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

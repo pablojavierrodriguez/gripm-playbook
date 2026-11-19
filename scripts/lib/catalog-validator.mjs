@@ -118,6 +118,27 @@ export function validateLocalCatalog(root, canonicalRoot = root, onFail = null) 
       report(`Local rule "${rule.id || '(unnamed)'}" is missing a valid "check" definition`);
     }
 
+    if (rule.check && typeof rule.check === 'object') {
+      for (const regexField of ['lineRegex', 'alsoContentRegex']) {
+        if (rule.check[regexField] === undefined) continue;
+        if (!Array.isArray(rule.check[regexField])) {
+          report(`Local rule "${rule.id || '(unnamed)'}" field "check.${regexField}" must be an array of regex strings`);
+          continue;
+        }
+        for (const pattern of rule.check[regexField]) {
+          if (typeof pattern !== 'string' || !pattern) {
+            report(`Local rule "${rule.id || '(unnamed)'}" has a non-string or empty pattern in "check.${regexField}"`);
+            continue;
+          }
+          try {
+            new RegExp(pattern);
+          } catch (err) {
+            report(`Local rule "${rule.id || '(unnamed)'}" has invalid regex "${pattern}" in "check.${regexField}": ${err.message}`);
+          }
+        }
+      }
+    }
+
     if (rule.id) {
       if (seenIds.has(rule.id)) {
         report(`Duplicate rule id in local catalog: ${rule.id}`);

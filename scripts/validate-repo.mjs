@@ -104,11 +104,61 @@ function checkManifest() {
     fail('manifest', `coreSkills lists ${(manifest.coreSkills || []).length} entries but core has ${coreSkills.length} SKILL.md files`);
   }
 
+  checkVersionParity(ROOT, fail, manifest);
   checkDocsReferenceInstalledFiles(manifest);
   checkFallbackParity(manifest);
   checkPyramidParity();
 
   return manifest;
+}
+
+export function checkVersionParity(root = ROOT, report = fail, parsedManifest = null) {
+  const versionErrors = [];
+  const emit = (message) => {
+    versionErrors.push(message);
+    if (report) report('manifest', message);
+  };
+
+  const readJson = (rel) => {
+    const abs = path.join(root, rel);
+    if (!fs.existsSync(abs)) {
+      emit(`${rel} is missing`);
+      return null;
+    }
+    try {
+      return JSON.parse(fs.readFileSync(abs, 'utf8'));
+    } catch (err) {
+      emit(`${rel} is not valid JSON: ${err.message}`);
+      return null;
+    }
+  };
+
+  const pkg = readJson('package.json');
+  const manifest = parsedManifest ?? readJson('.playbook-manifest.json');
+  const plugin = readJson('.claude-plugin/plugin.json');
+
+  const pkgVersion = typeof pkg?.version === 'string' ? pkg.version.trim() : '';
+  if (pkg && !pkgVersion) emit('package.json is missing a valid "version"');
+
+  if (manifest) {
+    const manifestVersion = typeof manifest.version === 'string' ? manifest.version.trim() : '';
+    if (!manifestVersion) {
+      emit('.playbook-manifest.json is missing a valid "version"');
+    } else if (pkgVersion && manifestVersion !== pkgVersion) {
+      emit(`.playbook-manifest.json version (${manifestVersion}) does not match package.json version (${pkgVersion})`);
+    }
+  }
+
+  if (plugin) {
+    const pluginVersion = typeof plugin.version === 'string' ? plugin.version.trim() : '';
+    if (!pluginVersion) {
+      emit('.claude-plugin/plugin.json is missing a valid "version"');
+    } else if (pkgVersion && pluginVersion !== pkgVersion) {
+      emit(`.claude-plugin/plugin.json version (${pluginVersion}) does not match package.json version (${pkgVersion})`);
+    }
+  }
+
+  return versionErrors;
 }
 
 function checkPyramidParity() {

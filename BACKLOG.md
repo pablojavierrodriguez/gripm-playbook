@@ -66,7 +66,7 @@ Real-world projects require domain-specific custom agents (e.g., billing reviewe
 
 ---
 
-### 🚀 Ready for Deploy (11)
+### 🚀 Ready for Deploy (13)
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
 - **Prioridad**: `medium` | **Tipo**: `feature`
@@ -332,8 +332,6 @@ AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installin
 
 ---
 
-### 📋 Backlog / Draft (6)
-
 #### [PLAY-087] Paridad de version entre package.json, manifiestos y lockfile de sincronizacion
 - **Prioridad**: `high` | **Tipo**: `bug`
 
@@ -354,10 +352,10 @@ When `@gripm/playbook@2.11.0` was released (commit `2f016b1`), `package.json` an
 - `tests/validate-repo.test.mjs`, `tests/sync.test.mjs`
 
 **Criterios de Aceptación:**
-- [ ] #1 scripts/validate-repo.mjs checkManifest() verifies exact version equality across package.json, .playbook-manifest.json, and .claude-plugin/plugin.json, failing with exit code 1 on mismatch.
-- [ ] #2 writeLockFile() in scripts/lib/sync-classifier.mjs and runPlaybookSync() in scripts/sync-playbook.mjs guarantee .gripm/playbook-lock.json records the active package version when syncing from a local package bundle or manifest.
-- [ ] #3 Unit tests in tests/validate-repo.test.mjs and tests/sync.test.mjs verify version drift detection and lockfile version accuracy.
-- [ ] #4 npm run check:all exits with code 0.
+- [x] #1 scripts/validate-repo.mjs checkManifest() verifies exact version equality across package.json, .playbook-manifest.json, and .claude-plugin/plugin.json, failing with exit code 1 on mismatch.
+- [x] #2 writeLockFile() in scripts/lib/sync-classifier.mjs and runPlaybookSync() in scripts/sync-playbook.mjs guarantee .gripm/playbook-lock.json records the active package version when syncing from a local package bundle or manifest.
+- [x] #3 Unit tests in tests/validate-repo.test.mjs and tests/sync.test.mjs verify version drift detection and lockfile version accuracy.
+- [x] #4 npm run check:all exits with code 0.
 
 ---
 
@@ -385,12 +383,14 @@ Two static UX audit false positives surfaced in real consumer usage of `@gripm/p
 - `tests/audit-ux.test.mjs` and fixtures under `tests/fixtures/`
 
 **Criterios de Aceptación:**
-- [ ] #1 lineMatches() in scripts/lib/ux-jsx-parser.cjs supports regex pattern matchers (e.g. lineRegex / alsoContentRegex) documented in scripts/ux-rules.json authoring.checkSemantics.
-- [ ] #2 UX-016 flags window.prompt(), globalThis.prompt(), self.prompt(), and bare prompt()/confirm()/alert() calls while ignoring receiver method calls such as deferredPrompt.prompt(), modal.confirm(), or toast.alert().
-- [ ] #3 isTextExpression() in scripts/lib/ux-jsx-parser.cjs recognizes dotted and optional-chaining member expressions with label semantics (e.g. {item.name}, {user?.displayName}, {props.label}) and nullish/logical fallback labels (?? / ||) without suppressing {cond && 'text'}, {cond && <span>text</span>}, or .map(...) regressions.
-- [ ] #4 Regression tests in tests/audit-ux.test.mjs verify both UX-016 (deferredPrompt.prompt vs window.prompt/prompt) and UX-010 ({item.name} vs unlabelled controls), and npm run check:all exits with code 0.
+- [x] #1 lineMatches() in scripts/lib/ux-jsx-parser.cjs supports regex pattern matchers (e.g. lineRegex / alsoContentRegex) documented in scripts/ux-rules.json authoring.checkSemantics.
+- [x] #2 UX-016 flags window.prompt(), globalThis.prompt(), self.prompt(), and bare prompt()/confirm()/alert() calls while ignoring receiver method calls such as deferredPrompt.prompt(), modal.confirm(), or toast.alert().
+- [x] #3 isTextExpression() in scripts/lib/ux-jsx-parser.cjs recognizes dotted and optional-chaining member expressions with label semantics (e.g. {item.name}, {user?.displayName}, {props.label}) and nullish/logical fallback labels (?? / ||) without suppressing {cond && 'text'}, {cond && <span>text</span>}, or .map(...) regressions.
+- [x] #4 Regression tests in tests/audit-ux.test.mjs verify both UX-016 (deferredPrompt.prompt vs window.prompt/prompt) and UX-010 ({item.name} vs unlabelled controls), and npm run check:all exits with code 0.
 
 ---
+
+### 📋 Backlog / Draft (4)
 
 #### [PLAY-089] Entidad propia de commit release(vX.Y.Z), Brief Go/No-Go con Rollback Plan y commit de release puro
 - **Prioridad**: `high` | **Tipo**: `feature`

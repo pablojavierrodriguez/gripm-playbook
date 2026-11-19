@@ -260,6 +260,73 @@ describe('localized labels', () => {
     );
     fs.rmSync(temp, { recursive: true, force: true });
   });
+
+  test('member expressions with label semantics and nullish/logical fallbacks satisfy UX-010 (PLAY-088)', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-member-labels-'));
+    fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"member-labels"}');
+    fs.writeFileSync(
+      path.join(temp, 'src', 'Labelled.tsx'),
+      [
+        'const Icon = () => null;',
+        'export const Buttons = ({ item, user, props, card, alert, rawValue, defaultLabel }) => (',
+        '  <div>',
+        '    <button onClick={() => {}}><Icon /><span>{item.name}</span></button>',
+        '    <button onClick={() => {}}><Icon />{user?.displayName}</button>',
+        '    <button onClick={() => {}}><Icon />{props.label}</button>',
+        '    <button onClick={() => {}}><Icon />{card.heading}</button>',
+        '    <button onClick={() => {}}><Icon />{alert.subtitle}</button>',
+        "    <button onClick={() => {}}><Icon />{item.title ?? 'Untitled'}</button>",
+        "    <button onClick={() => {}}><Icon />{rawValue || 'Fallback'}</button>",
+        '    <button onClick={() => {}}><Icon /><span>{user?.custom ?? defaultLabel}</span></button>',
+        "    <button onClick={() => {}}><Icon />{user?.active ? user?.displayName : 'Guest'}</button>",
+        '  </div>',
+        ');',
+      ].join('\n') + '\n',
+    );
+    try {
+      const findings = audit(fixtureAt(temp), ['--rule', 'UX-010']).report.findings;
+      assert.deepEqual(
+        findings,
+        [],
+        `label-semantic member expressions and fallbacks must not trigger UX-010: ${JSON.stringify(findings, null, 2)}`,
+      );
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('non-label member expressions, && guards, empty fallbacks, and .map() still trigger UX-010 (PLAY-088)', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-member-unlabelled-'));
+    fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"member-unlabelled"}');
+    fs.writeFileSync(
+      path.join(temp, 'src', 'Unlabelled.tsx'),
+      [
+        'const Icon = () => null;',
+        'export const Buttons = ({ item, titleConfig, cond, items }) => (',
+        '  <div>',
+        '    <button onClick={() => {}}><Icon />{item.id}</button>',
+        '    <button onClick={() => {}}><Icon />{titleConfig.enabled}</button>',
+        "    <button onClick={() => {}}><Icon />{cond && 'Are you sure? Yes: No'}</button>",
+        "    <button onClick={() => {}}><Icon />{cond && (item.name || 'Fallback')}</button>",
+        "    <button onClick={() => {}}><Icon />{item.name ?? ''}</button>",
+        "    <button onClick={() => {}}><Icon />{items.map((x) => x.name || 'Unnamed')}</button>",
+        '  </div>',
+        ');',
+      ].join('\n') + '\n',
+    );
+    try {
+      const findings = audit(fixtureAt(temp), ['--rule', 'UX-010']).report.findings;
+      assert.deepEqual(
+        findings.map((f) => f.line).sort((a, b) => a - b),
+        [4, 5, 6, 7, 8, 9],
+        `all 6 unlabelled controls must still trigger UX-010: ${JSON.stringify(findings, null, 2)}`,
+      );
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('suppression', () => {
@@ -1001,6 +1068,100 @@ describe('UX-016: blocking native dialog in UI code', () => {
   test('inline suppression works for UX-016', () => {
     const findings = auditSnippet('export const S = () => <button onClick={() => window.confirm("Sure?")}>Del</button>; // ux-audit-ignore UX-016\n');
     assert.equal(findings.length, 0);
+  });
+
+  test('detects globalThis.prompt, self.prompt, and bare prompt/confirm/alert while ignoring receiver methods (PLAY-088)', () => {
+    const globalFindings = auditSnippet([
+      'export const G = () => <button onClick={() => globalThis.prompt("Name?")}>G</button>;',
+      'export const S = () => <button onClick={() => self.prompt("Name?")}>S</button>;',
+      'export const B1 = () => <button onClick={() => prompt("Name?")}>P</button>;',
+      'export const B2 = () => <button onClick={() => confirm("Sure?")}>C</button>;',
+      'export const B3 = () => <button onClick={() => alert("Done")}>A</button>;',
+    ].join('\n') + '\n');
+    assert.deepEqual(
+      globalFindings.map((f) => f.line).sort((a, b) => a - b),
+      [1, 2, 3, 4, 5],
+      'all global and bare native dialog calls must be reported',
+    );
+
+    const receiverFindings = auditSnippet([
+      'export const Install = ({ deferredPrompt, modal, toast, dialogRef }) => (',
+      '  <div>',
+      '    <button onClick={() => deferredPrompt.prompt()}>Install</button>',
+      '    <button onClick={() => modal.confirm()}>Confirm</button>',
+      '    <button onClick={() => toast.alert("Saved")}>Alert</button>',
+      '    <button onClick={() => dialogRef.current?.confirm()}>Ref</button>',
+      '  </div>',
+      ');',
+    ].join('\n') + '\n');
+    assert.deepEqual(
+      receiverFindings,
+      [],
+      `receiver method calls must not trigger UX-016: ${JSON.stringify(receiverFindings, null, 2)}`,
+    );
+  });
+
+  test('lineRegex and alsoContentRegex support custom rules and validate regex syntax in catalog-validator (PLAY-088)', async () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-regex-rule-'));
+    fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"regex-rule-test"}');
+    fs.writeFileSync(
+      path.join(temp, 'rules.json'),
+      JSON.stringify({
+        version: 1,
+        rules: [{
+          id: 'APP-010',
+          title: 'Regex matched call',
+          severity: 'WARNING',
+          message: 'Matched regex rule.',
+          check: {
+            line: ['customAlert('],
+            lineRegex: ['(?:^|[^.\\w$])customAlert\\s*\\('],
+            alsoContent: ['customAlert('],
+            alsoContentRegex: ['(?:^|[^.\\w$])customAlert\\s*\\('],
+          },
+        }],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(temp, '.uxaudit.json'),
+      JSON.stringify({ src: 'src', rules: 'rules.json' }),
+    );
+    fs.writeFileSync(
+      path.join(temp, 'src', 'App.tsx'),
+      [
+        'export const Ok = ({ svc }) => <button onClick={() => svc.customAlert()}>Ok</button>;',
+        'export const Bad = () => <button onClick={() => customAlert()}>Bad</button>;',
+      ].join('\n') + '\n',
+    );
+    try {
+      const { validateLocalCatalog } = await import('../scripts/lib/catalog-validator.mjs');
+      assert.deepEqual(validateLocalCatalog(temp, ROOT), []);
+
+      const { auditProject } = requireCjs(AUDITOR);
+      const report = auditProject({ root: temp, useBaseline: false });
+      const hits = report.findings.filter((f) => f.rule === 'APP-010');
+      assert.equal(hits.length, 1);
+      assert.equal(hits[0].line, 2);
+
+      fs.writeFileSync(
+        path.join(temp, 'rules.json'),
+        JSON.stringify({
+          version: 1,
+          rules: [{
+            id: 'APP-011',
+            title: 'Broken regex rule',
+            severity: 'WARNING',
+            message: 'Broken.',
+            check: { line: ['foo'], lineRegex: ['[unclosed'] },
+          }],
+        }),
+      );
+      const errors = validateLocalCatalog(temp, ROOT);
+      assert.ok(errors.some((e) => e.includes('invalid regex')));
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
   });
 });
 
