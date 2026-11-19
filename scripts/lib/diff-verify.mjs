@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkStructuralHealth, inspectDiffText, isInspectableCodePath } from './anti-slop.mjs';
-import { executePyramid, readScripts } from './pyramid.mjs';
+import { executePyramid, readScripts, resolveStepTimeoutMs } from './pyramid.mjs';
+import { inspectBacklogReleaseIntegrity } from './task-inspection.mjs';
 import { c, printHeader } from './terminal.mjs';
 
 const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
@@ -228,6 +229,14 @@ export function resolveTasklessSteps(steps, projectRoot, scripts = {}) {
 export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   printHeader('QA Gate · diff (standalone)');
 
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
+  } catch (err) {
+    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    return 2;
+  }
+
   const baseRef = getBaseRef(argv);
   const runPyramid = !argv.includes('--no-run');
   const isStrict = argv.includes('--strict');
@@ -274,6 +283,16 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   failures.push(...health.failures);
 
   const warnings = [...diffCtx.warnings, ...health.warnings];
+
+  if (fs.existsSync(path.join(projectRoot, 'backlog', 'tasks'))) {
+    const releaseIntegrity = inspectBacklogReleaseIntegrity(projectRoot, {
+      changedFiles: diffCtx.changedFiles,
+      strict: isStrict,
+    });
+    failures.push(...releaseIntegrity.failures);
+    warnings.push(...releaseIntegrity.warnings);
+  }
+
   console.log(`  ${c.bold('Diff & structural inspection:')}`);
   for (const w of warnings) {
     console.log(`    ${c.yellow('▲')} ${w}`);
@@ -299,8 +318,6 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     const steps = resolveTasklessSteps(baseSteps, projectRoot, readScripts(projectRoot));
 
     console.log(`  ${c.bold('Verification pyramid:')}`);
-    const tIdx = argv.indexOf('--timeout');
-    const timeoutMs = tIdx !== -1 && Number(argv[tIdx + 1]) > 0 ? Number(argv[tIdx + 1]) * 1000 : undefined;
     const execResult = executePyramid(steps, projectRoot, { timeout: timeoutMs });
     pyramidFailed = execResult.pyramidFailed;
     pyramidRan = execResult.pyramidRan;

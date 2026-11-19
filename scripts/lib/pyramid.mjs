@@ -112,6 +112,102 @@ export function getExplicitRoot(argv = []) {
 
 export const DEFAULT_STEP_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes (Anti-Hanging Guardrail)
 
+function parseTimeoutSecondsValue(raw, sourceLabel, { requireNumberType = false } = {}) {
+  if (requireNumberType) {
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+      throw new Error(
+        `Invalid ${sourceLabel} (${JSON.stringify(raw)}): must be a positive number of seconds (> 0).`,
+      );
+    }
+    return Math.round(raw * 1000);
+  }
+
+  const trimmed = String(raw).trim();
+  const num = trimmed === '' ? Number.NaN : Number(trimmed);
+  if (!Number.isFinite(num) || num <= 0) {
+    throw new Error(
+      `Invalid ${sourceLabel} "${raw}": must be a positive number of seconds (> 0).`,
+    );
+  }
+  return Math.round(num * 1000);
+}
+
+/**
+ * Resolve verification step timeout in milliseconds using explicit precedence:
+ * 1. CLI `--timeout <seconds>` / `--timeout=<seconds>`
+ * 2. Environment variable `PLAYBOOK_TIMEOUT` (seconds)
+ * 3. Project config `.playbookrc.json` (`{ "timeout": <seconds> }`)
+ * 4. Project `package.json` (`{ "playbook": { "timeout": <seconds> } }`)
+ * 5. Default `DEFAULT_STEP_TIMEOUT_MS` (120000 ms / 120s)
+ */
+export function resolveStepTimeoutMs(argv = [], projectRoot = process.cwd(), env = process.env) {
+  let cliRaw;
+  let hasCliFlag = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--timeout') {
+      hasCliFlag = true;
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        throw new Error(
+          'Invalid --timeout value: missing value. Expected a positive number of seconds (e.g. --timeout 300).',
+        );
+      }
+      cliRaw = next;
+      i += 1;
+    } else if (arg.startsWith('--timeout=')) {
+      hasCliFlag = true;
+      const val = arg.slice('--timeout='.length);
+      if (val === '') {
+        throw new Error(
+          'Invalid --timeout value: missing value. Expected a positive number of seconds (e.g. --timeout=300).',
+        );
+      }
+      cliRaw = val;
+    }
+  }
+
+  if (hasCliFlag) {
+    return parseTimeoutSecondsValue(cliRaw, '--timeout value');
+  }
+
+  if (env && env.PLAYBOOK_TIMEOUT !== undefined && env.PLAYBOOK_TIMEOUT !== '') {
+    return parseTimeoutSecondsValue(env.PLAYBOOK_TIMEOUT, 'PLAYBOOK_TIMEOUT value');
+  }
+
+  if (projectRoot) {
+    const rcPath = path.join(projectRoot, '.playbookrc.json');
+    if (fs.existsSync(rcPath)) {
+      let rc;
+      try {
+        rc = JSON.parse(fs.readFileSync(rcPath, 'utf8'));
+      } catch (err) {
+        throw new Error(`Invalid .playbookrc.json: ${err.message}`);
+      }
+      if (rc && typeof rc === 'object' && Object.prototype.hasOwnProperty.call(rc, 'timeout') && rc.timeout !== undefined) {
+        return parseTimeoutSecondsValue(rc.timeout, '"timeout" in .playbookrc.json', { requireNumberType: true });
+      }
+    }
+
+    const pkgPath = path.join(projectRoot, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      let pkg = null;
+      try {
+        pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      } catch {
+        pkg = null;
+      }
+      const pkgTimeout = pkg?.playbook && typeof pkg.playbook === 'object' ? pkg.playbook.timeout : undefined;
+      if (pkg?.playbook && typeof pkg.playbook === 'object' && Object.prototype.hasOwnProperty.call(pkg.playbook, 'timeout') && pkgTimeout !== undefined) {
+        return parseTimeoutSecondsValue(pkgTimeout, '"playbook.timeout" in package.json', { requireNumberType: true });
+      }
+    }
+  }
+
+  return DEFAULT_STEP_TIMEOUT_MS;
+}
+
 export function readScripts(root) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {};
@@ -131,8 +227,13 @@ export function resolvePyramidSteps(root, pyramidSteps = []) {
 }
 
 export function runPyramidStep(step, root, options = {}) {
+  const timeoutMs =
+    typeof options.timeout === 'number' && options.timeout > 0
+      ? options.timeout
+      : (typeof step.timeout === 'number' && step.timeout > 0 ? step.timeout : DEFAULT_STEP_TIMEOUT_MS);
+
   if (typeof step.runner === 'function') {
-    return step.runner(root);
+    return step.runner(root, { timeout: timeoutMs });
   }
 
   if (!step.available) {
@@ -143,11 +244,6 @@ export function runPyramidStep(step, root, options = {}) {
           detail: `blocking step has no "${step.script}" script in package.json; it cannot be certified on a step that never ran`,
         };
   }
-
-  const timeoutMs =
-    typeof options.timeout === 'number' && options.timeout > 0
-      ? options.timeout
-      : (typeof step.timeout === 'number' && step.timeout > 0 ? step.timeout : DEFAULT_STEP_TIMEOUT_MS);
 
   const result = spawnSync('npm', ['run', '--silent', step.script], {
     cwd: root,

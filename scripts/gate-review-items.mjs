@@ -26,6 +26,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFrontmatter } from './gate-qa.mjs';
+import { collectDiffContext, getBaseRef } from './lib/diff-verify.mjs';
+import { resolveStepTimeoutMs } from './lib/pyramid.mjs';
+import { inspectBacklogReleaseIntegrity } from './lib/task-inspection.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -74,13 +77,29 @@ const statusOf = (content) => readFrontmatter(content)?.status;
 function main() {
   const args = process.argv.slice(2);
   if (args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: npx -y @gripm/playbook review [--strict] [--json|--format json] [--root <dir>]');
+    console.log('Usage: npx -y @gripm/playbook review [--strict] [--json|--format json] [--root <dir>] [--timeout <seconds>]');
     return 0;
   }
 
   const formatJson = args.includes('--json')
     || args.includes('--format=json')
     || (args.includes('--format') && args[args.indexOf('--format') + 1] === 'json');
+
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(args, ROOT);
+  } catch (err) {
+    if (formatJson) {
+      console.log(JSON.stringify({
+        root: ROOT,
+        passed: false,
+        error: err.message,
+      }, null, 2));
+    } else {
+      console.error(`  ✖ ${err.message}`);
+    }
+    return 2;
+  }
 
   if (!fs.existsSync(TASKS_DIR)) {
     if (formatJson) {
@@ -104,19 +123,46 @@ function main() {
     .map((name) => ({ name, file: path.join(TASKS_DIR, name) }))
     .filter(({ file }) => statusOf(fs.readFileSync(file, 'utf8')) === 'review');
 
+  const isStrict = args.includes('--strict');
+  const baseRef = getBaseRef(args);
+  const diffCtx = collectDiffContext(ROOT, { baseRef });
+  const releaseIntegrity = inspectBacklogReleaseIntegrity(ROOT, {
+    tasksDir: TASKS_DIR,
+    changedFiles: diffCtx.changedFiles,
+    strict: isStrict,
+  });
+  const releaseFailed = releaseIntegrity.failures.length > 0;
+
   if (!reviewItems.length) {
     if (formatJson) {
       console.log(JSON.stringify({
         root: ROOT,
         tasksDirExists: true,
         items: [],
-        failed: 0,
-        passed: true,
-        message: 'No items in review; nothing to gate.',
+        releaseIntegrity: {
+          passed: !releaseFailed,
+          failures: releaseIntegrity.failures,
+          warnings: releaseIntegrity.warnings,
+        },
+        failed: releaseIntegrity.failures.length,
+        passed: !releaseFailed,
+        message: releaseFailed
+          ? 'Backlog release integrity check failed.'
+          : 'No items in review; nothing to gate.',
       }, null, 2));
-    } else {
-      console.log('No items in review; nothing to gate.');
+      return releaseFailed ? 1 : 0;
     }
+    for (const w of releaseIntegrity.warnings) {
+      console.log(`  ▲ ${w}`);
+    }
+    if (releaseFailed) {
+      console.log('  FAIL  backlog release integrity');
+      for (const f of releaseIntegrity.failures) {
+        console.log(`        ✖ ${f}`);
+      }
+      return 1;
+    }
+    console.log('No items in review; nothing to gate.');
     return 0;
   }
 
@@ -125,12 +171,18 @@ function main() {
   }
 
   let failed = 0;
-  const extraFlags = args.includes('--strict') ? ['--strict'] : [];
+  const timeoutSec = String(timeoutMs / 1000);
+  const extraFlags = [
+    ...(isStrict ? ['--strict'] : []),
+    '--timeout',
+    timeoutSec,
+  ];
   const itemResults = [];
   for (const { name, file } of reviewItems) {
     const result = spawnSync(process.execPath, [GATE, file, '--no-run', '--root', ROOT, ...extraFlags], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: timeoutMs,
       env: { ...process.env, GRIPM_ROOT: ROOT },
     });
     const code = result.status;
@@ -165,15 +217,35 @@ function main() {
       root: ROOT,
       tasksDirExists: true,
       items: itemResults,
-      failed,
-      passed: failed === 0,
+      releaseIntegrity: {
+        passed: !releaseFailed,
+        failures: releaseIntegrity.failures,
+        warnings: releaseIntegrity.warnings,
+      },
+      failed: failed + releaseIntegrity.failures.length,
+      passed: failed === 0 && !releaseFailed,
     }, null, 2));
-    return failed ? 1 : 0;
+    return (failed || releaseFailed) ? 1 : 0;
+  }
+
+  for (const w of releaseIntegrity.warnings) {
+    console.log(`  ▲ ${w}`);
+  }
+  if (releaseFailed) {
+    console.log('  FAIL  backlog release integrity');
+    for (const f of releaseIntegrity.failures) {
+      console.log(`        ✖ ${f}`);
+    }
   }
 
   console.log('');
-  if (failed) {
-    console.log(`${failed} item(s) in review do not satisfy the gate.`);
+  if (failed || releaseFailed) {
+    if (failed) {
+      console.log(`${failed} item(s) in review do not satisfy the gate.`);
+    }
+    if (releaseFailed) {
+      console.log(`${releaseIntegrity.failures.length} backlog release integrity check(s) failed.`);
+    }
     return 1;
   }
   console.log(`All ${reviewItems.length} item(s) in review satisfy the task-level gate.`);

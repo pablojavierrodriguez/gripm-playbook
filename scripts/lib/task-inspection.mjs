@@ -13,6 +13,110 @@ import { checkDiffAntiSlop, inspectDiffText } from './anti-slop.mjs';
 const GATEABLE_STATUS = 'review';
 const HISTORICAL_STATUSES = new Set(['done', 'dismissed']);
 
+export function getReleasedAt(frontmatter) {
+  if (!frontmatter || typeof frontmatter !== 'object') return '';
+  const camel = typeof frontmatter.releasedat === 'string' ? frontmatter.releasedat.trim() : '';
+  if (camel) return camel;
+  const snake = typeof frontmatter.released_at === 'string' ? frontmatter.released_at.trim() : '';
+  return snake;
+}
+
+export function checkDoneReleaseConsistency(task, options = {}) {
+  const failures = [];
+  const warnings = [];
+  const frontmatter = task?.frontmatter;
+  if (!frontmatter) return { failures, warnings };
+
+  const status = String(frontmatter.status || '').trim().toLowerCase();
+  const releasedAt = getReleasedAt(frontmatter);
+  const label = frontmatter.id
+    ? `${frontmatter.id}${task.file ? ` (${task.file})` : ''}`
+    : (task.file || '(unknown task)');
+
+  if (status !== 'done' && releasedAt) {
+    failures.push(
+      `${label}: releasedAt ("${releasedAt}") is declared but status is "${frontmatter.status ?? '(missing)'}" (only "done" items may declare releasedAt)`,
+    );
+    return { failures, warnings };
+  }
+
+  if (status === 'done' && !releasedAt) {
+    const strict = Boolean(options.strict);
+    const activeSprintIds = options.activeSprintIds instanceof Set
+      ? options.activeSprintIds
+      : (options.projectRoot ? loadActiveSprintIds(options.projectRoot) : new Set());
+    const sprintId = frontmatter.sprint_id ? String(frontmatter.sprint_id).trim() : '';
+    const inActiveSprint = Boolean(options.inActiveSprint) || Boolean(sprintId && activeSprintIds.has(sprintId));
+    const inDiff = Boolean(options.inDiff);
+
+    if (strict || inActiveSprint || inDiff) {
+      const reasons = [];
+      if (inActiveSprint) reasons.push(`active sprint "${sprintId}"`);
+      if (inDiff) reasons.push('modified/added in current git diff');
+      if (strict && !inActiveSprint && !inDiff) reasons.push('--strict');
+      failures.push(
+        `${label}: status is "done" without releasedAt/released_at (${reasons.join(', ')})`,
+      );
+    } else {
+      warnings.push(
+        `historical done task ${label} lacks releasedAt/released_at - ignored outside active sprint and current diff`,
+      );
+    }
+  }
+
+  return { failures, warnings };
+}
+
+export function inspectBacklogReleaseIntegrity(projectRoot, options = {}) {
+  const tasksDir = options.tasksDir || (projectRoot ? path.join(projectRoot, 'backlog', 'tasks') : null);
+  if (!tasksDir || !fs.existsSync(tasksDir)) {
+    return { failures: [], warnings: [], checked: 0 };
+  }
+
+  const activeSprintIds = options.activeSprintIds instanceof Set
+    ? options.activeSprintIds
+    : loadActiveSprintIds(projectRoot);
+  const strict = Boolean(options.strict);
+
+  const changedSet = new Set();
+  for (const rel of options.changedFiles || []) {
+    if (typeof rel !== 'string') continue;
+    const norm = rel.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (norm.startsWith('backlog/tasks/') && norm.endsWith('.md')) {
+      changedSet.add(norm);
+    }
+  }
+
+  const failures = [];
+  const warnings = [];
+  let checked = 0;
+
+  for (const entry of fs.readdirSync(tasksDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    const full = path.join(tasksDir, entry.name);
+    let content;
+    try {
+      content = fs.readFileSync(full, 'utf8');
+    } catch {
+      continue;
+    }
+    const frontmatter = readFrontmatter(content);
+    if (!frontmatter) continue;
+
+    checked += 1;
+    const relPath = `backlog/tasks/${entry.name}`;
+    const inDiff = changedSet.has(relPath);
+    const res = checkDoneReleaseConsistency(
+      { file: entry.name, frontmatter },
+      { activeSprintIds, inDiff, strict },
+    );
+    failures.push(...res.failures);
+    warnings.push(...res.warnings);
+  }
+
+  return { failures, warnings, checked };
+}
+
 export function loadActiveSprintIds(projectRoot) {
   const active = new Set();
   if (!projectRoot) return active;
@@ -253,6 +357,12 @@ export function inspectTask(task, tasks = new Map(), options = {}) {
     }
   } else if (frontmatter.dismissed_reason) {
     failures.push('dismissed_reason is set but status is not "dismissed"');
+  }
+
+  const releaseCheck = checkDoneReleaseConsistency(task, options);
+  failures.push(...releaseCheck.failures);
+  if (Array.isArray(options?.warnings)) {
+    options.warnings.push(...releaseCheck.warnings);
   }
 
   if (frontmatter.priority && !['high', 'medium', 'low'].includes(frontmatter.priority)) {

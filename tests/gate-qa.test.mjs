@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { inspectTask, loadTasks, mutateTaskFrontmatter, readFrontmatter, resolvePyramid, syncConsolidatedBacklog } from '../scripts/gate-qa.mjs';
 import { inspectDiffText, isTestOrFixturePath } from '../scripts/lib/anti-slop.mjs';
-import { DEFAULT_STEP_TIMEOUT_MS, runPyramidStep } from '../scripts/lib/pyramid.mjs';
+import { DEFAULT_STEP_TIMEOUT_MS, resolveStepTimeoutMs, runPyramidStep } from '../scripts/lib/pyramid.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GATE = path.join(ROOT, 'scripts', 'gate-qa.mjs');
@@ -577,6 +577,75 @@ describe('pyramid resolution', () => {
     const outcome = runPyramidStep(step, dir, { timeout: 150 });
     assert.equal(outcome.state, 'failed');
     assert.match(outcome.detail, /anti-hanging guardrail/i);
+  });
+});
+
+describe('step timeout resolution (PLAY-093)', () => {
+  test('falls back to DEFAULT_STEP_TIMEOUT_MS when no flag, env, or config is present', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeout-default-'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'tmp', scripts: {} }));
+    assert.equal(resolveStepTimeoutMs([], dir, {}), DEFAULT_STEP_TIMEOUT_MS);
+  });
+
+  test('reads package.json playbook.timeout when .playbookrc.json is absent', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeout-pkg-'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'tmp', playbook: { timeout: 180 } }));
+    assert.equal(resolveStepTimeoutMs([], dir, {}), 180000);
+  });
+
+  test('enforces precedence: CLI --timeout > PLAYBOOK_TIMEOUT > .playbookrc.json > package.json', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeout-prec-'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'tmp', playbook: { timeout: 180 } }));
+    fs.writeFileSync(path.join(dir, '.playbookrc.json'), JSON.stringify({ timeout: 240 }));
+
+    assert.equal(resolveStepTimeoutMs([], dir, {}), 240000);
+    assert.equal(resolveStepTimeoutMs([], dir, { PLAYBOOK_TIMEOUT: '270' }), 270000);
+    assert.equal(resolveStepTimeoutMs(['--timeout', '300'], dir, { PLAYBOOK_TIMEOUT: '270' }), 300000);
+    assert.equal(resolveStepTimeoutMs(['--timeout=360'], dir, { PLAYBOOK_TIMEOUT: '270' }), 360000);
+  });
+
+  test('fails fast on invalid timeout values across CLI, env, and config', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeout-invalid-'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'tmp' }));
+
+    assert.throws(() => resolveStepTimeoutMs(['--timeout', '0'], dir, {}), /Invalid --timeout value/);
+    assert.throws(() => resolveStepTimeoutMs(['--timeout', '-5'], dir, {}), /Invalid --timeout value/);
+    assert.throws(() => resolveStepTimeoutMs(['--timeout', 'abc'], dir, {}), /Invalid --timeout value/);
+    assert.throws(() => resolveStepTimeoutMs(['--timeout'], dir, {}), /missing value/);
+    assert.throws(() => resolveStepTimeoutMs(['--timeout='], dir, {}), /missing value/);
+    assert.throws(() => resolveStepTimeoutMs([], dir, { PLAYBOOK_TIMEOUT: '0' }), /Invalid PLAYBOOK_TIMEOUT value/);
+    assert.throws(() => resolveStepTimeoutMs([], dir, { PLAYBOOK_TIMEOUT: 'NaN' }), /Invalid PLAYBOOK_TIMEOUT value/);
+
+    fs.writeFileSync(path.join(dir, '.playbookrc.json'), JSON.stringify({ timeout: 0 }));
+    assert.throws(() => resolveStepTimeoutMs([], dir, {}), /Invalid "timeout" in \.playbookrc\.json/);
+
+    fs.writeFileSync(path.join(dir, '.playbookrc.json'), JSON.stringify({ timeout: '300' }));
+    assert.throws(() => resolveStepTimeoutMs([], dir, {}), /Invalid "timeout" in \.playbookrc\.json/);
+
+    fs.writeFileSync(path.join(dir, '.playbookrc.json'), '{bad json');
+    assert.throws(() => resolveStepTimeoutMs([], dir, {}), /Invalid \.playbookrc\.json/);
+
+    fs.rmSync(path.join(dir, '.playbookrc.json'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'tmp', playbook: { timeout: -1 } }));
+    assert.throws(() => resolveStepTimeoutMs([], dir, {}), /Invalid "playbook\.timeout" in package\.json/);
+  });
+
+  test('gate-qa --diff and gate-review-items fail fast with exit code 2 on invalid timeout', () => {
+    const diffRes = runGate(['--diff', '--no-run', '--timeout', '0']);
+    assert.equal(diffRes.code, 2);
+    assert.match(diffRes.stdout, /Invalid --timeout value/);
+
+    const reviewScript = path.join(ROOT, 'scripts', 'gate-review-items.mjs');
+    let reviewCode = 0;
+    let reviewErr = '';
+    try {
+      execFileSync(process.execPath, [reviewScript, '--timeout', 'abc'], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' });
+    } catch (err) {
+      reviewCode = err.status;
+      reviewErr = `${err.stdout || ''}${err.stderr || ''}`;
+    }
+    assert.equal(reviewCode, 2);
+    assert.match(reviewErr, /Invalid --timeout value/);
   });
 });
 
@@ -1345,6 +1414,221 @@ describe('mechanical state transitions (T0, T1, T2, T_unblock)', () => {
         const testFailRes = runCliIn(dir, GATE, ['--diff']);
         assert.equal(testFailRes.code, 1, testFailRes.stdout);
         assert.match(testFailRes.stdout, /Headless tests: exit code 1/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('done <-> releasedAt bidirectional integrity (PLAY-090)', () => {
+    const REVIEWER = path.join(ROOT, 'scripts', 'gate-review-items.mjs');
+
+    function runGitIn(dir, args) {
+      return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    }
+
+    function runCliIn(dir, script, args) {
+      try {
+        const stdout = execFileSync(process.execPath, [script, ...args], {
+          cwd: dir,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        return { code: 0, stdout };
+      } catch (err) {
+        if (err.status === undefined) throw err;
+        return { code: err.status, stdout: `${err.stdout || ''}${err.stderr || ''}` };
+      }
+    }
+
+    function makeBacklogRepo({ tasks = {}, sprints = [], initGit = true } = {}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-release-'));
+      const tasksDir = path.join(dir, 'backlog', 'tasks');
+      fs.mkdirSync(tasksDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({
+          name: 'release-check-app',
+          scripts: {
+            typecheck: 'node -e "process.exit(0)"',
+            test: 'node -e "process.exit(0)"',
+          },
+        }),
+      );
+      if (sprints.length > 0) {
+        fs.writeFileSync(path.join(dir, 'backlog', 'sprints.json'), JSON.stringify({ sprints }, null, 2));
+      }
+      for (const [name, content] of Object.entries(tasks)) {
+        fs.writeFileSync(path.join(tasksDir, name), content, 'utf8');
+      }
+      if (initGit) {
+        runGitIn(dir, ['init']);
+        runGitIn(dir, ['config', 'user.email', 'test@example.com']);
+        runGitIn(dir, ['config', 'user.name', 'Test User']);
+        runGitIn(dir, ['add', '.']);
+        runGitIn(dir, ['commit', '-m', 'init']);
+      }
+      return dir;
+    }
+
+    test('inspectTask flags non-done tasks with releasedAt/released_at and scoped done tasks without releasedAt', () => {
+      const reviewWithCamel = makeTask({ id: 'PLAY-910', status: 'review', extra: 'releasedAt: v1.0.0' });
+      const camelFailures = inspectFile(reviewWithCamel.file);
+      assert.ok(camelFailures.some((f) => /releasedAt \("v1\.0\.0"\).*status is "review"/.test(f)));
+      fs.rmSync(reviewWithCamel.dir, { recursive: true, force: true });
+
+      const doingWithSnake = makeTask({ id: 'PLAY-911', status: 'doing', extra: 'released_at: v1.0.0' });
+      const snakeFailures = inspectFile(doingWithSnake.file);
+      assert.ok(snakeFailures.some((f) => /releasedAt \("v1\.0\.0"\).*status is "doing"/.test(f)));
+      fs.rmSync(doingWithSnake.dir, { recursive: true, force: true });
+
+      const doneNoRelease = makeTask({ id: 'PLAY-912', status: 'done' });
+      const doneContent = fs.readFileSync(doneNoRelease.file, 'utf8');
+      const doneFm = readFrontmatter(doneContent);
+
+      const historicalWarnings = [];
+      const historicalFailures = inspectTask({ content: doneContent, frontmatter: doneFm }, new Map(), {
+        warnings: historicalWarnings,
+      });
+      assert.equal(historicalFailures.some((f) => /without releasedAt/.test(f)), false);
+      assert.equal(historicalWarnings.length, 1);
+
+      const strictFailures = inspectTask({ content: doneContent, frontmatter: doneFm }, new Map(), {
+        strict: true,
+      });
+      assert.ok(strictFailures.some((f) => /status is "done" without releasedAt\/released_at \(--strict\)/.test(f)));
+
+      const activeFailures = inspectTask({ content: doneContent, frontmatter: doneFm }, new Map(), {
+        inActiveSprint: true,
+      });
+      assert.ok(activeFailures.some((f) => /status is "done" without releasedAt\/released_at/.test(f)));
+
+      const diffFailures = inspectTask({ content: doneContent, frontmatter: doneFm }, new Map(), {
+        inDiff: true,
+      });
+      assert.ok(diffFailures.some((f) => /modified\/added in current git diff/.test(f)));
+      fs.rmSync(doneNoRelease.dir, { recursive: true, force: true });
+    });
+
+    test('blocks active-sprint done task without releasedAt in review and diff gates', () => {
+      const { file: activeFile, dir: tmp1 } = makeTask({
+        id: 'DEV-101',
+        status: 'done',
+        extra: 'sprint_id: SPRINT-ACTIVE',
+      });
+      const content = fs.readFileSync(activeFile, 'utf8');
+      fs.rmSync(tmp1, { recursive: true, force: true });
+
+      const dir = makeBacklogRepo({
+        tasks: { 'DEV-101.md': content },
+        sprints: [{ id: 'SPRINT-ACTIVE', status: 'active' }],
+      });
+      try {
+        const revRes = runCliIn(dir, REVIEWER, ['--root', dir]);
+        assert.equal(revRes.code, 1, revRes.stdout);
+        assert.match(revRes.stdout, /DEV-101.*status is "done" without releasedAt\/released_at \(active sprint "SPRINT-ACTIVE"\)/);
+
+        const diffRes = runCliIn(dir, GATE, ['--diff', '--no-run', '--root', dir]);
+        assert.equal(diffRes.code, 1, diffRes.stdout);
+        assert.match(diffRes.stdout, /DEV-101.*status is "done" without releasedAt\/released_at \(active sprint "SPRINT-ACTIVE"\)/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('blocks git-diff modified/added done task without releasedAt in review and diff gates', () => {
+      const { file: doingFile, dir: tmp1 } = makeTask({ id: 'DEV-102', status: 'doing' });
+      const doingContent = fs.readFileSync(doingFile, 'utf8');
+      fs.rmSync(tmp1, { recursive: true, force: true });
+
+      const dir = makeBacklogRepo({
+        tasks: { 'DEV-102.md': doingContent },
+      });
+      try {
+        // Modify committed task to done without releasedAt -> in git diff
+        fs.writeFileSync(
+          path.join(dir, 'backlog', 'tasks', 'DEV-102.md'),
+          doingContent.replace('status: doing', 'status: done'),
+          'utf8',
+        );
+
+        const revRes = runCliIn(dir, REVIEWER, ['--root', dir]);
+        assert.equal(revRes.code, 1, revRes.stdout);
+        assert.match(revRes.stdout, /DEV-102.*modified\/added in current git diff/);
+
+        const diffRes = runCliIn(dir, GATE, ['--diff', '--no-run', '--root', dir]);
+        assert.equal(diffRes.code, 1, diffRes.stdout);
+        assert.match(diffRes.stdout, /DEV-102.*modified\/added in current git diff/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('blocks non-done task declaring releasedAt or released_at in review and diff gates', () => {
+      const { file: readyFile, dir: tmp1 } = makeTask({
+        id: 'DEV-103',
+        status: 'ready',
+        extra: 'released_at: v2.1.0',
+      });
+      const readyContent = fs.readFileSync(readyFile, 'utf8');
+      fs.rmSync(tmp1, { recursive: true, force: true });
+
+      const dir = makeBacklogRepo({
+        tasks: { 'DEV-103.md': readyContent },
+      });
+      try {
+        const revRes = runCliIn(dir, REVIEWER, ['--root', dir]);
+        assert.equal(revRes.code, 1, revRes.stdout);
+        assert.match(revRes.stdout, /DEV-103.*releasedAt \("v2\.1\.0"\).*status is "ready"/);
+
+        const diffRes = runCliIn(dir, GATE, ['--diff', '--no-run', '--root', dir]);
+        assert.equal(diffRes.code, 1, diffRes.stdout);
+        assert.match(diffRes.stdout, /DEV-103.*releasedAt \("v2\.1\.0"\).*status is "ready"/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('warns on historical done task without releasedAt by default and blocks under --strict', () => {
+      const { file: oldDoneFile, dir: tmp1 } = makeTask({
+        id: 'DEV-104',
+        status: 'done',
+        extra: 'sprint_id: SPRINT-OLD',
+      });
+      const oldDoneContent = fs.readFileSync(oldDoneFile, 'utf8');
+      fs.rmSync(tmp1, { recursive: true, force: true });
+
+      const { file: validDoneFile, dir: tmp2 } = makeTask({
+        id: 'DEV-105',
+        status: 'done',
+        extra: 'releasedAt: v1.0.0',
+      });
+      const validDoneContent = fs.readFileSync(validDoneFile, 'utf8');
+      fs.rmSync(tmp2, { recursive: true, force: true });
+
+      const dir = makeBacklogRepo({
+        tasks: {
+          'DEV-104.md': oldDoneContent,
+          'DEV-105.md': validDoneContent,
+        },
+        sprints: [{ id: 'SPRINT-OLD', status: 'closed' }],
+      });
+      try {
+        const revWarn = runCliIn(dir, REVIEWER, ['--root', dir]);
+        assert.equal(revWarn.code, 0, revWarn.stdout);
+        assert.match(revWarn.stdout, /historical done task DEV-104.*lacks releasedAt\/released_at/);
+
+        const diffWarn = runCliIn(dir, GATE, ['--diff', '--no-run', '--root', dir]);
+        assert.equal(diffWarn.code, 2, diffWarn.stdout);
+        assert.match(diffWarn.stdout, /historical done task DEV-104.*lacks releasedAt\/released_at/);
+
+        const revStrict = runCliIn(dir, REVIEWER, ['--root', dir, '--strict']);
+        assert.equal(revStrict.code, 1, revStrict.stdout);
+        assert.match(revStrict.stdout, /DEV-104.*status is "done" without releasedAt\/released_at \(--strict\)/);
+
+        const diffStrict = runCliIn(dir, GATE, ['--diff', '--no-run', '--root', dir, '--strict']);
+        assert.equal(diffStrict.code, 1, diffStrict.stdout);
+        assert.match(diffStrict.stdout, /DEV-104.*status is "done" without releasedAt\/released_at \(--strict\)/);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

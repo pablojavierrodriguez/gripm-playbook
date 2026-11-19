@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { isDirectEntrypoint } from './lib/cli-router.mjs';
 import { readFrontmatter, readACs, mutateTaskFrontmatter } from './lib/frontmatter.mjs';
 import { c, printHeader } from './lib/terminal.mjs';
-import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot } from './lib/pyramid.mjs';
+import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot, resolveStepTimeoutMs } from './lib/pyramid.mjs';
 import { checkStructuralHealth } from './lib/anti-slop.mjs';
 import { runDiffGate } from './lib/diff-verify.mjs';
 import {
@@ -86,8 +86,12 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
         const locScript = path.resolve(SCRIPT_DIR, 'check-loc.mjs');
         if (fs.existsSync(locScript)) {
           step.available = true;
-          step.runner = (r) => {
-            const res = spawnSync(process.execPath, isStrict ? [locScript, '--strict'] : [locScript], { cwd: r, encoding: 'utf8' });
+          step.runner = (r, opts = {}) => {
+            const res = spawnSync(process.execPath, isStrict ? [locScript, '--strict'] : [locScript], { cwd: r, encoding: 'utf8', timeout: opts.timeout });
+            if (res.error) {
+              const isTimeout = res.error.code === 'ETIMEDOUT' || /timed? ?out/i.test(res.error.message);
+              return { state: 'failed', detail: isTimeout ? `step timed out after ${Math.round((opts.timeout || 0) / 1000)}s (anti-hanging guardrail)` : res.error.message };
+            }
             if (res.status === 0) return { state: 'passed', detail: isStrict ? 'strict modularity passed (< 1000 LOC)' : 'file budget checked' };
             const tail = `${res.stdout || ''}${res.stderr || ''}`.trim().split('\n').slice(-4).join('\n      ');
             return { state: 'failed', detail: `file budget failed (exit code ${res.status})${tail ? `\n      ${tail}` : ''}` };
@@ -97,7 +101,7 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
       if ((!step.available || delegatesToPlaybook('audit:ux:strict')) && step.id === 'audit:ux') {
         const auditScript = path.resolve(SCRIPT_DIR, 'audit-ux-code.cjs');
         step.available = true;
-        step.runner = (r) => {
+        step.runner = (r, opts = {}) => {
           const presetArg = [];
           const argvPresetIdx = process.argv ? process.argv.indexOf('--preset') : -1;
           if (argvPresetIdx !== -1 && process.argv[argvPresetIdx + 1]) {
@@ -105,7 +109,11 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
           } else if (options.preset) {
             presetArg.push('--preset', options.preset);
           }
-          const res = spawnSync(process.execPath, [auditScript, '--strict', '--quiet', ...presetArg], { cwd: r, encoding: 'utf8', env: { ...process.env, AUDIT_UX_ROOT: r } });
+          const res = spawnSync(process.execPath, [auditScript, '--strict', '--quiet', ...presetArg], { cwd: r, encoding: 'utf8', timeout: opts.timeout, env: { ...process.env, AUDIT_UX_ROOT: r } });
+          if (res.error) {
+            const isTimeout = res.error.code === 'ETIMEDOUT' || /timed? ?out/i.test(res.error.message);
+            return { state: 'failed', detail: isTimeout ? `step timed out after ${Math.round((opts.timeout || 0) / 1000)}s (anti-hanging guardrail)` : res.error.message };
+          }
           if (res.status === 0) return { state: 'passed', detail: 'packaged audit-ux --strict passed' };
           const tail = `${res.stdout || ''}${res.stderr || ''}`.trim().split('\n').slice(-4).join('\n      ');
           return { state: 'failed', detail: `audit-ux failed (exit code ${res.status})${tail ? `\n      ${tail}` : ''}` };
@@ -113,10 +121,15 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
       }
       if ((!step.available || delegatesToPlaybook('gate:review')) && step.id === 'spec') {
         step.available = true;
-        step.runner = (r) => {
+        step.runner = (r, opts = {}) => {
           if (!fs.existsSync(path.join(r, 'backlog', 'tasks'))) return { state: 'passed', detail: 'no backlog/tasks directory' };
           const reviewScript = path.resolve(SCRIPT_DIR, 'gate-review-items.mjs');
-          const res = spawnSync(process.execPath, [reviewScript], { cwd: r, encoding: 'utf8', env: { ...process.env, GRIPM_ROOT: r } });
+          const timeoutArgs = opts.timeout ? ['--timeout', String(opts.timeout / 1000)] : [];
+          const res = spawnSync(process.execPath, [reviewScript, ...timeoutArgs], { cwd: r, encoding: 'utf8', timeout: opts.timeout, env: { ...process.env, GRIPM_ROOT: r } });
+          if (res.error) {
+            const isTimeout = res.error.code === 'ETIMEDOUT' || /timed? ?out/i.test(res.error.message);
+            return { state: 'failed', detail: isTimeout ? `step timed out after ${Math.round((opts.timeout || 0) / 1000)}s (anti-hanging guardrail)` : res.error.message };
+          }
           if (res.status === 0) return { state: 'passed', detail: 'packaged review check passed' };
           const tail = `${res.stdout || ''}${res.stderr || ''}`.trim().split('\n').slice(-4).join('\n      ');
           return { state: 'failed', detail: `spec review check failed (exit code ${res.status})${tail ? `\n      ${tail}` : ''}` };
@@ -141,11 +154,12 @@ function getPositionalTarget(argv) {
 
 function printGateUsage() {
   printHeader('QA Gate');
-  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>]');
-  console.log('       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--strict]\n');
+  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>] [--timeout <seconds>]');
+  console.log('       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--strict] [--timeout <seconds>]\n');
   console.log('  default     runs the pyramid and certifies (exit 0 = may promote)');
   console.log('  --diff      taskless standalone diff & pyramid verification (no TASK-ID required)');
-  console.log('  --no-run    inspection only, exits 2: never certifies\n');
+  console.log('  --no-run    inspection only, exits 2: never certifies');
+  console.log('  --timeout   per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n');
 }
 
 export async function diffMain(argv = []) {
@@ -175,6 +189,13 @@ export function unblockMain(argv) {
   printHeader('QA Gate · unblock (T_unblock)');
   const explicitRoot = getExplicitRoot(argv);
   const projectRoot = resolveProjectRoot(explicitRoot, target);
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
+  } catch (err) {
+    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    process.exit(2);
+  }
   const tasksDir = path.join(projectRoot, 'backlog', 'tasks');
   const taskPath = resolveTaskPath(target, tasksDir);
   if (!taskPath) {
@@ -222,6 +243,13 @@ export function startMain(argv) {
   printHeader('QA Gate · start (T0: draft → doing)');
   const explicitRoot = getExplicitRoot(argv);
   const projectRoot = resolveProjectRoot(explicitRoot, target);
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
+  } catch (err) {
+    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    process.exit(2);
+  }
   const tasksDir = path.join(projectRoot, 'backlog', 'tasks');
   const taskPath = resolveTaskPath(target, tasksDir);
   if (!taskPath) {
@@ -278,6 +306,13 @@ export async function submitMain(argv) {
   printHeader('QA Gate · submit (T1: doing → review)');
   const explicitRoot = getExplicitRoot(argv);
   const projectRoot = resolveProjectRoot(explicitRoot, target);
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
+  } catch (err) {
+    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    process.exit(2);
+  }
   const tasksDir = path.join(projectRoot, 'backlog', 'tasks');
   const taskPath = resolveTaskPath(target, tasksDir);
   if (!taskPath) {
@@ -341,6 +376,13 @@ export async function main(argv) {
 
   const explicitRoot = getExplicitRoot(argv);
   const projectRoot = resolveProjectRoot(explicitRoot, target);
+  let timeoutMs;
+  try {
+    timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
+  } catch (err) {
+    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    process.exit(2);
+  }
   const tasksDir = path.join(projectRoot, 'backlog', 'tasks');
   const taskPath = resolveTaskPath(target, tasksDir);
   if (!taskPath) {
@@ -384,8 +426,6 @@ export async function main(argv) {
       strict: argv.includes('--strict'),
     });
     console.log(`  ${c.bold('Verification pyramid:')}`);
-    const tIdx = argv.indexOf('--timeout');
-    const timeoutMs = tIdx !== -1 && Number(argv[tIdx + 1]) > 0 ? Number(argv[tIdx + 1]) * 1000 : undefined;
     const execResult = executePyramid(steps, workRoot, { timeout: timeoutMs });
     pyramidFailed = execResult.pyramidFailed;
     pyramidRan = execResult.pyramidRan;

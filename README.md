@@ -237,7 +237,7 @@ Gripm Playbook governs any language toolchain through lightweight proxy scripts 
 
 ## The Verification Pyramid
 
-Every change is validated in strict order of execution cost, with a 2-minute anti-hanging timeout enforced per pyramid step:
+Every change is validated in strict order of execution cost, with a 2-minute anti-hanging timeout enforced per pyramid step by default (configurable via `--timeout <seconds>`, `PLAYBOOK_TIMEOUT`, `.playbookrc.json` `{ "timeout": <seconds> }`, or `package.json` `"playbook": { "timeout": <seconds> }`):
 
 1. **Static & Type Integrity (`npm run validate`):** Typechecking, link validation, and manifest parity.
 2. **Headless Test Suite (`npm test`):** Fast unit and component integration tests with zero browser overhead.
