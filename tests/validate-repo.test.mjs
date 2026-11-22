@@ -517,6 +517,43 @@ describe('version parity across package.json, .playbook-manifest.json, and plugi
   });
 });
 
+describe('Testing scalability, Coverage Ratchet, and Inspect Setup First (PLAY-094)', () => {
+  test('qa-auditor/SKILL.md distinguishes Inner-Loop vs. Single Outer-Loop Gate, Coverage Ratchet, and configurable timeout', () => {
+    const qa = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'qa-auditor', 'SKILL.md'), 'utf8');
+    assert.match(qa, /\|\s*2\s*\|\s*Headless tests \(Unit & Component Integration\)\s*\|/);
+    assert.match(qa, /Inner-Loop Targeted Run/);
+    assert.match(qa, /Single Outer-Loop Gate/);
+    assert.match(qa, /npx vitest run/);
+    assert.match(qa, /Coverage Ratchet/);
+    for (const metric of ['`lines`', '`branches`', '`functions`', '`statements`']) {
+      assert.ok(qa.includes(metric), `qa-auditor/SKILL.md Coverage Ratchet missing ${metric}`);
+    }
+    assert.match(qa, /without explicit PO approval/);
+    assert.match(qa, /--timeout/);
+    assert.match(qa, /PLAYBOOK_TIMEOUT/);
+    assert.ok(!/[—–]/.test(qa.replace(/`[^`]*`/g, '')), 'qa-auditor/SKILL.md prose must not contain em-dash or en-dash');
+  });
 
+  test('principal-engineer/SKILL.md documents Inspect Setup First in Section 9.2 and Inner-Loop vs. Single Outer-Loop Gate in Section 13', () => {
+    const pe = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'principal-engineer', 'SKILL.md'), 'utf8');
+    const sec9 = pe.match(/### 9\. Honest Scope & Residual Risk Declaration([\s\S]*?)### 10\./)?.[1] ?? '';
+    const sec13 = pe.match(/### 13\. Headless Component Integration & Anti-Hanging Test Discipline([\s\S]*?)### 14\./)?.[1] ?? '';
+    assert.match(sec9, /Inspect Setup First/);
+    assert.match(sec9, /setupFiles/);
+    assert.match(sec9, /test-utils/);
+    assert.match(sec13, /Inner-Loop Targeted Run/);
+    assert.match(sec13, /Single Outer-Loop Gate/);
+    assert.ok(!/[—–]/.test(pe.replace(/`[^`]*`/g, '')), 'principal-engineer/SKILL.md prose must not contain em-dash or en-dash');
+  });
 
+  test('testing-patterns/SKILL.md codifies Inner-Loop vs. Outer-Loop, Coverage Ratchet, and Inspect Setup First', () => {
+    const tp = fs.readFileSync(path.join(ROOT, '.agents', 'stacks', 'testing', 'skills', 'testing-patterns', 'SKILL.md'), 'utf8');
+    assert.match(tp, /Inner-Loop Targeted Runs vs\. Single Outer-Loop Gate/);
+    assert.match(tp, /Coverage Ratchet/);
+    assert.match(tp, /Inspect Setup First/);
+    assert.match(tp, /setupFiles/);
+    assert.match(tp, /test-utils/);
+    assert.ok(!/[—–]/.test(tp.replace(/`[^`]*`/g, '')), 'testing-patterns/SKILL.md prose must not contain em-dash or en-dash');
+  });
+});
 

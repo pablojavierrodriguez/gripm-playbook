@@ -113,7 +113,7 @@ Speculative over-engineering is the default vice of an AI agent. Faced with a ta
 
 **1. The best line of code is the one never written.** The optimal solution resolves 100% of the need with the least possible new code.
 
-**2. Mandatory reuse before creation.** Before writing a helper or installing a package: inspect the repository for existing utilities, and consider the language standard library. A third-party dependency to solve a ten-line operation is a defect, not a decision.
+**2. Mandatory reuse before creation.** Before writing a helper or installing a package: inspect the repository for existing utilities, and consider the language standard library. A third-party dependency to solve a ten-line operation is a defect, not a decision. **Inspect Setup First (tests):** Before authoring a new test file, inspect the test runner's global `setupFiles` and shared test utilities (`test-utils`) to avoid re-declaring global polyfills (`window.matchMedia`, `ResizeObserver`, `localStorage`, `scrollIntoView`), environment stubs, or provider wrappers.
 
 **3. Blast radius mapping before editing.** Identify all contact points the change may affect (callers, tests, fixtures, exports, configuration, documentation) before modifying code. "Never break what already works" is a planning requirement, not a matter of good intent.
 
@@ -166,6 +166,7 @@ const user = payload as TotalUserResponse
 ### 13. Headless Component Integration & Anti-Hanging Test Discipline
 
 - **Headless Component & Store Integration First (Frontend UI):** When building interactive frontend components, flows (modals, input masking, state store dispatches) should be verified with headless integration tests (e.g. `.test.tsx` using React Testing Library / `@testing-library/react` + JSDOM or Happy-DOM) before submitting a task to review. Jumping straight to browser E2E (Playwright) to verify state updates or button clicks is an anti-pattern that bloats execution time and destabilizes agent workflows.
+- **Inner-Loop Targeted Run (`< 2s`) vs. Single Outer-Loop Gate:** During `doing`, iterate exclusively on targeted test files (`npx vitest run <path/to/file>`, `npx jest <path/to/file>`, `node --test <path/to/file>`, `pytest <path/to/file>`) to sustain `< 2s` feedback on mature suites. Before handoff to `review` / `ready`, execute the project's single outer-loop compliance runner (`check:all`, `npx -y @gripm/playbook verify`, or `npx -y @gripm/playbook gate`) once rather than chaining redundant preceding runs of `npm test` + `npm run test:coverage` + the gate.
 - **Anti-Hanging Guardrails in Test Suites:**
   - Bounded test timeouts: Ensure individual test timeouts never exceed 15 seconds (`testTimeout: 15000` in Vitest/Playwright).
   - Deterministic execution flags: Always run tests in non-interactive mode (`--run`, `--no-watch`, `CI=true`).
@@ -189,7 +190,7 @@ Follow this 4-phase investigation protocol:
 4. **Phase 4: Red Test Verification**
    - **Never touch production code without an automated test that reproduces the defect and fails (RED).**
    - Write or isolate the minimal test that fails precisely due to the identified defect.
-   - Apply the fix (GREEN), confirm the test passes, and verify that no regressions were introduced across the suite.
+   - Apply the fix (GREEN), confirm the targeted test passes (`< 2s` inner loop), and confirm zero regressions via the single outer-loop gate before handoff.
 
 #### Circuit Breaker (Anti-Thrashing Directive)
 
@@ -232,7 +233,7 @@ Follow this diagnostic protocol:
 ## Pre-Handoff Checklist
 
 - [ ] Typecheck and build are clean
-- [ ] Headless tests are green
+- [ ] Targeted inner-loop tests are green and single outer-loop compliance gate passed (no redundant back-to-back full-suite runs)
 - [ ] Taskless diff & pyramid check passed (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode) or ACs checked (`- [x]`) and `submit` passed (Tracked Mode)
 - [ ] Repository health score maintained or improved (no new LOC violations or anti-slop debt)
 - [ ] Project invariants respected (`.agents/rules/` if present)

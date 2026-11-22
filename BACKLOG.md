@@ -1,5 +1,5 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-19 por gripm
+> Consolidado generado el 2026-11-22 por gripm
 
 ## Resumen de Estados
 
@@ -66,7 +66,7 @@ Real-world projects require domain-specific custom agents (e.g., billing reviewe
 
 ---
 
-### 🚀 Ready for Deploy (13)
+### 🚀 Ready for Deploy (19)
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
 - **Prioridad**: `medium` | **Tipo**: `feature`
@@ -390,8 +390,6 @@ Two static UX audit false positives surfaced in real consumer usage of `@gripm/p
 
 ---
 
-### 📋 Backlog / Draft (4)
-
 #### [PLAY-089] Entidad propia de commit release(vX.Y.Z), Brief Go/No-Go con Rollback Plan y commit de release puro
 - **Prioridad**: `high` | **Tipo**: `feature`
 
@@ -416,10 +414,10 @@ Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits inst
 - `tests/validate-commit-msg.test.mjs`
 
 **Criterios de Aceptación:**
-- [ ] #1 scripts/validate-commit-msg.mjs accepts release as a first-class Conventional Commit type (e.g. release(vX.Y.Z): ... and release: ...) while preserving backwards compatibility for chore(release): ... and maintaining English + anti-em-dash validation.
-- [ ] #2 .agents/skills/release-management/SKILL.md and .agents/workflows/ship.md (plus .claude/commands/ship.md mirror) require a Pre-Cut Go / No-Go Brief before Phase 4 declaring Rollback Plan (frontend/package + DB/local migration backward compatibility) and explicit Point of No Return prior to irreversible steps.
-- [ ] #3 .agents/skills/release-management/SKILL.md and .agents/rules/git-workflow.md enforce the Pure Release Commit invariant: release(vX.Y.Z) commits may touch only version manifests, release notes/changelogs, backlog reconciliation, and release SQL if applicable, strictly forbidding application logic changes.
-- [ ] #4 Unit tests in tests/validate-commit-msg.test.mjs cover release(vX.Y.Z) commit headers, npm run skills:sync produces 0 drift, and npm run check:all exits with code 0.
+- [x] #1 scripts/validate-commit-msg.mjs accepts release as a first-class Conventional Commit type (e.g. release(vX.Y.Z): ... and release: ...) while preserving backwards compatibility for chore(release): ... and maintaining English + anti-em-dash validation.
+- [x] #2 .agents/skills/release-management/SKILL.md and .agents/workflows/ship.md (plus .claude/commands/ship.md mirror) require a Pre-Cut Go / No-Go Brief before Phase 4 declaring Rollback Plan (frontend/package + DB/local migration backward compatibility) and explicit Point of No Return prior to irreversible steps.
+- [x] #3 .agents/skills/release-management/SKILL.md and .agents/rules/git-workflow.md enforce the Pure Release Commit invariant: release(vX.Y.Z) commits may touch only version manifests, release notes/changelogs, backlog reconciliation, and release SQL if applicable, strictly forbidding application logic changes.
+- [x] #4 Unit tests in tests/validate-commit-msg.test.mjs cover release(vX.Y.Z) commit headers, npm run skills:sync produces 0 drift, and npm run check:all exits with code 0.
 
 ---
 
@@ -447,10 +445,10 @@ Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits inst
 - `tests/gate-qa.test.mjs`
 
 **Criterios de Aceptación:**
-- [ ] #1 inspectTask() in scripts/lib/task-inspection.mjs checks bidirectional done <-> releasedAt/released_at consistency when validating backlog items (flagging non-done tasks with releasedAt as errors, and done tasks without releasedAt according to scope/strictness).
-- [ ] #2 scripts/gate-review-items.mjs and scripts/lib/diff-verify.mjs (playbook review / verify / gate --diff) block with exit code 1 when any task in an active sprint or added/modified in the current git diff has status done without releasedAt/released_at, or has releasedAt while status is not done.
-- [ ] #3 Historical done tasks outside active sprints and untouched by the current git diff that lack releasedAt emit non-blocking warnings by default (and fail only under --strict), preserving compatibility with legacy backlogs.
-- [ ] #4 Unit tests in tests/gate-qa.test.mjs cover active-sprint blocking, git-diff blocking, inverse non-done with releasedAt, and historical warning tolerance, and npm run check:all exits with code 0.
+- [x] #1 inspectTask() in scripts/lib/task-inspection.mjs checks bidirectional done <-> releasedAt/released_at consistency when validating backlog items (flagging non-done tasks with releasedAt as errors, and done tasks without releasedAt according to scope/strictness).
+- [x] #2 scripts/gate-review-items.mjs and scripts/lib/diff-verify.mjs (playbook review / verify / gate --diff) block with exit code 1 when any task in an active sprint or added/modified in the current git diff has status done without releasedAt/released_at, or has releasedAt while status is not done.
+- [x] #3 Historical done tasks outside active sprints and untouched by the current git diff that lack releasedAt emit non-blocking warnings by default (and fail only under --strict), preserving compatibility with legacy backlogs.
+- [x] #4 Unit tests in tests/gate-qa.test.mjs cover active-sprint blocking, git-diff blocking, inverse non-done with releasedAt, and historical warning tolerance, and npm run check:all exits with code 0.
 
 ---
 
@@ -483,11 +481,11 @@ Real-world production regressions highlighted three critical engineering and QA 
 - `.agents/stacks/testing/skills/testing-patterns/SKILL.md`, `skills/testing-patterns/SKILL.md`
 
 **Criterios de Aceptación:**
-- [ ] #1 .agents/skills/principal-engineer/SKILL.md and .agents/skills/qa-auditor/SKILL.md enforce pure, idempotent state updater callbacks (prohibiting ID generation, storage/cache writes, network sync, or cross-store mutations inside updaters) in stack-agnostic language compatible with checkCorePurity().
-- [ ] #2 .agents/stacks/react/STACK.md and .agents/stacks/testing/skills/testing-patterns/SKILL.md explicitly prescribe pure setState(prev => ...) updaters and wrapping rendered UI trees in <React.StrictMode> by default in headless component tests.
-- [ ] #3 .agents/skills/principal-engineer/SKILL.md (Section 5), .agents/skills/qa-auditor/SKILL.md (Mandatory Headless Audits), and .agents/stacks/testing/skills/testing-patterns/SKILL.md mandate upgrade-path tests that hydrate data in the current production payload/schema format before running local or database migrations.
-- [ ] #4 .agents/skills/principal-engineer/SKILL.md (Section 14 Circuit Breaker), .agents/skills/pm-orchestrator/SKILL.md, and .agents/skills/qa-auditor/SKILL.md establish the Module Hotfix 2-Strikes Rule: a second consecutive hotfix on the same module/zone in a release series halts ad-hoc patching until RCA, domain invariant review, and regression test gap analysis are documented.
-- [ ] #5 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
+- [x] #1 .agents/skills/principal-engineer/SKILL.md and .agents/skills/qa-auditor/SKILL.md enforce pure, idempotent state updater callbacks (prohibiting ID generation, storage/cache writes, network sync, or cross-store mutations inside updaters) in stack-agnostic language compatible with checkCorePurity().
+- [x] #2 .agents/stacks/react/STACK.md and .agents/stacks/testing/skills/testing-patterns/SKILL.md explicitly prescribe pure setState(prev => ...) updaters and wrapping rendered UI trees in <React.StrictMode> by default in headless component tests.
+- [x] #3 .agents/skills/principal-engineer/SKILL.md (Section 5), .agents/skills/qa-auditor/SKILL.md (Mandatory Headless Audits), and .agents/stacks/testing/skills/testing-patterns/SKILL.md mandate upgrade-path tests that hydrate data in the current production payload/schema format before running local or database migrations.
+- [x] #4 .agents/skills/principal-engineer/SKILL.md (Section 14 Circuit Breaker), .agents/skills/pm-orchestrator/SKILL.md, and .agents/skills/qa-auditor/SKILL.md establish the Module Hotfix 2-Strikes Rule: a second consecutive hotfix on the same module/zone in a release series halts ad-hoc patching until RCA, domain invariant review, and regression test gap analysis are documented.
+- [x] #5 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
 
 ---
 
@@ -518,10 +516,80 @@ Real-world production regressions highlighted three critical engineering and QA 
 - `tests/validate-manifest.test.mjs`
 
 **Criterios de Aceptación:**
-- [ ] #1 .agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md (and skills/pwa-assets-audit/SKILL.md mirror) documents invariant manifest.webmanifest URLs, explicit id "/", uniform scale factor across maskable icons, opaque solid background matching background_color for Android 12+ splash, and mandatory circular-mask PNG visual inspection before commit.
-- [ ] #2 validate-manifest.mjs validates stable manifest id (warning if missing, error if containing query string or hash), background_color presence for standalone/fullscreen/minimal-ui displays, and HTML entrypoint <link rel="manifest"> URLs rejecting cache-busting query params (?v=hash).
-- [ ] #3 Unit tests in tests/validate-manifest.test.mjs verify stable id, invariant manifest link URL detection, background_color checks, and maskable icon consistency.
-- [ ] #4 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
+- [x] #1 .agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md (and skills/pwa-assets-audit/SKILL.md mirror) documents invariant manifest.webmanifest URLs, explicit id "/", uniform scale factor across maskable icons, opaque solid background matching background_color for Android 12+ splash, and mandatory circular-mask PNG visual inspection before commit.
+- [x] #2 validate-manifest.mjs validates stable manifest id (warning if missing, error if containing query string or hash), background_color presence for standalone/fullscreen/minimal-ui displays, and HTML entrypoint <link rel="manifest"> URLs rejecting cache-busting query params (?v=hash).
+- [x] #3 Unit tests in tests/validate-manifest.test.mjs verify stable id, invariant manifest link URL detection, background_color checks, and maskable icon consistency.
+- [x] #4 npm run skills:sync produces 0 drift and npm run check:all exits with code 0.
+
+---
+
+#### [PLAY-093] Configuracion global de timeout para gates y comandos con anti-hanging guardrail
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+`DEFAULT_STEP_TIMEOUT_MS` in `scripts/lib/pyramid.mjs` defaults to `120` seconds (`2 * 60 * 1000`). While `gate-qa.mjs` and `diff-verify.mjs` accept a `--timeout <seconds>` CLI flag, other entrypoints (such as `gate-review-items.mjs` and `playbook` CLI wrappers) do not expose or forward `--timeout`, and there is no persistent project-level or environment-level configuration so consumers with larger test/build suites must pass `--timeout` manually on every run or see gates fail at 120s.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Introduce a shared timeout resolution helper (e.g. `resolveStepTimeoutMs(argv, projectRoot)`) with clear precedence:
+    1. Explicit CLI flag `--timeout <seconds>` (highest priority).
+    2. Environment variable (e.g. `PLAYBOOK_TIMEOUT` / `PLAYBOOK_STEP_TIMEOUT`, in seconds).
+    3. Project configuration (e.g. `.playbookrc.json` or `package.json` `"playbook": { "timeout": <seconds> }`).
+    4. Default fallback `DEFAULT_STEP_TIMEOUT_MS` (`120` seconds).
+  - Propagate `--timeout` and project/env config consistently across all gate/verification commands (`gate-qa.mjs`, `diff-verify.mjs`, `gate-review-items.mjs`, `cli.mjs` / `playbook` wrapper, and any other command executing pyramid/subprocess steps).
+  - Validate invalid values (non-numeric, `<= 0`) with clear error/warning messaging instead of silent fallback.
+  - Document the configuration options in `README.md` / skill docs (preserving the Standard Hyphen Rule).
+- **Out-of-Scope:**
+  - Removing the anti-hanging timeout guardrail altogether (timeout remains bounded and configurable, not disabled by default).
+
+### Technical Blast Radius
+- `scripts/lib/pyramid.mjs`
+- `scripts/gate-qa.mjs`
+- `scripts/lib/diff-verify.mjs`
+- `scripts/gate-review-items.mjs`
+- `scripts/cli.mjs` (or main CLI router)
+- `tests/gate-qa.test.mjs` (and/or dedicated CLI/pyramid timeout tests)
+
+**Criterios de Aceptación:**
+- [x] #1 A shared helper resolves step timeout in milliseconds using explicit precedence: CLI `--timeout <seconds>` > env var (`PLAYBOOK_TIMEOUT`) > project config (`.playbookrc.json` or `package.json` `playbook.timeout`) > default 120s (`DEFAULT_STEP_TIMEOUT_MS`).
+- [x] #2 All gate and verification commands that execute bounded steps (`gate-qa.mjs`, `diff-verify.mjs`, `gate-review-items.mjs`, and `playbook` CLI entrypoints) honor and forward the resolved timeout consistently.
+- [x] #3 Invalid timeout values (e.g. `<= 0` or `NaN` in `--timeout`, env var, or config) fail fast with a clear, actionable message rather than silently falling back to 120s.
+- [x] #4 Unit tests verify CLI flag, env var, project config, precedence order, and invalid value handling, and `npm run check:all` exits with code 0.
+
+---
+
+#### [PLAY-094] Inner-loop targeted tests, single outer-loop gate, Coverage Ratchet e Inspect Setup First
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Real-world adoption of `@gripm/playbook` in a scaled repository (171 test files, 1,107 test cases) exposed three testing scalability and hygiene gaps across `qa-auditor` and `principal-engineer`:
+1. `qa-auditor/SKILL.md` estimates `npm test` at `< 2s`, which only holds on small projects. Once a repository grows past 150+ JSDOM/Happy-DOM integration files, a full suite takes 3 - 5 minutes, and agents often chain `npm test`, `npm run test:coverage`, and the final master gate (`check:all` / `playbook gate`), triggering 2 - 3 redundant full-suite runs (10 - 15 minutes and timeout risk).
+2. The Verification Pyramid checks pass/fail and `< 1000 LOC`, but defines no mechanical **Coverage Ratchet** (`thresholds` blocking regressions on `lines`, `branches`, `functions`, and `statements` scoped strictly to application code) to prevent silent coverage erosion across sprints.
+3. Section 9.2 ("Mandatory reuse before creation") in `principal-engineer/SKILL.md` did not explicitly cover test setups, causing agents authoring new `.test.tsx` files to duplicate global polyfills (`window.matchMedia`, `ResizeObserver`, `localStorage`, `scrollIntoView`), stubs, or manual provider wrappers already configured in `setupFiles` or shared `test-utils`.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Update `.agents/skills/qa-auditor/SKILL.md` to distinguish **Inner-Loop Targeted Run (`< 2s`)** during `doing` from **Single Outer-Loop Gate** at `review` / `ready` (prohibiting redundant back-to-back full-suite runs when a master compliance/gate runner executes tests and coverage), document configurable step timeouts (`PLAY-093`), establish the **Coverage Ratchet** standard scoped to application code (excluding vendored UI primitives, configs, and generated types), and add an anti-bypass check in the Double Gate rejecting lowered thresholds or widened exclusions on application code without explicit PO approval.
+  - Update `.agents/skills/principal-engineer/SKILL.md` to add **Inspect Setup First** in Section 9.2 (`Mandatory reuse before creation`) and codify Inner-Loop Targeted Run vs. Single Outer-Loop Gate in Section 13, Section 14 Phase 4, and the Pre-Handoff Checklist.
+  - Update `.agents/stacks/testing/skills/testing-patterns/SKILL.md` with concrete runner patterns for Inner-Loop targeted execution vs. Single Outer-Loop Gate, Coverage Ratchet configuration (Vitest/Jest), and `Inspect Setup First` (`setupFiles` / `test-utils` reuse).
+  - Synchronize `skills/` mirror via `npm run skills:sync` and add regression checks in `tests/validate-repo.test.mjs`.
+- **Out-of-Scope:**
+  - Any runtime changes to `scripts/gate-qa.mjs` or `scripts/lib/pyramid.mjs` (configurable step timeout is already covered by `PLAY-093`).
+
+### Technical Blast Radius
+- `.agents/skills/qa-auditor/SKILL.md`, `skills/qa-auditor/SKILL.md`
+- `.agents/skills/principal-engineer/SKILL.md`, `skills/principal-engineer/SKILL.md`
+- `.agents/stacks/testing/skills/testing-patterns/SKILL.md`, `skills/testing-patterns/SKILL.md`
+- `tests/validate-repo.test.mjs`
+- `backlog/tasks/PLAY-094 - Inner-loop targeted tests, single outer-loop gate, Coverage Ratchet e Inspect Setup First.md`
+- `BACKLOG.md`
+
+**Criterios de Aceptación:**
+- [x] #1 `.agents/skills/qa-auditor/SKILL.md` and `.agents/skills/principal-engineer/SKILL.md` distinguish Inner-Loop Targeted Run (`< 2s` per targeted test file during `doing`) from Single Outer-Loop Gate (running the master compliance/gate runner once at `review`/`ready` without chaining redundant full-suite runs), preserving `checkPyramidParity()` and documenting configurable step timeouts from `PLAY-093`.
+- [x] #2 `.agents/skills/qa-auditor/SKILL.md` (Step 2 and Double Gate) establishes the Coverage Ratchet standard: blocking thresholds for `lines`, `branches`, `functions`, and `statements` measured strictly on application code (excluding vendored UI primitives, configs, and auto-generated types), anchored just below the real measured baseline, and rejecting diffs that lower thresholds or widen exclusions on application code without explicit PO approval.
+- [x] #3 `.agents/skills/principal-engineer/SKILL.md` (Section 9.2 Mandatory reuse before creation) adds the `Inspect Setup First` rule requiring agents to inspect global runner `setupFiles` and shared test utilities (`test-utils`) before authoring new test files to avoid re-declaring global polyfills, environment stubs, or provider wrappers.
+- [x] #4 `.agents/stacks/testing/skills/testing-patterns/SKILL.md` codifies concrete runner patterns for Inner-Loop targeted runs vs. Single Outer-Loop Gate, Coverage Ratchet configuration (Vitest/Jest), and `Inspect Setup First` (`setupFiles` / `test-utils` reuse).
+- [x] #5 `npm run skills:sync` produces 0 drift, `tests/validate-repo.test.mjs` enforces regression checks for `PLAY-094` without em/en-dashes or core-purity violations, and the single outer-loop gate (`node scripts/gate-qa.mjs PLAY-094`) exits with code 0.
 
 ---
 

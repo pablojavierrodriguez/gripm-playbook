@@ -38,7 +38,7 @@ Execute **in strict order**. Each step is cheaper than the next; skipping one is
 | # | Step | Cost | Blocks `ready` |
 | :--- | :--- | :--- | :--- |
 | 1 | Strict typecheck | ms | Yes |
-| 2 | Headless tests (Unit & Component Integration) | s (< 2s) | Yes |
+| 2 | Headless tests (Unit & Component Integration) | s - min (targeted < 2s) | Yes |
 | 3 | Spec - backlog consistency | s | Yes |
 | 4 | File budget & modularity (< 1000 LOC) | ms | Advisory (blocking with `--strict`) |
 | 5 | Static UX audit | s | Yes |
@@ -51,11 +51,18 @@ Execute **in strict order**. Each step is cheaper than the next; skipping one is
 ### Step 2 - Headless Tests (Unit & Component Integration)
 
 ```bash
+# Inner Loop (during doing - targeted < 2s feedback)
+npx vitest run <path/to/file>
+# (or npx jest <path/to/file>, node --test <path/to/file>, pytest <path/to/file>)
+
+# Outer Loop (single compliance/gate pass at review/ready)
 npm test
-# (or npx vitest run, npm run test:unit, npm run test:integration)
+# (or executed once inside npm run check:all / npx -y @gripm/playbook verify / npx -y @gripm/playbook gate)
 ```
 
 The headless test suite certifies both pure business logic and (when the project has UI components) interactive UI components without spinning up browser binaries:
+- **Inner-Loop Targeted Run (`< 2s`) vs. Single Outer-Loop Gate:** During `doing`, iterate exclusively on targeted test files (`< 2s` per run) so mature suites (100+ integration files in JSDOM/Happy-DOM) do not stall engineering feedback. At `review` / `ready`, execute one **Single Outer-Loop Gate** (`check:all`, `npx -y @gripm/playbook verify`, or `npx -y @gripm/playbook gate <TASK-ID>`): when that master compliance runner already executes the full suite (and coverage when configured), chaining redundant preceding runs of `npm test` + `npm run test:coverage` + the gate is prohibited.
+- **Coverage Ratchet (Anti-Erosion Standard):** Configure blocking coverage `thresholds` for `lines`, `branches`, `functions`, and `statements` in the test runner. Measure **application code exclusively** (excluding vendored UI primitives, configuration files, and auto-generated types/schemas), anchor thresholds just below the real measured baseline, and ratchet them upward as coverage improves so suite coverage can only hold or climb and never erodes silently across sprints.
 - **Component & Store Integration First:** For UI apps, interactive flows (dialogs, drawers, form validation, masked inputs, selector interactions, and atomic store dispatches) MUST be certified in this step via headless tests (e.g. `.test.tsx` with React Testing Library / `@testing-library/react`, `renderHook`, and JSDOM or Happy-DOM). For headless/CLI/backend packages, run the domain unit and integration test suite directly.
 - **Strict Double-Invocation & Pure Updaters:** UI component tests must mount rendered trees inside the framework's strict double-invocation wrapper by default so impure state updaters (ID generation, storage/cache writes, network sync, or cross-store mutations inside functional state setters or reducers) fail immediately in headless tests.
 - **Zero-Waste State Verification:** If headless component integration tests pass at 100%, invoking real browsers (Step 7) is **strictly prohibited for verifying state, API contracts, or interaction logic**. Real browser runs are reserved exclusively for visual layout not statically deducible or explicit user request.
@@ -66,7 +73,7 @@ In CLI terminals, CI pipelines, and autonomous agent sessions, test runners must
 - **Bounded Test Timeouts:** Test runners (Vitest, Jest, Playwright) must enforce an explicit per-test timeout of at most **15 seconds** (`testTimeout: 15000`).
 - **Forced Non-Interactive Flags:** Commands executed by agents must run with deterministic flags (`--run`, `--no-watch`, `CI=true`).
 - **Zombie Process & Server Hygiene:** If a test suite requires a local webserver (`npm run dev`), it must configure port re-use (`reuseExistingServer: true`) and abort cleanly within 5 seconds if unavailable, rather than waiting indefinitely.
-- **Safety Timeout in `gate-qa`:** The mechanical gate runner enforces a safety timeout of **2 minutes** (120s) per pyramid step. Any runner entering a deadlock or zombie loop is aborted mechanically to protect agent turns and token budget.
+- **Safety Timeout in `gate-qa`:** The mechanical gate runner enforces a default per-step safety timeout of **2 minutes** (120s), configurable for large mature suites via `--timeout <seconds>`, `PLAYBOOK_TIMEOUT`, `.playbookrc.json` (`"timeout"`), or `package.json` (`"playbook": { "timeout": <seconds> }`). Any runner entering a deadlock or zombie loop is aborted mechanically to protect agent turns and token budget.
 
 ### Step 4 - File Budget & Modularity
 
@@ -101,7 +108,7 @@ If the project does not have the package installed, manually audit the signature
 > [!CAUTION]
 > **Neither prose nor same-thread roleplay constitutes a gate.** An agent asked to "act as QA Auditor" in the same thread that wrote the code ticks criteria by inertia and justifies its own shortcuts. That is why certification requires **both conditions**:
 > 1. **Mechanical Gate:** `npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` (Standalone Mode, no `TASK-ID` required) or `npx -y @gripm/playbook gate TASK-ID` (Tracked Mode) with **exit code 0**.
-> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against every requirement or AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all mandatory headless audits.
+> 2. **Semantic Gate in Clean Context:** an isolated `qa-auditor` sub-agent inspects the `git diff` against every requirement or AC marked `- [x]`, verifying that the implementation is real, without unjustified `as unknown as`, without global `vi.mock()` that fakes coverage, without lowering Coverage Ratchet `thresholds` or widening coverage exclusions on application code without explicit PO approval, with strict modularity (files < 1000 LOC, no cross-layer coupling in God-Files), and satisfying all mandatory headless audits.
 
 ```bash
 # Standalone Mode (no backlog/tasks/, prior init, or TASK-ID required)

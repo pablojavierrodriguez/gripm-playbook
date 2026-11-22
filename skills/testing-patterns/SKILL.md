@@ -56,3 +56,48 @@ Hanging handles cause test runners to stall after all assertions pass (especiall
 - **Hydrate production-format fixtures first:** Before executing any local storage, client cache, or database schema migration in a test, seed the store or database using the **current production payload/schema format** (not the post-migration shape).
 - **Assert lossless transformation and defaults:** Verify that existing records survive the migration without data loss, omitted fields receive valid defaults, and post-migration domain invariants hold.
 - **Verify migration idempotency:** Run the migration routine a second time against the already-migrated state and assert identical output with zero errors or duplicate entries.
+
+---
+
+## 6. Inner-Loop Targeted Runs vs. Single Outer-Loop Gate
+
+- **Inner loop (`doing`) - target `< 2s`:** Run only the test file(s) matching the module under active edit:
+  ```bash
+  npx vitest run path/to/file.test.tsx
+  npx jest path/to/file.test.tsx
+  node --test tests/target.test.mjs
+  pytest tests/test_target.py
+  ```
+- **Single outer-loop gate (`review` / `ready`):** Execute the repository's master compliance runner (`npm run check:all`, `npx -y @gripm/playbook verify`, or `npx -y @gripm/playbook gate <TASK-ID>`) **once** at handoff. When that gate already executes the full suite (and coverage when configured), never chain separate preceding runs of `npm test` + `npm run test:coverage` + the gate.
+- **Configure step timeouts on large suites:** When full integration suites exceed the default 120s step budget, configure `--timeout <seconds>`, `PLAYBOOK_TIMEOUT`, `.playbookrc.json` (`"timeout"`), or `package.json` `"playbook": { "timeout": <seconds> }` rather than bypassing the gate.
+
+---
+
+## 7. Coverage Ratchet (Anti-Erosion Thresholds)
+
+Prevent silent coverage dilution across sprints by enforcing blocking thresholds scoped strictly to application code:
+
+```ts
+// vitest.config.ts (or jest.config.ts -> coverageThreshold.global)
+coverage: {
+  include: ['src/**/*.{ts,tsx}'],
+  exclude: ['src/components/ui/**', '**/*.d.ts', '**/generated/**', '**/*.config.*'],
+  thresholds: {
+    lines: 82,
+    branches: 78,
+    functions: 80,
+    statements: 82,
+  },
+}
+```
+
+- **Measure application code exclusively:** Exclude vendored UI primitives, configuration files, and auto-generated schemas/types so thresholds reflect real domain and UI behavior.
+- **Anchor just below measured baseline:** Set each threshold just under the verified baseline and bump it upward as coverage grows so coverage can only hold or improve.
+- **Zero silent bypasses:** Never lower `thresholds` or add application-code exclusions to pass a gate without explicit PO approval.
+
+---
+
+## 8. Inspect Setup First (Shared Polyfills & Wrappers)
+
+- **Read global `setupFiles` and `test-utils` before writing a test:** Inspect `vitest.config.*` / `jest.config.*` (`setupFiles`), `src/test/setup.*`, and shared render/store helpers (`test-utils`) before creating any new test file.
+- **Reuse existing globals and provider trees:** Do not re-declare `window.matchMedia`, `ResizeObserver`, `localStorage`, `scrollIntoView`, environment stubs, or manual Context Provider wrappers when shared test setup already provides them.
