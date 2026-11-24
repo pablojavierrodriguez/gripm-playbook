@@ -1,9 +1,9 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-22 por gripm
+> Consolidado generado el 2026-11-24 por gripm
 
 ## Resumen de Estados
 
-### 💡 Ideas / Discovery (3)
+### 💡 Ideas / Discovery (4)
 
 #### [PLAY-084] Especificacion canonica de agentes y compilador multi-harness (.agents/agents/)
 - **Prioridad**: `medium` | **Tipo**: `feature`
@@ -63,6 +63,36 @@ Real-world projects require domain-specific custom agents (e.g., billing reviewe
 - [ ] #2 `scripts/validate-repo.mjs` and sync checks validate agent frontmatter syntax and verify that referenced `skills[]` and `stacks[]` exist.
 - [ ] #3 `sync-playbook.mjs` classifies project-authored custom agents as `user-authored` and preserves them across Playbook upgrades while regenerating their harness targets.
 - [ ] #4 Automated tests verify custom agent scaffolding, validation errors on invalid skills/permissions, and non-destructive upgrade syncs.
+
+---
+
+#### [PLAY-097] Hooks de ciclo de vida cross-platform opt-in (hooks.json) y preparacion de Antigravity Marketplace
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`), which can mechanically enforce safety gates (such as prompting `force_ask` before `git push` or `deploy:prod`). However, hooks execute synchronously in the agent loop and run via `cmd /c` on Windows (`sh -c` on Unix), so premature or heavy hooks risk latency, false positives in unrelated repos, and cross-platform breakage.
+
+### Exploratory Scope & Architecture Sketch (Wave 2 - Deferred)
+- Ship an **opt-in** `hooks.json` directly at the plugin root (`enabled: false` by default) backed exclusively by tiny cross-platform Node scripts (`node ./hooks/<script>.mjs`, zero bash dependency, < 50 ms execution).
+- Candidate hooks to evaluate after Wave 1 field feedback:
+  1. `PreToolUse` (`matcher: "run_command"`): intercept destructive or unauthorized `git push` / `npm run deploy:prod` commands and return `{"decision": "force_ask", "reason": "..."}`.
+  2. `SessionStart`: silent no-op unless the workspace contains `.gripm/` or `.agents/TEAM_PLAYBOOK.md`, injecting at most 1 concise status line.
+- Explicitly **avoid** synchronous `PostToolUse` test/lint runners and aggressive `Stop` loop-blocking hooks.
+- Prepare official Antigravity Marketplace submission checklist (public Git repo hygiene, screenshots/prompts, strict validation, maintainer metadata).
+- **Note:** Kept in `ideas` pending real-world feedback from `PLAY-095` and `PLAY-096` and Gate R1 refinement.
+
+### Technical Blast Radius
+- `hooks.json` (plugin root)
+- `hooks/*.mjs`
+- `scripts/lib/antigravity-plugin.mjs`
+- `tests/commands-plugin.test.mjs`
+- Marketplace submission docs
+
+**Criterios de Aceptación:**
+- [ ] #1 `hooks.json` sits at the plugin root (native Antigravity requirement, never nested in `hooks/hooks.json`) with `enabled: false` by default so zero hooks fire without explicit user opt-in.
+- [ ] #2 All hook handlers use portable Node `.mjs` commands reading camelCase JSON from `stdin` and writing valid hook JSON to `stdout` in < 100 ms on both Windows (`cmd /c`) and Linux/macOS (`sh -c`).
+- [ ] #3 No blocking `PostToolUse` test/lint runners or aggressive `Stop` hooks are shipped; `SessionStart` is a silent no-op outside Gripm/Playbook repositories.
+- [ ] #4 Cross-platform unit tests verify stdin/stdout hook contracts and `agy plugin validate --strict` passes for Marketplace submission.
 
 ---
 
@@ -590,6 +620,98 @@ Real-world adoption of `@gripm/playbook` in a scaled repository (171 test files,
 - [x] #3 `.agents/skills/principal-engineer/SKILL.md` (Section 9.2 Mandatory reuse before creation) adds the `Inspect Setup First` rule requiring agents to inspect global runner `setupFiles` and shared test utilities (`test-utils`) before authoring new test files to avoid re-declaring global polyfills, environment stubs, or provider wrappers.
 - [x] #4 `.agents/stacks/testing/skills/testing-patterns/SKILL.md` codifies concrete runner patterns for Inner-Loop targeted runs vs. Single Outer-Loop Gate, Coverage Ratchet configuration (Vitest/Jest), and `Inspect Setup First` (`setupFiles` / `test-utils` reuse).
 - [x] #5 `npm run skills:sync` produces 0 drift, `tests/validate-repo.test.mjs` enforces regression checks for `PLAY-094` without em/en-dashes or core-purity violations, and the single outer-loop gate (`node scripts/gate-qa.mjs PLAY-094`) exits with code 0.
+
+---
+
+### 📋 Backlog / Draft (2)
+
+#### [PLAY-095] Agentes nativos de Antigravity (Main Agent y Custom Subagents) con limites mecanicos de herramientas
+- **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.1.0
+
+### Problem Statement
+In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent files (unlike Claude Code's `.claude/agents/*.md`), and `.agents/TEAM_PLAYBOOK.md` still relies on prose instructions over generic `invoke_subagent` (`self` / `research`). Modern Antigravity supports native Markdown agents (`agents/<name>.md`) with execution symmetry (`mainAgent` / `subagent`), asynchronous background subagents, workspace isolation (`share` / `branch`), and mechanical `tools` allowlists.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Generate 6 native Antigravity agent definitions from a pure renderer in `scripts/lib/harness-templates.mjs` (wired in `scripts/lib/adapters.mjs` and `scripts/sync-playbook.mjs` when `antigravity` harness is active, plus bundled for the plugin in `PLAY-096`), keeping `.agents/skills/` as Single Source of Truth (referencing `skills/<role>` without duplicating `SKILL.md` prose):
+    1. `pm-orchestrator.md`: `mainAgent: true`, `subagent: false`, `model: inherit` (entry point selectable via UI selector / `agy --agent pm-orchestrator`; delegates asynchronously to specialist subagents).
+    2. `principal-engineer.md`: `mainAgent: true`, `subagent: true`, `model: inherit`, `commandExecutionPolicy: sandbox`, read/edit/write/terminal tools; supports parallel SDD via `workspace: share` or `branch`.
+    3. `qa-auditor.md`: `mainAgent: true`, `subagent: true`, `model: inherit`, `commandExecutionPolicy: sandbox`, strict mechanical read-only + terminal allowlist (NO `edit_file`, `write_file`, or source-mutating tools) to enforce the Blind QA Boundary mechanically.
+    4. `product-designer.md`: `mainAgent: false`, `subagent: true`, `model: inherit`, read-first/design-spec toolset (no application source edits).
+    5. `market-researcher.md`: `mainAgent: false`, `subagent: true`, `model: flash`, read-only + web search tools (no edits, no terminal).
+    6. `release-management.md`: `mainAgent: true`, `subagent: true`, `model: inherit`, `commandExecutionPolicy: sandbox`, release verification and git/deploy workflow.
+  - Design the renderer schema so it integrates cleanly with future canonical `.agents/agents/` compilation (`PLAY-084`) without being blocked by `PLAY-084` (currently in `ideas`).
+  - Update `.agents/TEAM_PLAYBOOK.md` Per-Harness Mapping Table (Antigravity row) to reference native custom subagents (`TypeName` matching role names + `Workspace: "share"` / `"branch"`).
+  - Respect governance tiers (`lite`, `standard`, `strict`) so `lite` agents use Standalone Mode (`npx playbook verify`) without requiring `backlog/tasks/`.
+- **Out-of-Scope:**
+  - Rewriting core role `SKILL.md` bodies.
+  - `commandExecutionPolicy: eager`.
+  - Cross-harness compiler for Cursor/Copilot/OpenCode (tracked in `PLAY-084`) or specialist opt-in catalog (tracked in `PLAY-085`).
+
+### Technical Blast Radius
+- `scripts/lib/harness-templates.mjs`
+- `scripts/lib/adapters.mjs`
+- `scripts/init.mjs`
+- `scripts/sync-playbook.mjs`
+- `.agents/TEAM_PLAYBOOK.md`
+- `.playbook-manifest.json`
+- `tests/tiers-adapters.test.mjs`
+- `tests/validate-repo.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 `scripts/lib/harness-templates.mjs` exports `renderAntigravityAgents({ tier, commitLanguage })` generating all 6 `.agents/agents/*.md` files (`pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`, `release-management`) with valid Antigravity YAML frontmatter (`name`, `description`, `mainAgent`, `subagent`, `model`, `commandExecutionPolicy`, `tools`, `skills`).
+- [ ] #2 `qa-auditor.md` and `market-researcher.md` enforce mechanical least-privilege tool allowlists with zero source-editing tools (`edit_file`, `write_file` absent), and `pm-orchestrator.md` declares `mainAgent: true` and `subagent: false`.
+- [ ] #3 `renderAdapters()` in `scripts/lib/adapters.mjs` emits `.agents/agents/*.md` for the `antigravity` harness (tier-aware for `lite`, `standard`, `strict`, without duplicating `SKILL.md` prose and with zero em/en-dashes), while `--harnesses none` still produces zero harness adapter files.
+- [ ] #4 `.agents/TEAM_PLAYBOOK.md` Per-Harness Mapping Table updates the Antigravity row to document native custom subagents (`agents/*.md`), `mainAgent` selection (`agy --agent pm-orchestrator`), and `Workspace: "share"` / `"branch"` async delegation.
+- [ ] #5 Unit and CLI integration tests in `tests/tiers-adapters.test.mjs` verify frontmatter schema, read-only tool enforcement on `qa-auditor`/`market-researcher`, tier alignment, lockfile provenance preservation, and `npm run check:all` exits 0.
+
+---
+
+#### [PLAY-096] Empaquetado y validacion del plugin nativo de Antigravity para @gripm/playbook (.antigravity-plugin)
+- **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: v3.1.0
+
+### Problem Statement
+`@gripm/playbook` already ships `.claude-plugin/plugin.json` and root `skills/` for `skills.sh`, but Antigravity users still need manual CLI setup (`npx @gripm/playbook init`). Without a native Antigravity plugin bundle (`plugin.json` / `.antigravity-plugin/plugin.json`, `agents/`, `skills/`, lean `rules/AGENTS.md`, `assets/logo.svg`), Gripm Playbook cannot be installed in one step via `agy plugin install` or discovered in the Antigravity Marketplace.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Ship native Antigravity plugin packaging that coexists cleanly with `.claude-plugin/` without forking `.agents/` sources:
+    - `.antigravity-plugin/plugin.json` (plus staged/distributable plugin root if needed by `agy plugin install` and tarball distribution; verify exact `agy plugin validate --strict` behavior during implementation).
+    - Manifest fields strictly matching the official Antigravity schema (no unknown top-level keys): `name: "gripm-playbook"`, `displayName: "Gripm Playbook"`, `version` (strict parity with `package.json`), `description`, `logo: "assets/logo.svg"`, `author`, `homepage`, `repository`, and exactly 3 concise `suggestedPrompts`.
+    - `assets/logo.svg`: square high-contrast SVG (>= 128x128 viewBox, transparent background, ~10% margin, readable on light and dark themes).
+    - Lean plugin router `rules/AGENTS.md` (< 2 KB, zero frontmatter, zero em/en-dashes) that activates progressive disclosure and Standalone `lite` behavior by default so enabling the plugin globally never pollutes unrelated repositories or burns the 20,000-token global rules budget.
+    - Reuse root `skills/` mirror (`PLAY-074`) and rendered Antigravity `agents/*.md` (`PLAY-095`) as a synchronized build/sync artifact (`npm run plugin:sync` or integrated into `skills:sync`).
+  - Extend `scripts/validate-repo.mjs` (`checkManifest()` / plugin validator) to enforce:
+    - Exact version parity across `package.json`, `.playbook-manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `.antigravity-plugin/plugin.json`.
+    - Only allowed top-level keys in Antigravity `plugin.json`, `suggestedPrompts.length <= 3`, relative `logo` path existing on disk, `rules/AGENTS.md` <= 2 KB, and byte/schema parity of bundled `agents/` and `skills/`.
+    - Optional verification command using `agy plugin validate --strict` when `agy` CLI is available locally.
+  - Update `package.json` `files`, `README.md`, and `llms.txt` with 1-step `agy plugin install` documentation.
+- **Out-of-Scope:**
+  - Bundling `@gripm/board` MCP server inside Playbook plugin (kept decoupled per DEV-250; Board ships its own sibling `gripm` plugin in `DEV-380`).
+  - `hooks.json` (deferred to `PLAY-097`).
+  - `sidecars/sidecar.json` (not needed for Playbook).
+
+### Technical Blast Radius
+- `.antigravity-plugin/plugin.json`
+- `assets/logo.svg`
+- `rules/AGENTS.md` (or plugin staging output)
+- `scripts/lib/antigravity-plugin.mjs`
+- `scripts/sync-root-skills.mjs`
+- `scripts/validate-repo.mjs`
+- `package.json`
+- `README.md`
+- `llms.txt`
+- `tests/commands-plugin.test.mjs`
+- `tests/validate-repo.test.mjs`
+
+**Criterios de Aceptación:**
+- [ ] #1 Valid Antigravity plugin manifest (`.antigravity-plugin/plugin.json`) exists with only supported top-level schema fields (`name`, `displayName`, `version`, `description`, `logo`, `suggestedPrompts`, `author`, `homepage`, `repository`), `assets/logo.svg` exists, and `suggestedPrompts` contains 3 actionable starter prompts.
+- [ ] #2 Plugin ships a lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) that defaults to Standalone `lite` mode and progressive disclosure without imposing `backlog/tasks/` on non-Gripm repositories.
+- [ ] #3 Bundled `agents/*.md` (from `PLAY-095`) and `skills/` stay synchronized from canonical `.agents/` sources via script (zero manual forks), coexisting cleanly with `.claude-plugin/`.
+- [ ] #4 `scripts/validate-repo.mjs` validates Antigravity plugin schema, version parity with `package.json`, `rules/AGENTS.md` size cap, `logo` existence, and zero em/en-dashes; when `agy` CLI is installed locally, `agy plugin validate --strict` exits 0.
+- [ ] #5 Unit tests in `tests/commands-plugin.test.mjs` and `tests/validate-repo.test.mjs` cover valid manifests, unknown field / version drift / oversized rule failures, and `npm run check:all` exits 0.
 
 ---
 
