@@ -1,7 +1,7 @@
 ---
 id: PLAY-097
 title: "Hooks de ciclo de vida cross-platform opt-in (hooks.json) y preparacion de Antigravity Marketplace"
-status: ideas
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -42,10 +42,10 @@ Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `hooks.json` sits at the plugin root (native Antigravity requirement, never nested in `hooks/hooks.json`) with `enabled: false` by default so zero hooks fire without explicit user opt-in.
-- [ ] #2 All hook handlers use portable Node `.mjs` commands reading camelCase JSON from `stdin` and writing valid hook JSON to `stdout` in < 100 ms on both Windows (`cmd /c`) and Linux/macOS (`sh -c`).
-- [ ] #3 No blocking `PostToolUse` test/lint runners or aggressive `Stop` hooks are shipped; `SessionStart` is a silent no-op outside Gripm/Playbook repositories.
-- [ ] #4 Cross-platform unit tests verify stdin/stdout hook contracts and `agy plugin validate --strict` passes for Marketplace submission.
+- [x] #1 `hooks.json` sits at the plugin root (native Antigravity requirement, never nested in `hooks/hooks.json`) with `enabled: false` by default so zero hooks fire without explicit user opt-in.
+- [x] #2 All hook handlers use portable Node `.mjs` commands reading camelCase JSON from `stdin` and writing valid hook JSON to `stdout` in < 100 ms on both Windows (`cmd /c`) and Linux/macOS (`sh -c`).
+- [x] #3 No blocking `PostToolUse` test/lint runners or aggressive `Stop` hooks are shipped; `SessionStart` is a silent no-op outside Gripm/Playbook repositories.
+- [x] #4 Cross-platform unit tests verify stdin/stdout hook contracts and `agy plugin validate --strict` passes for Marketplace submission.
 <!-- AC:END -->
 
 ## Implementation Plan

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { renderAntigravityAgents } from './antigravity-agents.mjs';
 
 export const ANTIGRAVITY_PLUGIN_MANIFEST_PATH = '.antigravity-plugin/plugin.json';
+export const ANTIGRAVITY_HOOKS_PATH = 'hooks.json';
 export const ANTIGRAVITY_RULES_PATH = 'rules/AGENTS.md';
 export const ANTIGRAVITY_AGENTS_DIR = 'agents';
 export const ANTIGRAVITY_LOGO_PATH = 'assets/logo.svg';
@@ -302,5 +303,131 @@ export function validateAntigravityPlugin(root, onFail, { pkgVersion = null } = 
   });
 
   const parityErrors = checkAntigravityPluginParity(root, onFail);
-  return [...errors, ...parityErrors];
+  const hooksErrors = validateAntigravityHooks(root, onFail);
+  return [...errors, ...parityErrors, ...hooksErrors];
+}
+
+const HOOK_SCRIPT_MAX_LOC = 100;
+const HOOK_HANDLER_CMD_RE = /^node\s+\.\/(hooks\/[A-Za-z0-9._-]+\.mjs)\b/;
+
+function validateHookHandler(root, groupName, eventName, handler, report) {
+  if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.${eventName} handler must be an object`);
+    return;
+  }
+  if (handler.type !== undefined && handler.type !== 'command') {
+    report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.${eventName} handler "type" must be "command"`);
+  }
+  if (typeof handler.command !== 'string' || !handler.command.trim()) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.${eventName} handler missing non-empty "command"`);
+    return;
+  }
+  const match = handler.command.trim().match(HOOK_HANDLER_CMD_RE);
+  if (!match) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.${eventName} handler must invoke a portable "node ./hooks/<script>.mjs" command`);
+    return;
+  }
+  const scriptRel = match[1];
+  const scriptAbs = path.join(root, scriptRel);
+  if (!fs.existsSync(scriptAbs)) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.${eventName} references missing script: ${scriptRel}`);
+    return;
+  }
+  const source = fs.readFileSync(scriptAbs, 'utf8');
+  const loc = source.split(/\r?\n/).length;
+  if (loc >= HOOK_SCRIPT_MAX_LOC) {
+    report(`${scriptRel} exceeds ${HOOK_SCRIPT_MAX_LOC} LOC (${loc})`);
+  }
+  if (EM_OR_EN_DASH_RE.test(source)) {
+    report(`${scriptRel} contains unicode em-dash or en-dash; use standard " - "`);
+  }
+}
+
+/**
+ * Validates root `hooks.json` schema, `enabled: false` opt-in default,
+ * handler script existence (< 100 LOC), and absence of `PostToolUse`/`Stop`.
+ */
+export function validateAntigravityHooks(root, onFail) {
+  const errors = [];
+  const report = (msg) => {
+    errors.push(msg);
+    if (onFail) onFail('antigravity-hooks', msg);
+  };
+
+  if (fs.existsSync(path.join(root, 'hooks', 'hooks.json'))) {
+    report('hooks/hooks.json must not exist; hooks.json must sit at the repository/plugin root');
+  }
+
+  const hooksAbs = path.join(root, ANTIGRAVITY_HOOKS_PATH);
+  if (!fs.existsSync(hooksAbs)) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} is missing`);
+    return errors;
+  }
+
+  let hooksConfig;
+  try {
+    hooksConfig = JSON.parse(fs.readFileSync(hooksAbs, 'utf8'));
+  } catch (err) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} is not valid JSON: ${err.message}`);
+    return errors;
+  }
+
+  if (!hooksConfig || typeof hooksConfig !== 'object' || Array.isArray(hooksConfig)) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} root must be a JSON object`);
+    return errors;
+  }
+
+  walkStrings(hooksConfig, (str) => {
+    if (EM_OR_EN_DASH_RE.test(str)) {
+      report(`${ANTIGRAVITY_HOOKS_PATH} contains unicode em-dash or en-dash in "${str}"`);
+    }
+  });
+
+  const groupNames = Object.keys(hooksConfig);
+  if (groupNames.length === 0) {
+    report(`${ANTIGRAVITY_HOOKS_PATH} must define at least one named hook group`);
+    return errors;
+  }
+
+  for (const [groupName, group] of Object.entries(hooksConfig)) {
+    if (!group || typeof group !== 'object' || Array.isArray(group)) {
+      report(`${ANTIGRAVITY_HOOKS_PATH} group "${groupName}" must be an object`);
+      continue;
+    }
+    if (group.enabled !== false) {
+      report(`${ANTIGRAVITY_HOOKS_PATH} group "${groupName}" must set "enabled": false by default`);
+    }
+    if (group.PostToolUse !== undefined) {
+      report(`${ANTIGRAVITY_HOOKS_PATH} group "${groupName}" must not ship PostToolUse hooks`);
+    }
+    if (group.Stop !== undefined) {
+      report(`${ANTIGRAVITY_HOOKS_PATH} group "${groupName}" must not ship Stop hooks`);
+    }
+    if (group.SessionStart !== undefined) {
+      if (!Array.isArray(group.SessionStart)) {
+        report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.SessionStart must be a flat array`);
+      } else {
+        for (const handler of group.SessionStart) {
+          validateHookHandler(root, groupName, 'SessionStart', handler, report);
+        }
+      }
+    }
+    if (group.PreToolUse !== undefined) {
+      if (!Array.isArray(group.PreToolUse)) {
+        report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.PreToolUse must be an array`);
+      } else {
+        for (const entry of group.PreToolUse) {
+          if (!entry || typeof entry !== 'object' || typeof entry.matcher !== 'string' || !Array.isArray(entry.hooks)) {
+            report(`${ANTIGRAVITY_HOOKS_PATH} ${groupName}.PreToolUse entries must have string "matcher" and array "hooks"`);
+            continue;
+          }
+          for (const handler of entry.hooks) {
+            validateHookHandler(root, groupName, 'PreToolUse', handler, report);
+          }
+        }
+      }
+    }
+  }
+
+  return errors;
 }

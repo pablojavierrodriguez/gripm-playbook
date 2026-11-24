@@ -30,13 +30,13 @@ const CANONICAL_STATUSES = [
  */
 function sandbox(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-'));
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
     }
   }
-  for (const rel of ['package.json', '.playbook-manifest.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
+  for (const rel of ['package.json', '.playbook-manifest.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
   }

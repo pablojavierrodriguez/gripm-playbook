@@ -82,6 +82,8 @@
     "agents",
     "assets",
     "docs",
+    "hooks",
+    "hooks.json",
     "rules",
     "scripts",
     "skills",

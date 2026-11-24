@@ -24,13 +24,13 @@ function createTempDir(prefix = 'pb-cmd-plugin-') {
 
 function sandboxRepo(mutate) {
   const dir = createTempDir('pb-cmd-validate-');
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
     }
   }
-  for (const rel of ['package.json', '.playbook-manifest.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
+  for (const rel of ['package.json', '.playbook-manifest.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
   }
@@ -315,6 +315,111 @@ describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
     const { code, stdout } = runValidator(dir);
     assert.notEqual(code, 0);
     assert.match(stdout, /Drift detected in agents\/qa-auditor\.md/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Antigravity opt-in lifecycle hooks & Marketplace readiness (PLAY-097)', () => {
+  function runHook(scriptRel, payload) {
+    const start = performance.now();
+    const res = spawnSync(process.execPath, [path.join(ROOT, scriptRel)], {
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+    });
+    const elapsedMs = performance.now() - start;
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+    return { output: JSON.parse(res.stdout.trim()), elapsedMs };
+  }
+
+  test('root hooks.json is opt-in (enabled: false), ships no PostToolUse/Stop, and is in package.json files', () => {
+    const hooksPath = path.join(ROOT, 'hooks.json');
+    assert.ok(fs.existsSync(hooksPath), 'hooks.json must exist at repository root');
+    assert.ok(!fs.existsSync(path.join(ROOT, 'hooks', 'hooks.json')), 'hooks/hooks.json must not exist');
+
+    const hooks = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+    assert.equal(hooks['gripm-playbook-session']?.enabled, false);
+    assert.equal(hooks['gripm-playbook-safety-gate']?.enabled, false);
+    for (const group of Object.values(hooks)) {
+      assert.equal(group.PostToolUse, undefined, 'must not ship PostToolUse hooks');
+      assert.equal(group.Stop, undefined, 'must not ship Stop hooks');
+    }
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.ok(pkg.files.includes('hooks.json'), 'package.json files must include hooks.json');
+    assert.ok(pkg.files.includes('hooks'), 'package.json files must include hooks');
+
+    const marketplaceDoc = path.join(ROOT, 'docs', 'ANTIGRAVITY_MARKETPLACE.md');
+    assert.ok(fs.existsSync(marketplaceDoc), 'docs/ANTIGRAVITY_MARKETPLACE.md must exist');
+    assert.ok(!/[—–]/.test(fs.readFileSync(marketplaceDoc, 'utf8')), 'marketplace doc must not contain em/en-dashes');
+  });
+
+  test('SessionStart hook is a silent no-op outside Gripm/Playbook repos and injects 1 line inside them', () => {
+    const unrelatedDir = createTempDir('pb-unrelated-');
+    const trackedDir = createTempDir('pb-tracked-');
+    fs.mkdirSync(path.join(trackedDir, '.gripm'), { recursive: true });
+
+    const noop = runHook('hooks/session-start.mjs', {
+      conversationId: 'conv-1',
+      cwd: unrelatedDir,
+      hookEventName: 'SessionStart',
+    });
+    assert.deepEqual(noop.output, {});
+
+    const active = runHook('hooks/session-start.mjs', {
+      conversationId: 'conv-2',
+      workspacePaths: [trackedDir],
+      hookEventName: 'SessionStart',
+    });
+    assert.equal(active.output.injectSteps?.length, 1);
+    assert.match(active.output.injectSteps[0].systemMessage.systemMessage, /Gripm Playbook active/);
+    assert.ok(!/[—–]/.test(JSON.stringify(active.output)));
+
+    fs.rmSync(unrelatedDir, { recursive: true, force: true });
+    fs.rmSync(trackedDir, { recursive: true, force: true });
+  });
+
+  test('PreToolUse hook returns force_ask on git push and deploy:prod, and {} otherwise', () => {
+    const pushRes = runHook('hooks/pre-tool-use.mjs', {
+      hookEventName: 'PreToolUse',
+      toolCall: { id: 't1', name: 'run_command', args: { CommandLine: 'git push origin main' } },
+    });
+    assert.equal(pushRes.output.decision, 'force_ask');
+    assert.match(pushRes.output.reason, /git push/);
+
+    const deployRes = runHook('hooks/pre-tool-use.mjs', {
+      hookEventName: 'PreToolUse',
+      toolCall: { id: 't2', name: 'run_command', args: { CommandLine: 'npm run deploy:prod' } },
+    });
+    assert.equal(deployRes.output.decision, 'force_ask');
+    assert.match(deployRes.output.reason, /deploy:prod/);
+
+    const safeRes = runHook('hooks/pre-tool-use.mjs', {
+      hookEventName: 'PreToolUse',
+      toolCall: { id: 't3', name: 'run_command', args: { CommandLine: 'npm test' } },
+    });
+    assert.deepEqual(safeRes.output, {});
+
+    const otherToolRes = runHook('hooks/pre-tool-use.mjs', {
+      hookEventName: 'PreToolUse',
+      toolCall: { id: 't4', name: 'read_file', args: { Path: 'README.md' } },
+    });
+    assert.deepEqual(otherToolRes.output, {});
+  });
+
+  test('validate-repo fails when hooks.json enables hooks by default or ships PostToolUse/Stop', () => {
+    const dir = sandboxRepo((root) => {
+      const hooksPath = path.join(root, 'hooks.json');
+      const hooks = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+      hooks['gripm-playbook-session'].enabled = true;
+      hooks['gripm-playbook-safety-gate'].PostToolUse = [];
+      hooks['gripm-playbook-safety-gate'].Stop = [];
+      fs.writeFileSync(hooksPath, JSON.stringify(hooks, null, 2), 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /must set "enabled": false by default/);
+    assert.match(stdout, /must not ship PostToolUse hooks/);
+    assert.match(stdout, /must not ship Stop hooks/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
