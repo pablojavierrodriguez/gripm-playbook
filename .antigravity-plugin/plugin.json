@@ -1,0 +1,21 @@
+{
+  "name": "gripm-playbook",
+  "displayName": "Gripm Playbook",
+  "version": "3.0.0",
+  "description": "Autonomous multi-agent agile delivery framework with role skills, clean-context QA, and mechanical quality gates.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Review my current git diff with qa-auditor and run the verification pyramid",
+    "Implement this feature using principal-engineer in Standalone lite mode",
+    "Audit this repository for UX, modularity (< 1000 LOC), and codebase health"
+  ],
+  "author": {
+    "name": "Pablo Javier Rodriguez",
+    "url": "https://github.com/pablojavierrodriguez"
+  },
+  "homepage": "https://github.com/pablojavierrodriguez/gripm-playbook#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pablojavierrodriguez/gripm-playbook"
+  }
+}

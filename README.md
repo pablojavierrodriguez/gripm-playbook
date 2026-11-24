@@ -11,7 +11,7 @@ One command configures your repository. Work scales dynamically from surgical bu
 
 ---
 
-## Quickstart - Three Ways to Adopt
+## Quickstart - Four Ways to Adopt
 
 Choose the level of adoption that fits your workflow - from a single skill to full repository governance:
 
@@ -23,7 +23,15 @@ Install any of the 17 standalone skills directly into your agent workspace with 
 npx skills add pablojavierrodriguez/gripm-playbook
 ```
 
-### 2. Claude Code Plugin Marketplace
+### 2. Antigravity Native Plugin (`agy plugin install`)
+
+Install the complete `@gripm/playbook` bundle (17 skills, 6 role agents, and lean Standalone `lite` router rules) in one step without scaffolding `backlog/tasks/` into unrelated repos:
+
+```bash
+agy plugin install pablojavierrodriguez/gripm-playbook
+```
+
+### 3. Claude Code Plugin Marketplace
 
 Install all 17 skills and 6 actionable slash commands (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) natively inside Claude Code:
 
@@ -32,7 +40,7 @@ Install all 17 skills and 6 actionable slash commands (`/discover`, `/refine`, `
 /plugin install gripm-playbook@gripm-playbook
 ```
 
-### 3. Full or Lite Repository Governance (`init`) + Zero-Install Gates
+### 4. Full or Lite Repository Governance (`init`) + Zero-Install Gates
 
 Configure progressive governance (`lite`, `standard`, or `strict` tiers across 7 harness adapters: Antigravity, Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode, and clean-session fallback):
 

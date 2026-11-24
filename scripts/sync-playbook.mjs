@@ -50,7 +50,7 @@ import {
 import {
   loadCatalogFromManifest, resolveSyncSelection, applySelectionFlag, parseHarnessSelection,
 } from './lib/selection.mjs';
-import { syncHarnessCommands } from './lib/commands-plugin.mjs';
+import { syncHarnessCommands, syncAntigravityAgents } from './lib/commands-plugin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 
@@ -97,6 +97,8 @@ export const FALLBACK_CORE_FILES = [
   'scripts/lib/frontmatter.mjs',
   'scripts/lib/terminal.mjs',
   'scripts/lib/adapters.mjs',
+  'scripts/lib/antigravity-agents.mjs',
+  'scripts/lib/antigravity-plugin.mjs',
   'scripts/lib/harness-templates.mjs',
   'scripts/lib/tier-templates.mjs',
   'scripts/lib/init-writers.mjs',
@@ -338,7 +340,26 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
     console.log(`  ${c.dim('ℹ')} ${c.dim('skipped'.padEnd(10))} AGENTS.md not found and --init-agents was not passed.`);
   }
 
-  const rawOrphans = isDryRun ? [] : findOrphanedFiles(targetRepo, files, lock.files);
+  const resolvedHarnesses = Array.isArray(options.harnesses)
+    ? options.harnesses
+    : Array.isArray(lock.harnesses)
+      ? lock.harnesses
+      : null;
+
+  const resolvedTier = options.tier || lock.tier || 'standard';
+  const resolvedCommitLanguage = options.commitLanguage || lock.commitLanguage || 'en';
+
+  const syncedAgentPaths = syncAntigravityAgents({
+    targetRepo, harnesses: resolvedHarnesses, tier: resolvedTier, commitLanguage: resolvedCommitLanguage,
+    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
+  });
+
+  syncHarnessCommands({
+    targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
+    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
+  });
+
+  const rawOrphans = isDryRun ? [] : findOrphanedFiles(targetRepo, [...files, ...syncedAgentPaths], lock.files);
   let orphans = rawOrphans;
   if (!isDryRun && rawOrphans.length) {
     const { pruned, kept } = pruneOrphanedFiles(targetRepo, rawOrphans, nextCustomizations, lock.files);
@@ -355,17 +376,6 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
       console.log(`  ${c.green('✔')} ${c.green('cleaned'.padEnd(10))} ${cleaned.length} legacy script(s) from scripts/ (running via package)`);
     }
   }
-
-  const resolvedHarnesses = Array.isArray(options.harnesses)
-    ? options.harnesses
-    : Array.isArray(lock.harnesses)
-      ? lock.harnesses
-      : null;
-
-  syncHarnessCommands({
-    targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
-    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
-  });
 
   if (writeManifest && !isDryRun && !unknown.length) {
     writeLockFile(targetRepo, {

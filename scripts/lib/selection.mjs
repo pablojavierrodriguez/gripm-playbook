@@ -97,7 +97,7 @@ export const AUTOMATION_CHOICES = [
 ];
 
 export const HARNESS_CHOICES = [
-  { value: 'antigravity', label: 'Antigravity     - AGENTS.md + .agents/ skills (installed by the sync)' },
+  { value: 'antigravity', label: 'Antigravity     - AGENTS.md + .agents/agents/*.md + .agents/ skills' },
   { value: 'cursor', label: 'Cursor          - .cursor/rules/*.mdc' },
   { value: 'claude', label: 'Claude Code     - CLAUDE.md + .claude/agents/*.md + .claude/commands/*.md' },
   { value: 'copilot', label: 'VS Code Copilot - .github/copilot-instructions.md' },

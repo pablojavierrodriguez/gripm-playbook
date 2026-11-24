@@ -2,7 +2,8 @@
  * scripts/lib/harness-templates.mjs
  *
  * Pure template renderers for native AI harness adapters:
- * Cursor (.cursor/rules/*.mdc), Claude Code (CLAUDE.md + .claude/agents/*.md),
+ * Antigravity (.agents/agents/*.md), Cursor (.cursor/rules/*.mdc),
+ * Claude Code (CLAUDE.md + .claude/agents/*.md),
  * VS Code Copilot (.github/copilot-instructions.md), Windsurf (.windsurf/rules/playbook.md),
  * and OpenCode (opencode.json).
  */
@@ -15,6 +16,12 @@ import {
   getTierNonNegotiables,
   getTierGitRules,
 } from './tier-templates.mjs';
+import {
+  buildRoleExecutionContext,
+  renderAntigravityAgents,
+} from './antigravity-agents.mjs';
+
+export { renderAntigravityAgents };
 
 function buildVerificationCommands(effectiveTier) {
   return {
@@ -153,31 +160,14 @@ ${rolesText}
 }
 
 export function renderClaudeAgents({ tier = 'standard', commitLanguage = 'en' } = {}) {
-  const effectiveTier = normalizeTier(tier);
-  const effectiveCommitLanguage = normalizeCommitLanguage(commitLanguage, effectiveTier);
-  const commitRule = formatAdapterCommitRule(effectiveCommitLanguage, effectiveTier);
-
-  const peFlow = {
-    lite: '- Operate in Standalone Mode without requiring `backlog/tasks/` creation.\n- Verify diffs headlessly before handoff: `npx playbook verify` (or `npx playbook gate --diff`), `npx playbook audit`, `npx playbook check-loc`, `npx playbook audit-repo`.',
-    standard: '- Track tasks in `backlog/tasks/` (`draft` -> `doing` -> `review`); claim with `npx playbook gate start <TASK-ID> --by "claude-code:<session>"` and submit with `npx playbook gate submit <TASK-ID>`.\n- Check acceptance criteria (`- [x]`) and run local typecheck/tests before submitting. Never mark `ready` or `done`.',
-    strict: '- Enforce Gate R1 refinement before `doing` (`npx playbook gate start <TASK-ID> --by "claude-code:<session>"`), strict modularity (< 1000 LOC), and `--strict` verification.\n- Submit completed work via `npx playbook gate submit <TASK-ID>`. Never mark `ready` or `done`.',
-  }[effectiveTier];
-
-  const qaCmds = {
-    lite: '- Run `npx playbook verify` (or `npx playbook gate --diff`) plus `npx playbook audit`, `npx playbook check-loc`, and `npx playbook audit-repo`.\n- Emit `[QA MATRIX]` verdict (`APPROVED` or `REJECTED` with `file:line` findings).',
-    standard: '- Run `npx playbook gate <TASK-ID>` (exits 0 and promotes `review` -> `ready` on disk) plus `npx playbook audit`, `npx playbook check-loc`, and `npx playbook audit-repo`.\n- On failure, emit `[QA MATRIX]` (`REJECTED -> doing` with `file:line` findings).',
-    strict: '- Run `npx playbook gate <TASK-ID> --strict`, `npx playbook audit --strict`, `npx playbook check-loc --strict`, and `npx playbook audit-repo --strict`.\n- On failure, emit `[QA MATRIX]` (`REJECTED -> doing` with `file:line` findings).',
-  }[effectiveTier];
-
-  const specOutput =
-    effectiveTier === 'lite'
-      ? '- Deliver the `[DESIGN SPEC]` directly in your response or PR description without requiring `backlog/tasks/`.'
-      : '- Record the `[DESIGN SPEC]` in the active task or sprint specification aligned with `.agents/TEAM_PLAYBOOK.md`.';
-
-  const researchOutput =
-    effectiveTier === 'lite'
-      ? '- Deliver the `[RESEARCH]` brief directly in your response or RFC without requiring `backlog/tasks/`.'
-      : '- Deliver the `[RESEARCH]` brief to ground Gate R1 refinement in the active task or sprint specification.';
+  const {
+    effectiveTier,
+    commitRule,
+    peFlow,
+    qaCmds,
+    specOutput,
+    researchOutput,
+  } = buildRoleExecutionContext({ tier, commitLanguage, sessionPrefix: 'claude-code' });
 
   return [
     {
@@ -257,7 +247,7 @@ You are operating as the **Market Researcher** in a clean, read-only research co
 ## Research Contract
 - Analyze at least 3 leading domain benchmarks with concrete reference links.
 - Filter the domain edge-case table (volume, units, temporal cycles, relationships, partiality, concurrency, access restrictions) to concrete decisions.
-${researchOutput}
+      ${researchOutput}
 `,
     },
   ];

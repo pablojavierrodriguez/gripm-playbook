@@ -12,6 +12,7 @@ import {
   renderOpenCodeConfig,
   mergeOpenCodeConfig,
 } from '../scripts/lib/adapters.mjs';
+import { renderAntigravityAgents } from '../scripts/lib/harness-templates.mjs';
 import { detectDefaultTier, resolveTierAndPreset } from '../scripts/lib/selection.mjs';
 import { readLock } from '../scripts/lib/sync-classifier.mjs';
 
@@ -658,11 +659,168 @@ describe('Native Claude sub-agents, Windsurf adapter, and 7-mode harness matrix 
     assert.equal(noneRes.status, 0, noneRes.stderr || noneRes.stdout);
     assert.ok(!fs.existsSync(path.join(noneRepo, '.windsurf')));
     assert.ok(!fs.existsSync(path.join(noneRepo, '.claude')));
+    assert.ok(!fs.existsSync(path.join(noneRepo, '.agents', 'agents')));
     assert.deepEqual(readLock(noneRepo).harnesses, []);
 
     for (const dir of [allRepo, wsRepo, noneRepo]) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Native Antigravity agents (Main Agent, Custom Subagents, and mechanical tool limits) (PLAY-095)', () => {
+  const REQUIRED_FIELDS = [
+    'name',
+    'description',
+    'mainAgent',
+    'subagent',
+    'model',
+    'commandExecutionPolicy',
+    'tools',
+    'skills',
+  ];
+
+  test('renderAntigravityAgents and renderAdapters emit 6 role-scoped .agents/agents/*.md files across all tiers', () => {
+    for (const tier of ['lite', 'standard', 'strict']) {
+      const direct = renderAntigravityAgents({ tier, commitLanguage: 'es' });
+      const viaAdapter = renderAdapters('agy-app', ['antigravity'], { tier, commitLanguage: 'es' });
+      assert.deepEqual(viaAdapter, direct);
+
+      const paths = direct.map((f) => f.relativePath).sort();
+      assert.deepEqual(paths, [
+        '.agents/agents/market-researcher.md',
+        '.agents/agents/pm-orchestrator.md',
+        '.agents/agents/principal-engineer.md',
+        '.agents/agents/product-designer.md',
+        '.agents/agents/qa-auditor.md',
+        '.agents/agents/release-management.md',
+      ]);
+
+      const byName = Object.fromEntries(
+        direct.map((f) => [path.basename(f.relativePath, '.md'), { content: f.content, fm: parseFrontmatterBlock(f.content) }]),
+      );
+
+      for (const [role, entry] of Object.entries(byName)) {
+        for (const field of REQUIRED_FIELDS) {
+          assert.ok(entry.fm[field] !== undefined && entry.fm[field] !== '', `${role} missing frontmatter field: ${field}`);
+        }
+        assert.equal(entry.fm.name, role);
+        assert.ok(!/[—–]/.test(entry.content), `${role}.md must contain zero em-dash or en-dash`);
+        assert.match(entry.content, new RegExp(`\\.agents/skills/${role}/SKILL\\.md`));
+      }
+
+      // Main Agent vs Subagent symmetry
+      assert.equal(byName['pm-orchestrator'].fm.mainAgent, 'true');
+      assert.equal(byName['pm-orchestrator'].fm.subagent, 'false');
+      assert.equal(byName['pm-orchestrator'].fm.model, 'inherit');
+
+      assert.equal(byName['principal-engineer'].fm.mainAgent, 'true');
+      assert.equal(byName['principal-engineer'].fm.subagent, 'true');
+      assert.equal(byName['principal-engineer'].fm.commandExecutionPolicy, 'sandbox');
+
+      assert.equal(byName['qa-auditor'].fm.mainAgent, 'true');
+      assert.equal(byName['qa-auditor'].fm.subagent, 'true');
+      assert.equal(byName['qa-auditor'].fm.commandExecutionPolicy, 'sandbox');
+
+      assert.equal(byName['product-designer'].fm.mainAgent, 'false');
+      assert.equal(byName['product-designer'].fm.subagent, 'true');
+
+      assert.equal(byName['market-researcher'].fm.mainAgent, 'false');
+      assert.equal(byName['market-researcher'].fm.subagent, 'true');
+      assert.equal(byName['market-researcher'].fm.model, 'flash');
+
+      assert.equal(byName['release-management'].fm.mainAgent, 'true');
+      assert.equal(byName['release-management'].fm.subagent, 'true');
+      assert.equal(byName['release-management'].fm.commandExecutionPolicy, 'sandbox');
+
+      // Mechanical least-privilege tool allowlists
+      assert.match(byName['qa-auditor'].fm.tools, /\bread_file\b/);
+      assert.match(byName['qa-auditor'].fm.tools, /\brun_command\b/);
+      assert.ok(!/\b(edit_file|write_file)\b/.test(byName['qa-auditor'].fm.tools), 'qa-auditor must have zero source-editing tools');
+
+      assert.match(byName['market-researcher'].fm.tools, /\bread_file\b/);
+      assert.match(byName['market-researcher'].fm.tools, /\bsearch_web\b/);
+      assert.ok(!/\b(edit_file|write_file|run_command)\b/.test(byName['market-researcher'].fm.tools), 'market-researcher must stay read/web-only');
+
+      assert.ok(!/\b(edit_file|write_file|run_command)\b/.test(byName['product-designer'].fm.tools), 'product-designer must have no application source edits');
+
+      assert.match(byName['principal-engineer'].fm.tools, /\bedit_file\b/);
+      assert.match(byName['principal-engineer'].fm.tools, /\bwrite_file\b/);
+
+      // Tier alignment
+      if (tier === 'lite') {
+        assert.match(byName['pm-orchestrator'].content, /Standalone Mode/);
+        assert.match(byName['principal-engineer'].content, /Standalone Mode/);
+        assert.match(byName['qa-auditor'].content, /playbook verify/);
+      } else if (tier === 'standard') {
+        assert.match(byName['principal-engineer'].content, /playbook gate start/);
+        assert.match(byName['qa-auditor'].content, /playbook gate <TASK-ID>/);
+      } else {
+        assert.match(byName['principal-engineer'].content, /Gate R1/);
+        assert.match(byName['qa-auditor'].content, /playbook gate <TASK-ID> --strict/);
+      }
+    }
+  });
+
+  test('CLI init installs .agents/agents/*.md for antigravity and sync preserves local edits via lockfile provenance', () => {
+    const tmp = makeTempDir('pb-agy-agents-');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'agy-cli-app' }), 'utf8');
+
+    const initRes = spawnSync(process.execPath, [
+      INIT_CLI,
+      '--repo', tmp,
+      '--source', REPO_ROOT,
+      '--harness', 'antigravity',
+      '--no-board',
+      '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(initRes.status, 0, `Init failed: ${initRes.stderr || initRes.stdout}`);
+
+    const agentRoles = [
+      'pm-orchestrator',
+      'principal-engineer',
+      'qa-auditor',
+      'product-designer',
+      'market-researcher',
+      'release-management',
+    ];
+    for (const role of agentRoles) {
+      const rel = `.agents/agents/${role}.md`;
+      assert.ok(fs.existsSync(path.join(tmp, rel)), `Missing ${rel}`);
+    }
+
+    const lockBefore = readLock(tmp);
+    assert.deepEqual(lockBefore.harnesses, ['antigravity']);
+    assert.ok(lockBefore.files['.agents/agents/qa-auditor.md'], 'lockfile must track .agents/agents/qa-auditor.md');
+
+    // Customize qa-auditor locally and run sync: local edit must be preserved, not overwritten or orphaned
+    const qaPath = path.join(tmp, '.agents/agents/qa-auditor.md');
+    const customMarker = '\n<!-- local-qa-override -->\n';
+    fs.writeFileSync(qaPath, `${fs.readFileSync(qaPath, 'utf8')}${customMarker}`, 'utf8');
+
+    const syncRes = spawnSync(process.execPath, [
+      SYNC_CLI,
+      '--repo', tmp,
+      '--source', REPO_ROOT,
+      '--yes',
+    ], { encoding: 'utf8' });
+    assert.equal(syncRes.status, 1, 'sync must exit 1 when a customized agent file is protected');
+    assert.ok(fs.readFileSync(qaPath, 'utf8').includes(customMarker), 'customized agent file must not be overwritten');
+
+    const lockAfter = readLock(tmp);
+    assert.ok(lockAfter.customizations.includes('.agents/agents/qa-auditor.md'));
+    for (const role of agentRoles) {
+      assert.ok(fs.existsSync(path.join(tmp, `.agents/agents/${role}.md`)), `sync must not orphan .agents/agents/${role}.md`);
+    }
+
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  test('TEAM_PLAYBOOK.md documents native Antigravity custom subagents, mainAgent CLI, and workspace isolation', () => {
+    const teamPlaybook = fs.readFileSync(path.join(REPO_ROOT, '.agents', 'TEAM_PLAYBOOK.md'), 'utf8');
+    assert.match(teamPlaybook, /\.agents\/agents\/\*\.md/);
+    assert.match(teamPlaybook, /agy --agent pm-orchestrator/);
+    assert.match(teamPlaybook, /Workspace: "share"` \/ `"branch"/);
   });
 });
 

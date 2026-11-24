@@ -29,6 +29,7 @@
   "scripts": {
     "sync": "node scripts/sync-playbook.mjs",
     "skills:sync": "node scripts/sync-root-skills.mjs",
+    "plugin:sync": "node scripts/sync-root-skills.mjs --plugin",
     "init": "node scripts/init.mjs",
     "playbook:sync": "node scripts/sync-playbook.mjs",
     "stacks": "node scripts/sync-playbook.mjs --list-stacks",
@@ -76,8 +77,12 @@
   },
   "files": [
     ".agents",
+    ".antigravity-plugin",
     ".playbook-manifest.json",
+    "agents",
+    "assets",
     "docs",
+    "rules",
     "scripts",
     "skills",
     "templates",

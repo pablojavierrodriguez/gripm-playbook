@@ -30,6 +30,7 @@ import {
 } from './lib/doc-checks.mjs';
 import { checkRootSkillsParity } from './lib/root-skills.mjs';
 import { validateSlashCommandsAndPlugin } from './lib/commands-plugin.mjs';
+import { validateAntigravityPlugin } from './lib/antigravity-plugin.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -136,6 +137,8 @@ export function checkVersionParity(root = ROOT, report = fail, parsedManifest = 
   const pkg = readJson('package.json');
   const manifest = parsedManifest ?? readJson('.playbook-manifest.json');
   const plugin = readJson('.claude-plugin/plugin.json');
+  const marketplace = readJson('.claude-plugin/marketplace.json');
+  const antigravityPlugin = readJson('.antigravity-plugin/plugin.json');
 
   const pkgVersion = typeof pkg?.version === 'string' ? pkg.version.trim() : '';
   if (pkg && !pkgVersion) emit('package.json is missing a valid "version"');
@@ -155,6 +158,26 @@ export function checkVersionParity(root = ROOT, report = fail, parsedManifest = 
       emit('.claude-plugin/plugin.json is missing a valid "version"');
     } else if (pkgVersion && pluginVersion !== pkgVersion) {
       emit(`.claude-plugin/plugin.json version (${pluginVersion}) does not match package.json version (${pkgVersion})`);
+    }
+  }
+
+  if (marketplace && Array.isArray(marketplace.plugins)) {
+    for (const [idx, entry] of marketplace.plugins.entries()) {
+      const entryVersion = typeof entry?.version === 'string' ? entry.version.trim() : '';
+      if (!entryVersion) {
+        emit(`.claude-plugin/marketplace.json plugins[${idx}] is missing a valid "version"`);
+      } else if (pkgVersion && entryVersion !== pkgVersion) {
+        emit(`.claude-plugin/marketplace.json plugins[${idx}].version (${entryVersion}) does not match package.json version (${pkgVersion})`);
+      }
+    }
+  }
+
+  if (antigravityPlugin) {
+    const agyVersion = typeof antigravityPlugin.version === 'string' ? antigravityPlugin.version.trim() : '';
+    if (!agyVersion) {
+      emit('.antigravity-plugin/plugin.json is missing a valid "version"');
+    } else if (pkgVersion && agyVersion !== pkgVersion) {
+      emit(`.antigravity-plugin/plugin.json version (${agyVersion}) does not match package.json version (${pkgVersion})`);
     }
   }
 
@@ -363,6 +386,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   checkLocalCatalog(ROOT);
   checkRootSkillsParity(ROOT, fail);
   validateSlashCommandsAndPlugin(ROOT, fail);
+  const pkgVersion = exists('package.json') ? JSON.parse(read('package.json')).version : null;
+  validateAntigravityPlugin(ROOT, fail, { pkgVersion });
 
   console.log('');
   console.log('=====================================================');

@@ -1,7 +1,7 @@
 ---
 id: PLAY-096
 title: "Empaquetado y validacion del plugin nativo de Antigravity para @gripm/playbook (.antigravity-plugin)"
-status: draft
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -58,11 +58,11 @@ milestone: "v3.1.0"
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Valid Antigravity plugin manifest (`.antigravity-plugin/plugin.json`) exists with only supported top-level schema fields (`name`, `displayName`, `version`, `description`, `logo`, `suggestedPrompts`, `author`, `homepage`, `repository`), `assets/logo.svg` exists, and `suggestedPrompts` contains 3 actionable starter prompts.
-- [ ] #2 Plugin ships a lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) that defaults to Standalone `lite` mode and progressive disclosure without imposing `backlog/tasks/` on non-Gripm repositories.
-- [ ] #3 Bundled `agents/*.md` (from `PLAY-095`) and `skills/` stay synchronized from canonical `.agents/` sources via script (zero manual forks), coexisting cleanly with `.claude-plugin/`.
-- [ ] #4 `scripts/validate-repo.mjs` validates Antigravity plugin schema, version parity with `package.json`, `rules/AGENTS.md` size cap, `logo` existence, and zero em/en-dashes; when `agy` CLI is installed locally, `agy plugin validate --strict` exits 0.
-- [ ] #5 Unit tests in `tests/commands-plugin.test.mjs` and `tests/validate-repo.test.mjs` cover valid manifests, unknown field / version drift / oversized rule failures, and `npm run check:all` exits 0.
+- [x] #1 Valid Antigravity plugin manifest (`.antigravity-plugin/plugin.json`) exists with only supported top-level schema fields (`name`, `displayName`, `version`, `description`, `logo`, `suggestedPrompts`, `author`, `homepage`, `repository`), `assets/logo.svg` exists, and `suggestedPrompts` contains 3 actionable starter prompts.
+- [x] #2 Plugin ships a lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) that defaults to Standalone `lite` mode and progressive disclosure without imposing `backlog/tasks/` on non-Gripm repositories.
+- [x] #3 Bundled `agents/*.md` (from `PLAY-095`) and `skills/` stay synchronized from canonical `.agents/` sources via script (zero manual forks), coexisting cleanly with `.claude-plugin/`.
+- [x] #4 `scripts/validate-repo.mjs` validates Antigravity plugin schema, version parity with `package.json`, `rules/AGENTS.md` size cap, `logo` existence, and zero em/en-dashes; when `agy` CLI is installed locally, `agy plugin validate --strict` exits 0.
+- [x] #5 Unit tests in `tests/commands-plugin.test.mjs` and `tests/validate-repo.test.mjs` cover valid manifests, unknown field / version drift / oversized rule failures, and `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan

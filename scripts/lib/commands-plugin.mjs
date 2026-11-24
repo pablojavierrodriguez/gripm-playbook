@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256, classifyLocalFile } from './sync-classifier.mjs';
 import { normalizeHarnessName } from './selection.mjs';
+import { renderAntigravityAgents } from './harness-templates.mjs';
 
 export const SLASH_COMMAND_NAMES = [
   'discover',
@@ -52,6 +53,68 @@ function readWorkflowContent(targetRepo, name, workflowContents, sourceDir) {
   return null;
 }
 
+function syncManagedAdapterFile({
+  targetRepo,
+  relPath,
+  content,
+  lockFiles = {},
+  nextLockFiles = {},
+  nextCustomizations = new Set(),
+  protectedFiles = [],
+  stats = null,
+  dryRun = false,
+  force = false,
+  c = null,
+}) {
+  const absPath = path.join(targetRepo, relPath);
+  const remoteHash = sha256(content);
+
+  if (!fs.existsSync(absPath)) {
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content, 'utf8');
+    }
+    if (c) console.log(`  ${c.green('✔')} ${c.green('created'.padEnd(10))} ${relPath}`);
+    if (stats) stats.created += 1;
+    nextLockFiles[relPath] = remoteHash;
+    return;
+  }
+
+  const localContent = fs.readFileSync(absPath, 'utf8');
+  const localHash = sha256(localContent);
+
+  if (localHash === remoteHash) {
+    if (c) console.log(`  ${c.dim('•')} ${c.dim('unchanged'.padEnd(10))} ${relPath}`);
+    if (stats) stats.unchanged += 1;
+    nextLockFiles[relPath] = localHash;
+    return;
+  }
+
+  const classification = classifyLocalFile({
+    localHash,
+    knownHash: lockFiles[relPath],
+    wasCustomization: nextCustomizations.has(relPath),
+  });
+
+  if (classification !== 'managed' && !force) {
+    protectedFiles.push(relPath);
+    nextCustomizations.add(relPath);
+    nextLockFiles[relPath] = localHash;
+    if (c) console.log(`  ${c.yellow('▲')} ${c.yellow('protected'.padEnd(10))} ${relPath} ${c.dim('(local edits - tracked as a customization)')}`);
+    if (stats) stats.protected += 1;
+    return;
+  }
+
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(absPath), { recursive: true });
+    fs.writeFileSync(absPath, content, 'utf8');
+  }
+  nextCustomizations.delete(relPath);
+  nextLockFiles[relPath] = remoteHash;
+  if (c) console.log(`  ${c.cyan('✔')} ${c.cyan('updated'.padEnd(10))} ${relPath}`);
+  if (stats) stats.updated += 1;
+}
+
 /**
  * Installs/updates harness-specific command directories (.claude/commands/, .windsurf/workflows/)
  * from canonical .agents/workflows/*.md files when those harnesses are active.
@@ -81,56 +144,65 @@ export function syncHarnessCommands({
       const content = readWorkflowContent(targetRepo, name, workflowContents, sourceDir);
       if (content === null) continue;
 
-      const relPath = `${targetDir}/${name}.md`;
-      const absPath = path.join(targetRepo, relPath);
-      const remoteHash = sha256(content);
-
-      if (!fs.existsSync(absPath)) {
-        if (!dryRun) {
-          fs.mkdirSync(path.dirname(absPath), { recursive: true });
-          fs.writeFileSync(absPath, content, 'utf8');
-        }
-        if (c) console.log(`  ${c.green('✔')} ${c.green('created'.padEnd(10))} ${relPath}`);
-        if (stats) stats.created += 1;
-        nextLockFiles[relPath] = remoteHash;
-        continue;
-      }
-
-      const localContent = fs.readFileSync(absPath, 'utf8');
-      const localHash = sha256(localContent);
-
-      if (localHash === remoteHash) {
-        if (c) console.log(`  ${c.dim('•')} ${c.dim('unchanged'.padEnd(10))} ${relPath}`);
-        if (stats) stats.unchanged += 1;
-        nextLockFiles[relPath] = localHash;
-        continue;
-      }
-
-      const classification = classifyLocalFile({
-        localHash,
-        knownHash: lockFiles[relPath],
-        wasCustomization: nextCustomizations.has(relPath),
+      syncManagedAdapterFile({
+        targetRepo,
+        relPath: `${targetDir}/${name}.md`,
+        content,
+        lockFiles,
+        nextLockFiles,
+        nextCustomizations,
+        protectedFiles,
+        stats,
+        dryRun,
+        force,
+        c,
       });
-
-      if (classification !== 'managed' && !force) {
-        protectedFiles.push(relPath);
-        nextCustomizations.add(relPath);
-        nextLockFiles[relPath] = localHash;
-        if (c) console.log(`  ${c.yellow('▲')} ${c.yellow('protected'.padEnd(10))} ${relPath} ${c.dim('(local edits - tracked as a customization)')}`);
-        if (stats) stats.protected += 1;
-        continue;
-      }
-
-      if (!dryRun) {
-        fs.mkdirSync(path.dirname(absPath), { recursive: true });
-        fs.writeFileSync(absPath, content, 'utf8');
-      }
-      nextCustomizations.delete(relPath);
-      nextLockFiles[relPath] = remoteHash;
-      if (c) console.log(`  ${c.cyan('✔')} ${c.cyan('updated'.padEnd(10))} ${relPath}`);
-      if (stats) stats.updated += 1;
     }
   }
+}
+
+/**
+ * Installs/updates native Antigravity agent definitions (.agents/agents/*.md)
+ * when the `antigravity` harness is active, preserving local customizations via lockfile provenance.
+ * Returns the list of managed agent relative paths (empty when antigravity is inactive).
+ */
+export function syncAntigravityAgents({
+  targetRepo,
+  harnesses,
+  tier = 'standard',
+  commitLanguage = 'en',
+  lockFiles = {},
+  nextLockFiles = {},
+  nextCustomizations = new Set(),
+  protectedFiles = [],
+  stats = null,
+  dryRun = false,
+  force = false,
+  c = null,
+}) {
+  if (!Array.isArray(harnesses) || harnesses.length === 0) return [];
+  const active = new Set(harnesses.map(normalizeHarnessName));
+  if (!active.has('antigravity')) return [];
+
+  const agents = renderAntigravityAgents({ tier, commitLanguage });
+  const paths = [];
+  for (const agent of agents) {
+    paths.push(agent.relativePath);
+    syncManagedAdapterFile({
+      targetRepo,
+      relPath: agent.relativePath,
+      content: agent.content,
+      lockFiles,
+      nextLockFiles,
+      nextCustomizations,
+      protectedFiles,
+      stats,
+      dryRun,
+      force,
+      c,
+    });
+  }
+  return paths;
 }
 
 function validateWorkflowFile(root, relPath, onFail) {

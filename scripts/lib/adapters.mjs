@@ -22,6 +22,7 @@ import {
   renderTierGitSection,
 } from './tier-templates.mjs';
 import {
+  renderAntigravityAgents,
   renderCursorFrameworkRule,
   renderCursorGitRule,
   renderClaudeMd,
@@ -138,7 +139,7 @@ export function parametrizeAgentsMd(
 
 /**
  * Renders the native files of each selected harness.
- * `antigravity` and empty (`[]`) produce none: `AGENTS.md` and `.agents/` are installed by the sync.
+ * Empty (`[]` / `--harnesses none`) produces zero adapter files.
  */
 export function renderAdapters(projectName, harnesses, options = {}) {
   const effectiveTier = normalizeTier(options.tier);
@@ -146,6 +147,10 @@ export function renderAdapters(projectName, harnesses, options = {}) {
   const stacks = Array.isArray(options.stacks) ? options.stacks : [];
   const normalized = (Array.isArray(harnesses) ? harnesses : []).map(normalizeHarnessName);
   const files = [];
+
+  if (normalized.includes('antigravity')) {
+    files.push(...renderAntigravityAgents({ tier: effectiveTier, commitLanguage: effectiveCommitLanguage }));
+  }
 
   if (normalized.includes('cursor')) {
     files.push({

@@ -7,6 +7,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { SLASH_COMMAND_NAMES, WORKFLOW_FILES, CLAUDE_COMMAND_FILES } from '../scripts/lib/commands-plugin.mjs';
+import {
+  ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS,
+  ANTIGRAVITY_RULES_MAX_BYTES,
+  getAntigravityPluginAgents,
+} from '../scripts/lib/antigravity-plugin.mjs';
 import { readLock } from '../scripts/lib/sync-classifier.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +24,7 @@ function createTempDir(prefix = 'pb-cmd-plugin-') {
 
 function sandboxRepo(mutate) {
   const dir = createTempDir('pb-cmd-validate-');
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
@@ -228,6 +233,88 @@ describe('validate-repo catches command drift and malformed plugin manifests (PL
     const { code, stdout } = runValidator(dir);
     assert.notEqual(code, 0);
     assert.match(stdout, /\.claude-plugin\/marketplace\.json is not valid JSON/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
+  test('.antigravity-plugin/plugin.json, assets/logo.svg, rules/AGENTS.md, and agents/*.md are valid and in parity', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const manifestPath = path.join(ROOT, '.antigravity-plugin', 'plugin.json');
+    assert.ok(fs.existsSync(manifestPath), '.antigravity-plugin/plugin.json must exist');
+
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    for (const key of Object.keys(manifest)) {
+      assert.ok(ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS.has(key), `unsupported field in .antigravity-plugin/plugin.json: ${key}`);
+    }
+    assert.equal(manifest.name, 'gripm-playbook');
+    assert.equal(manifest.displayName, 'Gripm Playbook');
+    assert.equal(manifest.version, pkg.version);
+    assert.equal(manifest.logo, 'assets/logo.svg');
+    assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length === 3);
+    assert.ok(!/[—–]/.test(JSON.stringify(manifest)), '.antigravity-plugin/plugin.json must not contain em/en-dashes');
+
+    const logoPath = path.join(ROOT, manifest.logo);
+    assert.ok(fs.existsSync(logoPath), 'assets/logo.svg must exist');
+    const svg = fs.readFileSync(logoPath, 'utf8');
+    assert.match(svg, /viewBox="0 0 128 128"/);
+
+    const rulesPath = path.join(ROOT, 'rules', 'AGENTS.md');
+    assert.ok(fs.existsSync(rulesPath), 'rules/AGENTS.md must exist');
+    const rules = fs.readFileSync(rulesPath, 'utf8');
+    assert.ok(!rules.replace(/\r\n/g, '\n').startsWith('---\n'), 'rules/AGENTS.md must not have YAML frontmatter');
+    assert.ok(Buffer.byteLength(rules, 'utf8') <= ANTIGRAVITY_RULES_MAX_BYTES, 'rules/AGENTS.md must be <= 2 KB');
+    assert.match(rules, /Standalone.*lite/i);
+    assert.ok(!/[—–]/.test(rules), 'rules/AGENTS.md must not contain em/en-dashes');
+
+    const expectedAgents = getAntigravityPluginAgents();
+    assert.equal(expectedAgents.length, 6);
+    for (const agent of expectedAgents) {
+      const actualPath = path.join(ROOT, agent.relativePath);
+      assert.ok(fs.existsSync(actualPath), `missing bundled agent ${agent.relativePath}`);
+      assert.equal(fs.readFileSync(actualPath, 'utf8'), agent.content);
+    }
+
+    assert.ok(fs.existsSync(path.join(ROOT, '.claude-plugin', 'plugin.json')), '.claude-plugin/ must coexist cleanly');
+  });
+
+  test('fails when .antigravity-plugin/plugin.json has an unknown field, >3 prompts, or missing logo', () => {
+    const dir = sandboxRepo((root) => {
+      const p = path.join(root, '.antigravity-plugin', 'plugin.json');
+      const manifest = JSON.parse(fs.readFileSync(p, 'utf8'));
+      manifest.commands = ['./.claude/commands/discover.md'];
+      manifest.suggestedPrompts.push('Extra prompt 4');
+      manifest.logo = 'assets/missing.svg';
+      fs.writeFileSync(p, JSON.stringify(manifest, null, 2), 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /unsupported top-level field "commands"/);
+    assert.match(stdout, /"suggestedPrompts" exceeds max 3 entries/);
+    assert.match(stdout, /"logo" points to missing file: assets\/missing\.svg/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when rules/AGENTS.md exceeds 2 KB or contains YAML frontmatter', () => {
+    const dir = sandboxRepo((root) => {
+      const rulesPath = path.join(root, 'rules', 'AGENTS.md');
+      fs.writeFileSync(rulesPath, `---\nname: bad\n---\n${'x'.repeat(2100)}`, 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /must be plain Markdown without YAML frontmatter/);
+    assert.match(stdout, /exceeds 2048 bytes/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails when bundled agents/ drifts from canonical .agents/ renderer', () => {
+    const dir = sandboxRepo((root) => {
+      const agentPath = path.join(root, 'agents', 'qa-auditor.md');
+      fs.writeFileSync(agentPath, `${fs.readFileSync(agentPath, 'utf8')}\n<!-- drift -->\n`, 'utf8');
+    });
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0);
+    assert.match(stdout, /Drift detected in agents\/qa-auditor\.md/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

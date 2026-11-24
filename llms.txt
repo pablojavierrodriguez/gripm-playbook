@@ -5,6 +5,7 @@
 ## Installation
 
 - Granular skill install via skills.sh: `npx skills add pablojavierrodriguez/gripm-playbook`
+- Antigravity native plugin (17 skills, 6 agents, lean Standalone `lite` router): `agy plugin install pablojavierrodriguez/gripm-playbook`
 - Claude Code Plugin Marketplace: `/plugin marketplace add pablojavierrodriguez/gripm-playbook` then `/plugin install gripm-playbook@gripm-playbook`
 - Full or Lite repository governance (`lite`, `standard`, `strict` tiers across 7 harness adapters): `npx @gripm/playbook init`
 - Non-destructive sync and stack pack updates: `npx @gripm/playbook sync --stack <name>`

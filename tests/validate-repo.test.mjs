@@ -30,7 +30,7 @@ const CANONICAL_STATUSES = [
  */
 function sandbox(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-'));
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
@@ -421,14 +421,19 @@ describe('llms.txt, skill description metadata <= 300 chars, and package payload
     assert.ok(!/[—–]/.test(llms), 'llms.txt must not contain em/en-dash');
     assert.ok(!/[—–]/.test(readme), 'README.md must not contain em/en-dash');
     assert.match(readme, /npx skills add pablojavierrodriguez\/gripm-playbook/);
+    assert.match(readme, /agy plugin install pablojavierrodriguez\/gripm-playbook/);
     assert.match(readme, /\/plugin marketplace add pablojavierrodriguez\/gripm-playbook/);
     assert.match(readme, /npx @gripm\/playbook init/);
     assert.match(readme, /llms\.txt/);
+    assert.match(llms, /agy plugin install pablojavierrodriguez\/gripm-playbook/);
   });
 
   test('package.json files and npm pack --dry-run include llms.txt', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('llms.txt'), 'package.json files must include llms.txt');
+    for (const required of ['.antigravity-plugin', 'agents', 'assets', 'rules']) {
+      assert.ok(pkg.files.includes(required), `package.json files must include ${required}`);
+    }
 
     const res = process.platform === 'win32'
       ? spawnSync('npm.cmd pack --dry-run --json', {
@@ -499,13 +504,37 @@ describe('version parity across package.json, .playbook-manifest.json, and plugi
     }
   });
 
-  test('checkVersionParity helper passes when package.json, manifest, and plugin.json versions match', () => {
+  test('fails when .antigravity-plugin/plugin.json version drifts from package.json', () => {
+    const dir = sandbox((root) => {
+      const pluginPath = path.join(root, '.antigravity-plugin', 'plugin.json');
+      const plugin = JSON.parse(fs.readFileSync(pluginPath, 'utf8'));
+      plugin.version = '0.0.1-drift';
+      fs.writeFileSync(pluginPath, JSON.stringify(plugin, null, 2), 'utf8');
+    });
+
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.equal(code, 1);
+      assert.match(stdout, /\[manifest\].*\.antigravity-plugin\/plugin\.json version \(0\.0\.1-drift\) does not match package\.json version/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('checkVersionParity helper passes when package.json, manifest, and plugin manifests match', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ver-parity-'));
     try {
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
       fs.writeFileSync(path.join(dir, '.playbook-manifest.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
       fs.mkdirSync(path.join(dir, '.claude-plugin'), { recursive: true });
       fs.writeFileSync(path.join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
+      fs.writeFileSync(
+        path.join(dir, '.claude-plugin', 'marketplace.json'),
+        JSON.stringify({ plugins: [{ name: 'gripm-playbook', version: '2.11.0' }] }),
+        'utf8',
+      );
+      fs.mkdirSync(path.join(dir, '.antigravity-plugin'), { recursive: true });
+      fs.writeFileSync(path.join(dir, '.antigravity-plugin', 'plugin.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
 
       const reported = [];
       const found = checkVersionParity(dir, (check, msg) => reported.push(`[${check}] ${msg}`));

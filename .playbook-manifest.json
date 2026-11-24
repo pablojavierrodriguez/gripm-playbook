@@ -35,6 +35,8 @@
     "scripts/lib/frontmatter.mjs",
     "scripts/lib/terminal.mjs",
     "scripts/lib/adapters.mjs",
+    "scripts/lib/antigravity-agents.mjs",
+    "scripts/lib/antigravity-plugin.mjs",
     "scripts/lib/harness-templates.mjs",
     "scripts/lib/tier-templates.mjs",
     "scripts/lib/init-writers.mjs",

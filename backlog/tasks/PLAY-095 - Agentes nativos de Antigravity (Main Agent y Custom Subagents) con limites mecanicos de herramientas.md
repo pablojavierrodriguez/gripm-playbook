@@ -1,7 +1,7 @@
 ---
 id: PLAY-095
 title: "Agentes nativos de Antigravity (Main Agent y Custom Subagents) con limites mecanicos de herramientas"
-status: draft
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -54,11 +54,11 @@ In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `scripts/lib/harness-templates.mjs` exports `renderAntigravityAgents({ tier, commitLanguage })` generating all 6 `.agents/agents/*.md` files (`pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`, `release-management`) with valid Antigravity YAML frontmatter (`name`, `description`, `mainAgent`, `subagent`, `model`, `commandExecutionPolicy`, `tools`, `skills`).
-- [ ] #2 `qa-auditor.md` and `market-researcher.md` enforce mechanical least-privilege tool allowlists with zero source-editing tools (`edit_file`, `write_file` absent), and `pm-orchestrator.md` declares `mainAgent: true` and `subagent: false`.
-- [ ] #3 `renderAdapters()` in `scripts/lib/adapters.mjs` emits `.agents/agents/*.md` for the `antigravity` harness (tier-aware for `lite`, `standard`, `strict`, without duplicating `SKILL.md` prose and with zero em/en-dashes), while `--harnesses none` still produces zero harness adapter files.
-- [ ] #4 `.agents/TEAM_PLAYBOOK.md` Per-Harness Mapping Table updates the Antigravity row to document native custom subagents (`agents/*.md`), `mainAgent` selection (`agy --agent pm-orchestrator`), and `Workspace: "share"` / `"branch"` async delegation.
-- [ ] #5 Unit and CLI integration tests in `tests/tiers-adapters.test.mjs` verify frontmatter schema, read-only tool enforcement on `qa-auditor`/`market-researcher`, tier alignment, lockfile provenance preservation, and `npm run check:all` exits 0.
+- [x] #1 `scripts/lib/harness-templates.mjs` exports `renderAntigravityAgents({ tier, commitLanguage })` generating all 6 `.agents/agents/*.md` files (`pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`, `release-management`) with valid Antigravity YAML frontmatter (`name`, `description`, `mainAgent`, `subagent`, `model`, `commandExecutionPolicy`, `tools`, `skills`).
+- [x] #2 `qa-auditor.md` and `market-researcher.md` enforce mechanical least-privilege tool allowlists with zero source-editing tools (`edit_file`, `write_file` absent), and `pm-orchestrator.md` declares `mainAgent: true` and `subagent: false`.
+- [x] #3 `renderAdapters()` in `scripts/lib/adapters.mjs` emits `.agents/agents/*.md` for the `antigravity` harness (tier-aware for `lite`, `standard`, `strict`, without duplicating `SKILL.md` prose and with zero em/en-dashes), while `--harnesses none` still produces zero harness adapter files.
+- [x] #4 `.agents/TEAM_PLAYBOOK.md` Per-Harness Mapping Table updates the Antigravity row to document native custom subagents (`agents/*.md`), `mainAgent` selection (`agy --agent pm-orchestrator`), and `Workspace: "share"` / `"branch"` async delegation.
+- [x] #5 Unit and CLI integration tests in `tests/tiers-adapters.test.mjs` verify frontmatter schema, read-only tool enforcement on `qa-auditor`/`market-researcher`, tier alignment, lockfile provenance preservation, and `npm run check:all` exits 0.
 <!-- AC:END -->
 
 ## Implementation Plan
