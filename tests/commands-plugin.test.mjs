@@ -24,13 +24,13 @@ function createTempDir(prefix = 'pb-cmd-plugin-') {
 
 function sandboxRepo(mutate) {
   const dir = createTempDir('pb-cmd-validate-');
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
     }
   }
-  for (const rel of ['package.json', '.playbook-manifest.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
+  for (const rel of ['package.json', '.playbook-manifest.json', 'plugin.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
   }
@@ -238,21 +238,21 @@ describe('validate-repo catches command drift and malformed plugin manifests (PL
 });
 
 describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
-  test('.antigravity-plugin/plugin.json, assets/logo.svg, rules/AGENTS.md, and agents/*.md are valid and in parity', () => {
+  test('plugin.json, assets/logo.svg, rules/AGENTS.md, and agents/*.md are valid and in parity', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    const manifestPath = path.join(ROOT, '.antigravity-plugin', 'plugin.json');
-    assert.ok(fs.existsSync(manifestPath), '.antigravity-plugin/plugin.json must exist');
+    const manifestPath = path.join(ROOT, 'plugin.json');
+    assert.ok(fs.existsSync(manifestPath), 'plugin.json must exist');
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     for (const key of Object.keys(manifest)) {
-      assert.ok(ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS.has(key), `unsupported field in .antigravity-plugin/plugin.json: ${key}`);
+      assert.ok(ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS.has(key), `unsupported field in plugin.json: ${key}`);
     }
     assert.equal(manifest.name, 'gripm-playbook');
     assert.equal(manifest.displayName, 'Gripm Playbook');
     assert.equal(manifest.version, pkg.version);
     assert.equal(manifest.logo, 'assets/logo.svg');
     assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length === 3);
-    assert.ok(!/[—–]/.test(JSON.stringify(manifest)), '.antigravity-plugin/plugin.json must not contain em/en-dashes');
+    assert.ok(!/[—–]/.test(JSON.stringify(manifest)), 'plugin.json must not contain em/en-dashes');
 
     const logoPath = path.join(ROOT, manifest.logo);
     assert.ok(fs.existsSync(logoPath), 'assets/logo.svg must exist');
@@ -278,9 +278,9 @@ describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
     assert.ok(fs.existsSync(path.join(ROOT, '.claude-plugin', 'plugin.json')), '.claude-plugin/ must coexist cleanly');
   });
 
-  test('fails when .antigravity-plugin/plugin.json has an unknown field, >3 prompts, or missing logo', () => {
+  test('fails when plugin.json has an unknown field, >3 prompts, or missing logo', () => {
     const dir = sandboxRepo((root) => {
-      const p = path.join(root, '.antigravity-plugin', 'plugin.json');
+      const p = path.join(root, 'plugin.json');
       const manifest = JSON.parse(fs.readFileSync(p, 'utf8'));
       manifest.commands = ['./.claude/commands/discover.md'];
       manifest.suggestedPrompts.push('Extra prompt 4');

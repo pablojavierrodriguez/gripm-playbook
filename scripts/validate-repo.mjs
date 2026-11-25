@@ -138,7 +138,7 @@ export function checkVersionParity(root = ROOT, report = fail, parsedManifest = 
   const manifest = parsedManifest ?? readJson('.playbook-manifest.json');
   const plugin = readJson('.claude-plugin/plugin.json');
   const marketplace = readJson('.claude-plugin/marketplace.json');
-  const antigravityPlugin = readJson('.antigravity-plugin/plugin.json');
+  const antigravityPlugin = readJson('plugin.json');
 
   const pkgVersion = typeof pkg?.version === 'string' ? pkg.version.trim() : '';
   if (pkg && !pkgVersion) emit('package.json is missing a valid "version"');
@@ -175,9 +175,9 @@ export function checkVersionParity(root = ROOT, report = fail, parsedManifest = 
   if (antigravityPlugin) {
     const agyVersion = typeof antigravityPlugin.version === 'string' ? antigravityPlugin.version.trim() : '';
     if (!agyVersion) {
-      emit('.antigravity-plugin/plugin.json is missing a valid "version"');
+      emit('plugin.json is missing a valid "version"');
     } else if (pkgVersion && agyVersion !== pkgVersion) {
-      emit(`.antigravity-plugin/plugin.json version (${agyVersion}) does not match package.json version (${pkgVersion})`);
+      emit(`plugin.json version (${agyVersion}) does not match package.json version (${pkgVersion})`);
     }
   }
 

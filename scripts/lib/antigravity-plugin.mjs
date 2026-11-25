@@ -2,14 +2,14 @@
  * scripts/lib/antigravity-plugin.mjs
  *
  * Native Antigravity plugin packaging, lean rule generation, agent parity,
- * and strict manifest validation for @gripm/playbook (.antigravity-plugin/).
+ * and strict manifest validation for @gripm/playbook (plugin.json).
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderAntigravityAgents } from './antigravity-agents.mjs';
 
-export const ANTIGRAVITY_PLUGIN_MANIFEST_PATH = '.antigravity-plugin/plugin.json';
+export const ANTIGRAVITY_PLUGIN_MANIFEST_PATH = 'plugin.json';
 export const ANTIGRAVITY_HOOKS_PATH = 'hooks.json';
 export const ANTIGRAVITY_RULES_PATH = 'rules/AGENTS.md';
 export const ANTIGRAVITY_AGENTS_DIR = 'agents';

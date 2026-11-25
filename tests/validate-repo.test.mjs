@@ -30,13 +30,13 @@ const CANONICAL_STATUSES = [
  */
 function sandbox(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-'));
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', '.antigravity-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
     }
   }
-  for (const rel of ['package.json', '.playbook-manifest.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
+  for (const rel of ['package.json', '.playbook-manifest.json', 'plugin.json', 'hooks.json', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'README.md', 'llms.txt', '.locignore', '.gitignore']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
   }
@@ -431,7 +431,7 @@ describe('llms.txt, skill description metadata <= 300 chars, and package payload
   test('package.json files and npm pack --dry-run include llms.txt', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('llms.txt'), 'package.json files must include llms.txt');
-    for (const required of ['.antigravity-plugin', 'agents', 'assets', 'rules']) {
+    for (const required of ['plugin.json', 'agents', 'assets', 'rules']) {
       assert.ok(pkg.files.includes(required), `package.json files must include ${required}`);
     }
 
@@ -504,9 +504,9 @@ describe('version parity across package.json, .playbook-manifest.json, and plugi
     }
   });
 
-  test('fails when .antigravity-plugin/plugin.json version drifts from package.json', () => {
+  test('fails when plugin.json version drifts from package.json', () => {
     const dir = sandbox((root) => {
-      const pluginPath = path.join(root, '.antigravity-plugin', 'plugin.json');
+      const pluginPath = path.join(root, 'plugin.json');
       const plugin = JSON.parse(fs.readFileSync(pluginPath, 'utf8'));
       plugin.version = '0.0.1-drift';
       fs.writeFileSync(pluginPath, JSON.stringify(plugin, null, 2), 'utf8');
@@ -515,7 +515,7 @@ describe('version parity across package.json, .playbook-manifest.json, and plugi
     try {
       const { code, stdout } = runValidator(dir);
       assert.equal(code, 1);
-      assert.match(stdout, /\[manifest\].*\.antigravity-plugin\/plugin\.json version \(0\.0\.1-drift\) does not match package\.json version/);
+      assert.match(stdout, /\[manifest\].*plugin\.json version \(0\.0\.1-drift\) does not match package\.json version/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -533,8 +533,7 @@ describe('version parity across package.json, .playbook-manifest.json, and plugi
         JSON.stringify({ plugins: [{ name: 'gripm-playbook', version: '2.11.0' }] }),
         'utf8',
       );
-      fs.mkdirSync(path.join(dir, '.antigravity-plugin'), { recursive: true });
-      fs.writeFileSync(path.join(dir, '.antigravity-plugin', 'plugin.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
+      fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ version: '2.11.0' }), 'utf8');
 
       const reported = [];
       const found = checkVersionParity(dir, (check, msg) => reported.push(`[${check}] ${msg}`));

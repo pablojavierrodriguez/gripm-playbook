@@ -4,10 +4,10 @@ This document tracks the submission and validation checklist for publishing `@gr
 
 ## 1. Public Repository Hygiene
 
-- [x] **License & Attribution:** MIT `LICENSE` at repository root and valid `author`, `homepage`, and `repository` fields in `package.json` and `.antigravity-plugin/plugin.json`.
+- [x] **License & Attribution:** MIT `LICENSE` at repository root and valid `author`, `homepage`, and `repository` fields in `package.json` and `plugin.json`.
 - [x] **No Secrets or Local Artifacts:** Zero `.env` files, tokens, or temporary caches committed; `.tmp-npm-cache` and local scratch files excluded.
 - [x] **Manifest & Assets:**
-  - `.antigravity-plugin/plugin.json` matches `package.json` SemVer (`3.0.0`) and declares `logo: "assets/logo.svg"`.
+  - `plugin.json` at repository root matches `package.json` SemVer (`3.0.0`) and declares `logo: "assets/logo.svg"`.
   - `rules/AGENTS.md` is plain Markdown without YAML frontmatter, under 2048 bytes, and defaults to Standalone `lite` mode.
   - `agents/*.md` matches `scripts/lib/antigravity-agents.mjs` (`npm run plugin:sync -- --check`).
 - [x] **Opt-in Lifecycle Hooks:**
@@ -23,12 +23,12 @@ Run the full verification suite before tagging or submitting to the Antigravity 
 ```bash
 npm run check:all
 npm run plugin:sync -- --check
-agy plugin validate --strict
+agy plugin validate .
 ```
 
 ## 3. Starter Prompts (3)
 
-Declared in `.antigravity-plugin/plugin.json` (`suggestedPrompts`):
+Declared in `plugin.json` (`suggestedPrompts`):
 
 1. `"Review my current git diff with qa-auditor and run the verification pyramid"`
 2. `"Implement this feature using principal-engineer in Standalone lite mode"`
