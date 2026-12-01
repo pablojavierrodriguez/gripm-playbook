@@ -1,8 +1,9 @@
 /**
  * scripts/lib/antigravity-plugin.mjs
  *
- * Native Antigravity plugin packaging, lean rule generation, agent parity,
- * and strict manifest validation for @gripm/playbook (plugin.json).
+ * Native Antigravity plugin packaging, agent parity, progressive-disclosure
+ * hygiene (zero global rules/AGENTS.md), and strict manifest validation for
+ * @gripm/playbook (plugin.json).
  */
 
 import fs from 'node:fs';
@@ -14,7 +15,6 @@ export const ANTIGRAVITY_HOOKS_PATH = 'hooks.json';
 export const ANTIGRAVITY_RULES_PATH = 'rules/AGENTS.md';
 export const ANTIGRAVITY_AGENTS_DIR = 'agents';
 export const ANTIGRAVITY_LOGO_PATH = 'assets/logo.svg';
-export const ANTIGRAVITY_RULES_MAX_BYTES = 2048;
 export const ANTIGRAVITY_MAX_SUGGESTED_PROMPTS = 3;
 
 export const ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS = new Set([
@@ -47,27 +47,6 @@ function walkStrings(value, visitor) {
   if (value && typeof value === 'object') {
     for (const item of Object.values(value)) walkStrings(item, visitor);
   }
-}
-
-/**
- * Generates the lean Antigravity plugin router rule (< 2 KB, plain Markdown
- * without YAML frontmatter). Defaults to Standalone `lite` mode so enabling
- * the plugin globally never imposes `backlog/tasks/` on unrelated repos.
- */
-export function renderAntigravityPluginRules() {
-  return [
-    '# Gripm Playbook - Plugin Router',
-    '',
-    'Default to **Standalone (`lite`) Mode** with progressive disclosure:',
-    '',
-    '- **No forced scaffolding:** Do NOT create `backlog/tasks/`, `.playbook-lock.json`, or sprint files unless the repository already uses them or the user explicitly asks for Tracked Mode (`npx @gripm/playbook init`).',
-    '- **Progressive disclosure:** Read a bundled `SKILL.md` only when its role or stack matches the active task.',
-    '- **Adaptive operating modes:** Route trivial fixes to `principal-engineer` (Mode 1), UI changes to `product-designer` + `principal-engineer` (Mode 2), and multi-step features through `pm-orchestrator` (Mode 3).',
-    '- **Isolated QA boundary:** Never self-certify code in the same thread; delegate verification to `qa-auditor` in a clean context.',
-    '- **Zero-install verification:** Run `npx -y @gripm/playbook verify`, `audit`, `audit-repo`, or `check-loc` headlessly before handoff.',
-    '- **Git and copy discipline:** Never commit or push without explicit user authorization. Never use Unicode em-dash or en-dash; use standard ` - ` hyphens.',
-    '',
-  ].join('\n');
 }
 
 /**
@@ -109,14 +88,13 @@ function syncFile(absPath, content, dryRun, stats) {
 }
 
 /**
- * Synchronizes bundled `agents/*.md` and `rules/AGENTS.md` from canonical
- * playbook sources without manual forks.
+ * Synchronizes bundled `agents/*.md` from canonical playbook sources without
+ * manual forks, and self-heals legacy `rules/AGENTS.md` (and empty `rules/`).
  */
 export function syncAntigravityPlugin(root, { dryRun = false } = {}) {
   const agents = getAntigravityPluginAgents();
   const stats = {
     agents: agents.map((a) => a.fileName),
-    rulesPath: ANTIGRAVITY_RULES_PATH,
     created: 0,
     updated: 0,
     unchanged: 0,
@@ -141,12 +119,26 @@ export function syncAntigravityPlugin(root, { dryRun = false } = {}) {
     syncFile(path.join(root, agent.relativePath), agent.content, dryRun, stats);
   }
 
-  syncFile(path.join(root, ANTIGRAVITY_RULES_PATH), renderAntigravityPluginRules(), dryRun, stats);
+  const legacyRulesAbs = path.join(root, ANTIGRAVITY_RULES_PATH);
+  const legacyRulesDir = path.dirname(legacyRulesAbs);
+  if (fs.existsSync(legacyRulesAbs)) {
+    if (!dryRun) {
+      fs.rmSync(legacyRulesAbs, { force: true });
+    }
+    stats.removed += 1;
+  }
+  if (!dryRun && fs.existsSync(legacyRulesDir) && fs.statSync(legacyRulesDir).isDirectory()) {
+    if (fs.readdirSync(legacyRulesDir).length === 0) {
+      fs.rmdirSync(legacyRulesDir);
+    }
+  }
+
   return stats;
 }
 
 /**
- * Checks parity and constraints for `rules/AGENTS.md` and `agents/*.md`.
+ * Checks parity and constraints for bundled `agents/*.md` and ensures legacy
+ * global `rules/AGENTS.md` is absent.
  */
 export function checkAntigravityPluginParity(root, onFail) {
   const errors = [];
@@ -155,28 +147,11 @@ export function checkAntigravityPluginParity(root, onFail) {
     if (onFail) onFail('antigravity-plugin', msg);
   };
 
-  const rulesAbs = path.join(root, ANTIGRAVITY_RULES_PATH);
-  if (!fs.existsSync(rulesAbs)) {
-    report(`${ANTIGRAVITY_RULES_PATH} is missing. Run "npm run plugin:sync".`);
-  } else {
-    const rulesContent = fs.readFileSync(rulesAbs, 'utf8');
-    const normalized = rulesContent.replace(/\r\n/g, '\n');
-    if (normalized.startsWith('---\n') || normalized === '---') {
-      report(`${ANTIGRAVITY_RULES_PATH} must be plain Markdown without YAML frontmatter`);
-    }
-    const byteSize = Buffer.byteLength(rulesContent, 'utf8');
-    if (byteSize > ANTIGRAVITY_RULES_MAX_BYTES) {
-      report(`${ANTIGRAVITY_RULES_PATH} exceeds ${ANTIGRAVITY_RULES_MAX_BYTES} bytes (${byteSize} bytes)`);
-    }
-    if (EM_OR_EN_DASH_RE.test(rulesContent)) {
-      report(`${ANTIGRAVITY_RULES_PATH} contains unicode em-dash or en-dash; use standard " - "`);
-    }
-    if (!/Standalone/i.test(rulesContent) || !/lite/i.test(rulesContent)) {
-      report(`${ANTIGRAVITY_RULES_PATH} must default to Standalone lite mode`);
-    }
-    if (rulesContent !== renderAntigravityPluginRules()) {
-      report(`${ANTIGRAVITY_RULES_PATH} drifted from renderAntigravityPluginRules(). Run "npm run plugin:sync".`);
-    }
+  const legacyRulesAbs = path.join(root, ANTIGRAVITY_RULES_PATH);
+  if (fs.existsSync(legacyRulesAbs)) {
+    report(
+      `${ANTIGRAVITY_RULES_PATH} must not exist; rely on skills/ and agents/ progressive disclosure to prevent global AGENTS.md collisions across workspaces`,
+    );
   }
 
   const agentsDir = path.join(root, ANTIGRAVITY_AGENTS_DIR);
@@ -212,8 +187,8 @@ export function checkAntigravityPluginParity(root, onFail) {
 }
 
 /**
- * Validates `.antigravity-plugin/plugin.json`, `logo` asset, `rules/AGENTS.md`,
- * and bundled `agents/*.md` parity.
+ * Validates `plugin.json`, `logo` asset, absence of `rules/AGENTS.md`,
+ * bundled `agents/*.md` parity, and `hooks.json`.
  */
 export function validateAntigravityPlugin(root, onFail, { pkgVersion = null } = {}) {
   const errors = [];

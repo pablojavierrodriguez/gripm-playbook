@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { SLASH_COMMAND_NAMES, WORKFLOW_FILES, CLAUDE_COMMAND_FILES } from '../scripts/lib/commands-plugin.mjs';
 import {
   ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS,
-  ANTIGRAVITY_RULES_MAX_BYTES,
   getAntigravityPluginAgents,
+  syncAntigravityPlugin,
+  validateAntigravityPlugin,
 } from '../scripts/lib/antigravity-plugin.mjs';
 import { readLock } from '../scripts/lib/sync-classifier.mjs';
 
@@ -24,7 +25,7 @@ function createTempDir(prefix = 'pb-cmd-plugin-') {
 
 function sandboxRepo(mutate) {
   const dir = createTempDir('pb-cmd-validate-');
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
@@ -237,8 +238,8 @@ describe('validate-repo catches command drift and malformed plugin manifests (PL
   });
 });
 
-describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
-  test('plugin.json, assets/logo.svg, rules/AGENTS.md, and agents/*.md are valid and in parity', () => {
+describe('Antigravity native plugin packaging & validation (PLAY-096 / PLAY-100)', () => {
+  test('plugin.json, assets/logo.svg, hooks.json, and agents/*.md are valid and rules/AGENTS.md is absent', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const manifestPath = path.join(ROOT, 'plugin.json');
     assert.ok(fs.existsSync(manifestPath), 'plugin.json must exist');
@@ -259,13 +260,8 @@ describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
     const svg = fs.readFileSync(logoPath, 'utf8');
     assert.match(svg, /viewBox="0 0 128 128"/);
 
-    const rulesPath = path.join(ROOT, 'rules', 'AGENTS.md');
-    assert.ok(fs.existsSync(rulesPath), 'rules/AGENTS.md must exist');
-    const rules = fs.readFileSync(rulesPath, 'utf8');
-    assert.ok(!rules.replace(/\r\n/g, '\n').startsWith('---\n'), 'rules/AGENTS.md must not have YAML frontmatter');
-    assert.ok(Buffer.byteLength(rules, 'utf8') <= ANTIGRAVITY_RULES_MAX_BYTES, 'rules/AGENTS.md must be <= 2 KB');
-    assert.match(rules, /Standalone.*lite/i);
-    assert.ok(!/[—–]/.test(rules), 'rules/AGENTS.md must not contain em/en-dashes');
+    assert.ok(!fs.existsSync(path.join(ROOT, 'rules', 'AGENTS.md')), 'rules/AGENTS.md must not exist (Option A)');
+    assert.ok(!fs.existsSync(path.join(ROOT, 'rules')), 'rules/ directory must not exist at root');
 
     const expectedAgents = getAntigravityPluginAgents();
     assert.equal(expectedAgents.length, 6);
@@ -275,7 +271,35 @@ describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
       assert.equal(fs.readFileSync(actualPath, 'utf8'), agent.content);
     }
 
+    const validationErrors = validateAntigravityPlugin(ROOT, null, { pkgVersion: pkg.version });
+    assert.deepEqual(validationErrors, []);
     assert.ok(fs.existsSync(path.join(ROOT, '.claude-plugin', 'plugin.json')), '.claude-plugin/ must coexist cleanly');
+  });
+
+  test('syncAntigravityPlugin does not create rules/AGENTS.md and self-heals legacy rules/AGENTS.md', () => {
+    const dir = createTempDir('pb-plugin-selfheal-');
+    try {
+      const legacyRulesDir = path.join(dir, 'rules');
+      fs.mkdirSync(legacyRulesDir, { recursive: true });
+      fs.writeFileSync(path.join(legacyRulesDir, 'AGENTS.md'), '# Legacy Router\n', 'utf8');
+
+      const dryStats = syncAntigravityPlugin(dir, { dryRun: true });
+      assert.equal(dryStats.removed, 1, 'dry-run must report legacy rules/AGENTS.md removal');
+      assert.ok(fs.existsSync(path.join(legacyRulesDir, 'AGENTS.md')), 'dry-run must not mutate disk');
+
+      const stats = syncAntigravityPlugin(dir);
+      assert.equal(stats.agents.length, 6);
+      assert.equal(stats.removed, 1);
+      assert.ok(!fs.existsSync(path.join(dir, 'rules', 'AGENTS.md')), 'legacy rules/AGENTS.md must be removed');
+      assert.ok(!fs.existsSync(legacyRulesDir), 'empty rules/ directory must be removed');
+
+      const resync = syncAntigravityPlugin(dir);
+      assert.equal(resync.created, 0);
+      assert.equal(resync.removed, 0);
+      assert.ok(!fs.existsSync(path.join(dir, 'rules', 'AGENTS.md')), 'syncAntigravityPlugin must never recreate rules/AGENTS.md');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('fails when plugin.json has an unknown field, >3 prompts, or missing logo', () => {
@@ -295,16 +319,24 @@ describe('Antigravity native plugin packaging & validation (PLAY-096)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('fails when rules/AGENTS.md exceeds 2 KB or contains YAML frontmatter', () => {
+  test('fails when a stray rules/AGENTS.md exists in the plugin root', () => {
     const dir = sandboxRepo((root) => {
-      const rulesPath = path.join(root, 'rules', 'AGENTS.md');
-      fs.writeFileSync(rulesPath, `---\nname: bad\n---\n${'x'.repeat(2100)}`, 'utf8');
+      const rulesDir = path.join(root, 'rules');
+      fs.mkdirSync(rulesDir, { recursive: true });
+      fs.writeFileSync(path.join(rulesDir, 'AGENTS.md'), '# Stray Global Rule\n', 'utf8');
     });
-    const { code, stdout } = runValidator(dir);
-    assert.notEqual(code, 0);
-    assert.match(stdout, /must be plain Markdown without YAML frontmatter/);
-    assert.match(stdout, /exceeds 2048 bytes/);
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      const directErrors = validateAntigravityPlugin(dir);
+      assert.ok(
+        directErrors.some((msg) => /rules\/AGENTS\.md must not exist; rely on skills\/ and agents\/ progressive disclosure/.test(msg)),
+        `expected validateAntigravityPlugin to reject stray rules/AGENTS.md, got: ${directErrors.join('; ')}`,
+      );
+      const { code, stdout } = runValidator(dir);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /rules\/AGENTS\.md must not exist; rely on skills\/ and agents\/ progressive disclosure/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('fails when bundled agents/ drifts from canonical .agents/ renderer', () => {

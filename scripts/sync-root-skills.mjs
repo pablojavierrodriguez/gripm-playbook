@@ -57,7 +57,7 @@ if (opts.check) {
   }
   console.log(
     opts.plugin
-      ? '✅ Root skills/, agents/, and rules/AGENTS.md are in 100% parity with .agents/.'
+      ? '✅ Root skills/ and agents/ are in 100% parity with .agents/.'
       : '✅ Root skills/ mirror is in 100% parity with .agents/.',
   );
   process.exit(0);
@@ -72,7 +72,7 @@ try {
   if (opts.plugin) {
     const pluginStats = syncAntigravityPlugin(opts.root, { dryRun: opts.dryRun });
     console.log(
-      `${prefix}Synced ${pluginStats.agents.length} agent(s) + ${pluginStats.rulesPath}: created=${pluginStats.created}, updated=${pluginStats.updated}, unchanged=${pluginStats.unchanged}, removed=${pluginStats.removed}`,
+      `${prefix}Synced ${pluginStats.agents.length} agent(s) into agents/: created=${pluginStats.created}, updated=${pluginStats.updated}, unchanged=${pluginStats.unchanged}, removed=${pluginStats.removed}`,
     );
   }
 } catch (err) {

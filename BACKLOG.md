@@ -1,5 +1,5 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-26 por gripm
+> Consolidado generado el 2026-11-27 por gripm
 
 ## Resumen de Estados
 
@@ -112,6 +112,56 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 - [ ] #2 Se soporta opcionalmente en el frontmatter de tareas declarar rutas esperadas (scope / files) para que gate-qa contraste de forma consultiva o estricta la deriva entre el alcance especificado y el git diff real.
 - [ ] #3 El diagnostico de drift se expone en formato legible y --format json para consumo directo desde gripm_get_repo_health en @gripm/board.
 - [ ] #4 Tests headless cubren enlaces rotos, scripts renombrados, falsos positivos en bloques de ejemplo y npm run check:all pasa con codigo 0.
+
+---
+
+### 🔍 Review & QA (1)
+
+#### [PLAY-100] Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **Global `rules/AGENTS.md` Duplication & Context Collision:** Shipping `rules/AGENTS.md` inside the native Antigravity plugin (`~/.gemini/config/plugins/gripm-playbook/rules/AGENTS.md`) injects an always-on global `<RULE>` block into every Antigravity session across all workspaces. When a repository already versions its own `AGENTS.md` (via `npx @gripm/playbook init` or dogfooding in `gripm` / `gripm-playbook`), the model receives two competing `AGENTS.md` rule blocks simultaneously, duplicating router instructions and risking Standalone `lite` vs. Tracked Mode ambiguity.
+2. **Windows / Sandbox `npm pack` Cache `EPERM` in Test Suite:** `tests/validate-repo.test.mjs` runs `npm pack --dry-run --json` using the default host npm cache (`%LOCALAPPDATA%\npm-cache`), triggering `EPERM` failures in restricted Windows / sandbox environments.
+
+### Bounded Scope & Decisions (Option A - PO Approved)
+- **In-Scope:**
+  - **Eliminate `rules/AGENTS.md` from `@gripm/playbook` Antigravity Plugin (Option A):**
+    - Delete `rules/AGENTS.md` and the `rules/` directory from the repository root, and remove `"rules"` from `"files"` in `package.json`.
+    - Refactor `scripts/lib/antigravity-plugin.mjs` so `syncAntigravityPlugin` stops generating `rules/AGENTS.md` and self-heals legacy trees by removing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`.
+    - Enforce in `checkAntigravityPluginParity` / `validateAntigravityPlugin` that `rules/AGENTS.md` must **not** exist (`rules/AGENTS.md must not exist; rely on skills/ and agents/ progressive disclosure to prevent global AGENTS.md collisions across workspaces`).
+    - Update `scripts/sync-root-skills.mjs` `--plugin` CLI output to report `skills/` and `agents/` parity without referencing `rules/AGENTS.md`.
+  - **Clarify Global Plugin vs. Per-Repository `init`:**
+    - Update `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` removing `rules/AGENTS.md` references and explaining when to use the global Antigravity plugin (automatic Standalone `lite` skills and native role subagents with zero repo files) versus `npx @gripm/playbook init` (versioning `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters in Git).
+    - Align `PLAY-096` notes/description to record that `rules/AGENTS.md` was superseded in `PLAY-100` (Option A) while preserving `PLAY-096` in `status: ready`.
+  - **Isolate `npm_config_cache` in `tests/validate-repo.test.mjs`:**
+    - Pass a temporary `npm_config_cache` directory (`os.tmpdir()`) to `npm pack --dry-run --json` and clean it up in `finally`, updating `pkg.files` assertions to `['plugin.json', 'agents', 'assets', 'hooks', 'hooks.json']` and `!pkg.files.includes('rules')`.
+  - **Self-Healing Plugin Sync (`--root`):**
+    - `node scripts/sync-root-skills.mjs --plugin --root <pluginDir>` removes legacy `rules/AGENTS.md` (and empty `rules/`) and synchronizes `skills/` and `agents/` in any installed plugin directory.
+
+- **Out-of-Scope:**
+  - Changes to `@gripm/board` (`gripm` repository or `gripm` plugin).
+  - Modifying `.agents/rules/git-workflow.md` (per-repository governance rule installed by `init`).
+
+### Technical Blast Radius
+- `rules/AGENTS.md` (deleted)
+- `package.json`
+- `scripts/lib/antigravity-plugin.mjs`
+- `scripts/sync-root-skills.mjs`
+- `README.md`
+- `llms.txt`
+- `docs/ANTIGRAVITY_MARKETPLACE.md`
+- `tests/commands-plugin.test.mjs`
+- `tests/validate-repo.test.mjs`
+- `backlog/tasks/PLAY-096 - Empaquetado y validacion del plugin nativo de Antigravity para gripm-playbook.md`
+
+**Criterios de Aceptación:**
+- [x] #1 `rules/AGENTS.md` and `rules/` are removed from the repository root, `"rules"` is removed from `package.json` `files`, and `npm pack --dry-run --json` excludes `rules/`.
+- [x] #2 `syncAntigravityPlugin` in `scripts/lib/antigravity-plugin.mjs` no longer generates `rules/AGENTS.md`, self-heals existing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`, and `checkAntigravityPluginParity` / `validateAntigravityPlugin` fail if `rules/AGENTS.md` exists.
+- [x] #3 `scripts/sync-root-skills.mjs`, `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` remove `rules/AGENTS.md` references and clearly document Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init` without unicode em-dashes or en-dashes.
+- [x] #4 `tests/validate-repo.test.mjs` isolates `npm_config_cache` in `os.tmpdir()` during `npm pack --dry-run --json` (eliminating Windows/sandbox `EPERM`), and `tests/commands-plugin.test.mjs` verifies Option A self-healing and stray `rules/AGENTS.md` rejection.
+- [x] #5 `PLAY-096` documentation is aligned with Option A (remaining in `status: ready`), and `npm run plugin:sync -- --check`, `npm run check:all`, and `npm run audit:repo -- --strict` all exit 0.
 
 ---
 
@@ -690,30 +740,29 @@ In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent
 - **Sprint / Milestone**: v3.1.0
 
 ### Problem Statement
-`@gripm/playbook` already ships `.claude-plugin/plugin.json` and root `skills/` for `skills.sh`, but Antigravity users still need manual CLI setup (`npx @gripm/playbook init`). Without a native Antigravity plugin bundle (`plugin.json` / `.antigravity-plugin/plugin.json`, `agents/`, `skills/`, lean `rules/AGENTS.md`, `assets/logo.svg`), Gripm Playbook cannot be installed in one step via `agy plugin install` or discovered in the Antigravity Marketplace.
+`@gripm/playbook` already ships `.claude-plugin/plugin.json` and root `skills/` for `skills.sh`, but Antigravity users still need manual CLI setup (`npx @gripm/playbook init`). Without a native Antigravity plugin bundle (`plugin.json`, `agents/`, `skills/`, `assets/logo.svg`), Gripm Playbook cannot be installed in one step via `agy plugin install` or discovered in the Antigravity Marketplace.
 
-### Bounded Scope & Decisions (Gate R1)
+### Bounded Scope & Decisions (Gate R1 + Option A Alignment in PLAY-100)
 - **In-Scope:**
   - Ship native Antigravity plugin packaging that coexists cleanly with `.claude-plugin/` without forking `.agents/` sources:
-    - `.antigravity-plugin/plugin.json` (plus staged/distributable plugin root if needed by `agy plugin install` and tarball distribution; verify exact `agy plugin validate --strict` behavior during implementation).
+    - Root `plugin.json` compatible with `agy plugin install`, `agy plugin validate`, and npm tarball distribution.
     - Manifest fields strictly matching the official Antigravity schema (no unknown top-level keys): `name: "gripm-playbook"`, `displayName: "Gripm Playbook"`, `version` (strict parity with `package.json`), `description`, `logo: "assets/logo.svg"`, `author`, `homepage`, `repository`, and exactly 3 concise `suggestedPrompts`.
     - `assets/logo.svg`: square high-contrast SVG (>= 128x128 viewBox, transparent background, ~10% margin, readable on light and dark themes).
-    - Lean plugin router `rules/AGENTS.md` (< 2 KB, zero frontmatter, zero em/en-dashes) that activates progressive disclosure and Standalone `lite` behavior by default so enabling the plugin globally never pollutes unrelated repositories or burns the 20,000-token global rules budget.
-    - Reuse root `skills/` mirror (`PLAY-074`) and rendered Antigravity `agents/*.md` (`PLAY-095`) as a synchronized build/sync artifact (`npm run plugin:sync` or integrated into `skills:sync`).
+    - **Architecture Note (Updated in `PLAY-100` - Option A):** Global `rules/AGENTS.md` was removed in `PLAY-100` in favor of pure progressive disclosure via `skills/` and `agents/*.md` (`lite` tier), preventing always-on `<RULE>` duplication and collisions with repository `AGENTS.md` files across workspaces.
+    - Reuse root `skills/` mirror (`PLAY-074`) and rendered Antigravity `agents/*.md` (`PLAY-095`) as a synchronized build/sync artifact (`npm run plugin:sync`).
   - Extend `scripts/validate-repo.mjs` (`checkManifest()` / plugin validator) to enforce:
-    - Exact version parity across `package.json`, `.playbook-manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `.antigravity-plugin/plugin.json`.
-    - Only allowed top-level keys in Antigravity `plugin.json`, `suggestedPrompts.length <= 3`, relative `logo` path existing on disk, `rules/AGENTS.md` <= 2 KB, and byte/schema parity of bundled `agents/` and `skills/`.
-    - Optional verification command using `agy plugin validate --strict` when `agy` CLI is available locally.
+    - Exact version parity across `package.json`, `.playbook-manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `plugin.json`.
+    - Only allowed top-level keys in Antigravity `plugin.json`, `suggestedPrompts.length <= 3`, relative `logo` path existing on disk, absence of `rules/AGENTS.md` (`PLAY-100`), and byte/schema parity of bundled `agents/` and `skills/`.
+    - Optional verification command using `agy plugin validate` when `agy` CLI is available locally.
   - Update `package.json` `files`, `README.md`, and `llms.txt` with 1-step `agy plugin install` documentation.
 - **Out-of-Scope:**
   - Bundling `@gripm/board` MCP server inside Playbook plugin (kept decoupled per DEV-250; Board ships its own sibling `gripm` plugin in `DEV-380`).
-  - `hooks.json` (deferred to `PLAY-097`).
+  - `hooks.json` (delivered separately in `PLAY-097`).
   - `sidecars/sidecar.json` (not needed for Playbook).
 
 ### Technical Blast Radius
-- `.antigravity-plugin/plugin.json`
+- `plugin.json`
 - `assets/logo.svg`
-- `rules/AGENTS.md` (or plugin staging output)
 - `scripts/lib/antigravity-plugin.mjs`
 - `scripts/sync-root-skills.mjs`
 - `scripts/validate-repo.mjs`
@@ -724,11 +773,11 @@ In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent
 - `tests/validate-repo.test.mjs`
 
 **Criterios de Aceptación:**
-- [x] #1 Valid Antigravity plugin manifest (`.antigravity-plugin/plugin.json`) exists with only supported top-level schema fields (`name`, `displayName`, `version`, `description`, `logo`, `suggestedPrompts`, `author`, `homepage`, `repository`), `assets/logo.svg` exists, and `suggestedPrompts` contains 3 actionable starter prompts.
-- [x] #2 Plugin ships a lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) that defaults to Standalone `lite` mode and progressive disclosure without imposing `backlog/tasks/` on non-Gripm repositories.
+- [x] #1 Valid Antigravity plugin manifest (`plugin.json`) exists with only supported top-level schema fields (`name`, `displayName`, `version`, `description`, `logo`, `suggestedPrompts`, `author`, `homepage`, `repository`), `assets/logo.svg` exists, and `suggestedPrompts` contains 3 actionable starter prompts.
+- [x] #2 [Superseded in PLAY-100 - Option A] Plugin defaults to Standalone `lite` mode and progressive disclosure via `skills/` and `agents/*.md` without shipping a global `rules/AGENTS.md` or imposing `backlog/tasks/` on non-Gripm repositories.
 - [x] #3 Bundled `agents/*.md` (from `PLAY-095`) and `skills/` stay synchronized from canonical `.agents/` sources via script (zero manual forks), coexisting cleanly with `.claude-plugin/`.
-- [x] #4 `scripts/validate-repo.mjs` validates Antigravity plugin schema, version parity with `package.json`, `rules/AGENTS.md` size cap, `logo` existence, and zero em/en-dashes; when `agy` CLI is installed locally, `agy plugin validate --strict` exits 0.
-- [x] #5 Unit tests in `tests/commands-plugin.test.mjs` and `tests/validate-repo.test.mjs` cover valid manifests, unknown field / version drift / oversized rule failures, and `npm run check:all` exits 0.
+- [x] #4 `scripts/validate-repo.mjs` validates Antigravity plugin schema, version parity with `package.json`, absence of `rules/AGENTS.md` (updated in `PLAY-100`), `logo` existence, and zero em/en-dashes; when `agy` CLI is installed locally, `agy plugin validate` exits 0.
+- [x] #5 Unit tests in `tests/commands-plugin.test.mjs` and `tests/validate-repo.test.mjs` cover valid manifests, unknown field / version drift / stray rule failures, and `npm run check:all` exits 0.
 
 ---
 

@@ -8,13 +8,15 @@ This document tracks the submission and validation checklist for publishing `@gr
 - [x] **No Secrets or Local Artifacts:** Zero `.env` files, tokens, or temporary caches committed; `.tmp-npm-cache` and local scratch files excluded.
 - [x] **Manifest & Assets:**
   - `plugin.json` at repository root matches `package.json` SemVer (`3.0.0`) and declares `logo: "assets/logo.svg"`.
-  - `rules/AGENTS.md` is plain Markdown without YAML frontmatter, under 2048 bytes, and defaults to Standalone `lite` mode.
+  - Zero global rule files shipped in the plugin bundle, relying exclusively on `skills/` and `agents/*.md` (`lite` tier) progressive disclosure to prevent global `AGENTS.md` collisions across workspaces.
   - `agents/*.md` matches `scripts/lib/antigravity-agents.mjs` (`npm run plugin:sync -- --check`).
 - [x] **Opt-in Lifecycle Hooks:**
   - Root `hooks.json` (never nested in `hooks/hooks.json`) ships with `"enabled": false` on every hook group so zero hooks fire without explicit user opt-in.
   - Zero blocking `PostToolUse` test/lint runners and zero `Stop` hooks.
   - All handlers are portable Node `.mjs` scripts (`node ./hooks/*.mjs`) with zero external dependencies and < 100 ms execution.
-- [x] **Copy Hygiene:** Zero Unicode em-dash or en-dash characters across manifests, rules, hooks, and documentation.
+- [x] **Copy Hygiene:** Zero Unicode em-dash or en-dash characters across manifests, agents, hooks, and documentation.
+
+> **Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init`:** Users who install the global Antigravity plugin get Standalone `lite` skills and native role subagents automatically with zero repo files (no need to run `init`). Use `npx @gripm/playbook init` for teams versioning `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters in Git, preventing accidental skill or `AGENTS.md` duplication.
 
 ## 2. Strict Validation Commands
 

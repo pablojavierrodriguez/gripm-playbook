@@ -25,11 +25,13 @@ npx skills add pablojavierrodriguez/gripm-playbook
 
 ### 2. Antigravity Native Plugin (`agy plugin install`)
 
-Install the complete `@gripm/playbook` bundle (17 skills, 6 role agents, and lean Standalone `lite` router rules) in one step without scaffolding `backlog/tasks/` into unrelated repos:
+Install the complete `@gripm/playbook` bundle (17 skills, 6 native role subagents, and opt-in safety hooks) globally in one step without scaffolding `backlog/tasks/` into unrelated repos:
 
 ```bash
 agy plugin install pablojavierrodriguez/gripm-playbook
 ```
+
+> **Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init`:** Users who install the global Antigravity plugin get Standalone `lite` skills and native role subagents automatically across workspaces with zero repo files (no need to run `init`). Use `npx @gripm/playbook init` when your team wants to version `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters (`CLAUDE.md`, `.cursor/`, `.github/`, `.windsurf/`, `opencode.json`) in Git - preventing accidental skill or `AGENTS.md` duplication.
 
 ### 3. Claude Code Plugin Marketplace
 

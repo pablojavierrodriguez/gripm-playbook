@@ -30,7 +30,7 @@ const CANONICAL_STATUSES = [
  */
 function sandbox(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-'));
-  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'rules', 'assets', 'skills', 'backlog', 'tests']) {
+  for (const rel of ['scripts', 'docs', '.agents', '.claude', '.claude-plugin', 'agents', 'hooks', 'assets', 'skills', 'backlog', 'tests']) {
     const from = path.join(ROOT, rel);
     if (fs.existsSync(from)) {
       fs.cpSync(from, path.join(dir, rel), { recursive: true });
@@ -431,24 +431,34 @@ describe('llms.txt, skill description metadata <= 300 chars, and package payload
   test('package.json files and npm pack --dry-run include llms.txt', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('llms.txt'), 'package.json files must include llms.txt');
-    for (const required of ['plugin.json', 'agents', 'assets', 'rules']) {
+    for (const required of ['plugin.json', 'agents', 'assets', 'hooks', 'hooks.json']) {
       assert.ok(pkg.files.includes(required), `package.json files must include ${required}`);
     }
+    assert.ok(!pkg.files.includes('rules'), 'package.json files must not include rules');
 
-    const res = process.platform === 'win32'
-      ? spawnSync('npm.cmd pack --dry-run --json', {
-          cwd: ROOT,
-          encoding: 'utf8',
-          shell: true,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        })
-      : spawnSync('npm', ['pack', '--dry-run', '--json'], {
-          cwd: ROOT,
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'pipe'],
-        });
-    assert.equal(res.status, 0, `npm pack --dry-run failed: ${res.stderr || res.stdout}`);
-    assert.match(res.stdout, /"path":\s*"llms\.txt"/);
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'playbook-npm-cache-'));
+    try {
+      const env = { ...process.env, npm_config_cache: tmpCache };
+      const res = process.platform === 'win32'
+        ? spawnSync('npm.cmd pack --dry-run --json', {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env,
+            shell: true,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+        : spawnSync('npm', ['pack', '--dry-run', '--json'], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+      assert.equal(res.status, 0, `npm pack --dry-run failed: ${res.stderr || res.stdout}`);
+      assert.match(res.stdout, /"path":\s*"llms\.txt"/);
+      assert.doesNotMatch(res.stdout, /"path":\s*"rules\//);
+    } finally {
+      fs.rmSync(tmpCache, { recursive: true, force: true });
+    }
   });
 });
 
