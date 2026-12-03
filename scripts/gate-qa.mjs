@@ -154,10 +154,11 @@ function getPositionalTarget(argv) {
 
 function printGateUsage() {
   printHeader('QA Gate');
-  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>] [--timeout <seconds>]');
+  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id> | --by=<provider:id>] [--timeout <seconds>]');
   console.log('       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--strict] [--timeout <seconds>]\n');
   console.log('  default     runs the pyramid and certifies (exit 0 = may promote)');
   console.log('  --diff      taskless standalone diff & pyramid verification (no TASK-ID required)');
+  console.log('  --base      compare git diff and structural delta (LOC + suppressions) against <ref>');
   console.log('  --no-run    inspection only, exits 2: never certifies');
   console.log('  --timeout   per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n');
 }

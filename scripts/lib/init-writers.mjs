@@ -50,12 +50,15 @@ export function parametrizeAgentsMdFile(repo, answers) {
   }
 }
 
-export function writeAdapters(repo, answers, opts) {
-  const files = renderAdapters(answers.projectName, answers.harnesses, {
+export function writeAdapters(repo, answers, opts = {}) {
+  const rendered = renderAdapters(answers.projectName, answers.harnesses, {
     tier: answers.tier,
     commitLanguage: answers.commitLanguage,
     stacks: answers.stacks,
   });
+  const files = opts.skipAntigravityAgents
+    ? rendered.filter((file) => !file.relativePath.startsWith('.agents/agents/'))
+    : rendered;
 
   if (answers.harnesses.length === 0) {
     console.log(`  ${c.dim('•')} ${c.dim('adapters'.padEnd(10))} ${c.dim('none selected (0 harness adapters installed)')}`);

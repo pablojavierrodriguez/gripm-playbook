@@ -54,7 +54,8 @@ jobs:
       - name: Extract Release Notes
         id: extract_notes
         run: |
-          node scripts/extract-release-notes.mjs "${{ steps.version_resolver.outputs.raw_version }}"
+          # Uses the zero-clutter @gripm/playbook CLI (no copied scripts/ files required in consumer repos)
+          npx -y @gripm/playbook extract-notes "${{ steps.version_resolver.outputs.raw_version }}"
           echo "title=$(cat release-title.txt)" >> "$GITHUB_OUTPUT"
 
       # Idempotence Guard 1: Verify whether Git Tag already exists

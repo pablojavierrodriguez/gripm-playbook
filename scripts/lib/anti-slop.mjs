@@ -32,6 +32,27 @@ export function isInspectableCodePath(filePath) {
   return CODE_EXTENSIONS.has(ext) && !isTestOrFixturePath(filePath);
 }
 
+function parseDiffHeaderPath(line) {
+  const rest = line.slice('diff --git '.length);
+  const quoted = rest.match(/^"a\/((?:[^"\\]|\\.)+)"\s+"b\/((?:[^"\\]|\\.)+)"$/);
+  if (quoted) return quoted[2];
+  const sepIdx = rest.lastIndexOf(' b/');
+  if (sepIdx !== -1) return rest.slice(sepIdx + 3);
+  const parts = line.split(' ');
+  return parts[3] ? parts[3].replace(/^b\//, '') : null;
+}
+
+function parsePlusHeaderPath(line) {
+  if (line === '+++ /dev/null') return null;
+  if (line.startsWith('+++ "b/') && line.endsWith('"')) {
+    return line.slice('+++ "b/'.length, -1);
+  }
+  if (line.startsWith('+++ b/')) {
+    return line.slice('+++ b/'.length).replace(/\t.*$/, '');
+  }
+  return undefined;
+}
+
 export function inspectDiffText(diffText) {
   const failures = [];
   if (!diffText || !diffText.trim()) return failures;
@@ -39,10 +60,16 @@ export function inspectDiffText(diffText) {
   let currentFile = null;
   const lines = diffText.split('\n');
 
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\r$/, '');
     if (line.startsWith('diff --git ')) {
-      const parts = line.split(' ');
-      currentFile = parts[3] ? parts[3].replace(/^b\//, '') : null;
+      currentFile = parseDiffHeaderPath(line);
+      continue;
+    }
+
+    if (line.startsWith('+++ ')) {
+      const parsed = parsePlusHeaderPath(line);
+      if (parsed !== undefined) currentFile = parsed;
       continue;
     }
 
@@ -108,14 +135,22 @@ function gitOutput(projectRoot, args) {
   return { ok: true, output: result.stdout || '' };
 }
 
-function getChangedFiles(projectRoot) {
-  const hasHead = gitOutput(projectRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']).ok;
+function fileExistsInRef(projectRoot, ref, file) {
+  return gitOutput(projectRoot, ['cat-file', '-e', `${ref}:${file}`]).ok;
+}
+
+function getChangedFiles(projectRoot, baseRef = null) {
+  const compareRef = baseRef || 'HEAD';
+  const hasCompareRef = gitOutput(projectRoot, ['rev-parse', '--verify', '--quiet', `${compareRef}^{commit}`]).ok;
   const untracked = gitOutput(projectRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
-  if (!untracked.ok) return { files: null, untracked: new Set(), hasHead, error: untracked.error };
+  if (!untracked.ok) return { files: null, untracked: new Set(), hasHead: hasCompareRef, error: untracked.error };
 
   const untrackedFiles = new Set(untracked.output.split('\0').filter(Boolean).map((file) => file.replace(/\\/g, '/')));
 
-  if (!hasHead) {
+  if (!hasCompareRef) {
+    if (baseRef) {
+      return { files: null, untracked: new Set(), hasHead: false, error: `invalid git base ref "${baseRef}"` };
+    }
     const staged = gitOutput(projectRoot, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
     const unstaged = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', '--']);
     if (!staged.ok && !unstaged.ok) {
@@ -127,7 +162,7 @@ function getChangedFiles(projectRoot) {
     return { files: newFiles, untracked: newFiles, hasHead: false, error: null };
   }
 
-  const tracked = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', 'HEAD', '--']);
+  const tracked = gitOutput(projectRoot, ['diff', '--name-only', '-z', '--diff-filter=ACMRTUXB', compareRef, '--']);
   if (!tracked.ok) return { files: null, untracked: new Set(), hasHead: true, error: tracked.error };
 
   const trackedFiles = tracked.output.split('\0').filter(Boolean);
@@ -140,8 +175,9 @@ function countLines(content) {
   return lines.length > 0 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
 }
 
-function getAddedLineNumbers(projectRoot, file, isUntracked) {
-  if (isUntracked) {
+function getAddedLineNumbers(projectRoot, file, isUntracked, baseRef = null) {
+  const compareRef = baseRef || 'HEAD';
+  if (isUntracked || !fileExistsInRef(projectRoot, compareRef, file)) {
     const fullPath = path.join(projectRoot, file);
     if (!fs.existsSync(fullPath)) return { lines: new Set(), error: null };
     return {
@@ -150,7 +186,7 @@ function getAddedLineNumbers(projectRoot, file, isUntracked) {
     };
   }
 
-  const diff = gitOutput(projectRoot, ['diff', '--unified=0', '--no-ext-diff', 'HEAD', '--', file]);
+  const diff = gitOutput(projectRoot, ['diff', '--unified=0', '--no-ext-diff', compareRef, '--', file]);
   if (!diff.ok) return { lines: null, error: diff.error };
 
   const addedLines = new Set();
@@ -172,9 +208,11 @@ function getAddedLineNumbers(projectRoot, file, isUntracked) {
   return { lines: addedLines, error: null };
 }
 
-function getBaselineLineCount(projectRoot, file, isUntracked) {
+function getBaselineLineCount(projectRoot, file, isUntracked, baseRef = null) {
   if (isUntracked) return 0;
-  const baseline = gitOutput(projectRoot, ['show', `HEAD:${file}`]);
+  const compareRef = baseRef || 'HEAD';
+  if (!fileExistsInRef(projectRoot, compareRef, file)) return 0;
+  const baseline = gitOutput(projectRoot, ['show', `${compareRef}:${file}`]);
   return baseline.ok ? countLines(baseline.output) : null;
 }
 
@@ -217,12 +255,13 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
   );
 
   const strict = Boolean(options.strict);
+  const baseRef = options.baseRef || null;
   const baselineLineCounts = new Map();
   let blockingLocViolations = criticalLocViolations;
   let blockingSuppressions = criticalSuppressions;
 
   if (!strict) {
-    const changes = getChangedFiles(root);
+    const changes = getChangedFiles(root, baseRef);
     if (!changes.files) {
       if (criticalLocViolations.length || criticalSuppressions.length) {
         warnings.push(`Structural baseline unavailable (${changes.error}); repository-wide findings remain advisory in normal mode.`);
@@ -232,7 +271,7 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
     } else {
       blockingLocViolations = criticalLocViolations.filter((violation) => {
         if (!changes.files.has(violation.file)) return false;
-        const baselineLines = getBaselineLineCount(root, violation.file, changes.untracked.has(violation.file));
+        const baselineLines = getBaselineLineCount(root, violation.file, changes.untracked.has(violation.file), baseRef);
         baselineLineCounts.set(violation.file, baselineLines);
         if (baselineLines === null) {
           warnings.push(`Structural baseline unavailable for ${violation.file}; its LOC finding remains advisory in normal mode.`);
@@ -243,7 +282,7 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
 
       const addedLinesByFile = new Map();
       for (const file of changes.files) {
-        const addedResult = getAddedLineNumbers(root, file, changes.untracked.has(file));
+        const addedResult = getAddedLineNumbers(root, file, changes.untracked.has(file), baseRef);
         if (addedResult.error) {
           warnings.push(`Structural diff unavailable for ${file} (${addedResult.error}); new suppressions remain advisory in normal mode.`);
         } else if (addedResult.lines) {

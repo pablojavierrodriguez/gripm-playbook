@@ -42,6 +42,8 @@ Install all 17 skills and 6 actionable slash commands (`/discover`, `/refine`, `
 /plugin install gripm-playbook@gripm-playbook
 ```
 
+> **Distribution note:** `.claude-plugin/` and `.claude/commands/` are distributed directly via GitHub for the Claude Code Plugin Marketplace rather than inside the npm tarball.
+
 ### 4. Full or Lite Repository Governance (`init`) + Zero-Install Gates
 
 Configure progressive governance (`lite`, `standard`, or `strict` tiers across 7 harness adapters: Antigravity, Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode, and clean-session fallback):
@@ -49,6 +51,8 @@ Configure progressive governance (`lite`, `standard`, or `strict` tiers across 7
 ```bash
 npx @gripm/playbook init
 ```
+
+> **Standalone `lite` default:** Running `npx @gripm/playbook init --yes` in a standalone repository defaults to the `lite` tier and skips `backlog/tasks/` and `.gripm/config.json`. Pass `--board` or `--tier standard` / `--tier strict` to create the tracked item pool and Gripm Board config.
 
 ```text
   gripm · Playbook Onboarding
@@ -133,7 +137,7 @@ Every work item lives as a plain Markdown file in [`backlog/tasks/`](backlog/tas
 
 - **Canonical statuses:** `ideas`, `draft`, `blocked`, `doing`, `review`, `ready`, `done`, `dismissed`. The backlog is a planning container, never a status value.
 - **Refinement Gate (R1):** Ambiguities, edge cases, empty states, fallbacks, and negative scope are resolved before an item enters `doing`.
-- **Explicit Impediment Tracking:** Moving to `blocked` or `dismissed` requires a non-empty `blocked_reason` or `dismissed_reason`. Unblocking (`npx playbook gate unblock <ID>`) mechanically verifies that all upstream `dependencies` are `done`.
+- **Explicit Impediment Tracking:** Moving to `blocked` or `dismissed` requires a non-empty `blocked_reason` or `dismissed_reason`. Unblocking (`npx -y @gripm/playbook gate unblock <ID>`) mechanically verifies that all upstream `dependencies` are `done`.
 - **Decoupled Releases & Anti-State-Lie Invariant:** Sprints and releases are independent. Releases assemble delivered value from any available `ready` items. An item transitions to `done` exclusively after a verified physical deployment from `main`.
 
 ---
@@ -196,7 +200,7 @@ Upgrading the framework never overwrites human-authored instructions or local sk
 - **`AGENTS.md` is sacred:** Never overwritten during `sync`, and preserved even when running `init --force`.
 - **Cryptographic lockfile (`.gripm/playbook-lock.json`):** Every installed file is fingerprinted with `sha256`. Locally modified files are automatically classified under `customizations` and protected on every subsequent sync.
 - **Reversible updates:** Whenever a canonical file is updated, its previous revision is archived under `.gripm/backups/<ref>/`.
-- **Key flags:** `--dry-run`, `--tag <ref>`, `--stack <name>`, `--adopt` (record current disk state as baseline), `--force`, `--preset <name>`.
+- **Key flags:** `--dry-run`, `--tag <ref>`, `--stack <name>`, `--adopt` (record current disk state as baseline), `--force`.
 </details>
 
 <details>
@@ -251,9 +255,9 @@ Every change is validated in strict order of execution cost, with a 2-minute ant
 
 1. **Static & Type Integrity (`npm run validate`):** Typechecking, link validation, and manifest parity.
 2. **Headless Test Suite (`npm test`):** Fast unit and component integration tests with zero browser overhead.
-3. **Spec & Backlog Gate (`npx playbook review`):** Mechanical verification of acceptance criteria and dependencies (plus preventive LOC budget checks on `submit`).
-4. **File Budget & Modularity (`npx playbook check-loc`):** Guard against monolithic God-Files (< 1000 LOC).
-5. **Static UX Audit (`npx playbook audit --strict`):** Automated verification of all 20 UX and accessibility signatures across active profiles.
+3. **Spec & Backlog Gate (`npx -y @gripm/playbook review`):** Mechanical verification of acceptance criteria and dependencies (plus preventive LOC budget checks on `submit`).
+4. **File Budget & Modularity (`npx -y @gripm/playbook check-loc`):** Guard against monolithic God-Files (< 1000 LOC).
+5. **Static UX Audit (`npx -y @gripm/playbook audit --strict`):** Automated verification of all 20 UX and accessibility signatures across active profiles.
 6. **Production Build (`npm run build`):** Clean compilation verification when applicable.
 
 > [!IMPORTANT]

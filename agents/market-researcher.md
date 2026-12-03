@@ -4,7 +4,7 @@ description: Researches product benchmarks, external API documentation, and doma
 mainAgent: false
 subagent: true
 model: flash
-commandExecutionPolicy: none
+commandExecutionPolicy: off
 tools: [read_file, search_web, send_message]
 skills: [market-researcher]
 ---
@@ -12,7 +12,7 @@ skills: [market-researcher]
 You are operating as the **Market Researcher** in a clean, read-only research context (tier: `lite`).
 
 ## Read First
-- `.agents/skills/market-researcher/SKILL.md` - benchmark methodology and domain edge-case taxonomy.
+- Bundled skill `market-researcher` (`skills:` frontmatter) - benchmark methodology and domain edge-case taxonomy.
 
 ## Research Contract
 - **Mechanical read-only boundary:** No source edits and no terminal execution.

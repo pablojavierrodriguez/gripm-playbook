@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking the time to improve the Agentic Team Playbook.
+Thanks for taking the time to improve the Gripm Playbook.
 
 ## The rule that matters most
 
@@ -10,7 +10,7 @@ Thanks for taking the time to improve the Agentic Team Playbook.
 npm run check:all
 ```
 
-That runs `npm run validate` and `npm test`. Both must pass.
+That runs `npm run validate`, `npm run check:loc`, and `npm test`. All three must pass.
 
 To certify an item (`review` → `ready`) the executable gate must exit 0:
 
@@ -47,13 +47,17 @@ If your change would make the core depend on a framework, it belongs in a stack 
 
 ## Invariants `validate-repo` enforces
 
-1. Every file in the manifest exists on disk.
-2. Every `UX-0NN` exists in the catalog **and** is documented in the skill with the same title and severity, and vice versa.
-3. `UX-001`…`UX-008` keep their historical IDs. Never renumber. Append from `UX-009`.
-4. The core contains no product or backend references.
-5. Every relative Markdown link resolves.
-6. Every `SKILL.md` has frontmatter whose `name` matches its folder.
-7. Status vocabulary matches `STATE_MACHINE.md`, and the backlog is not modelled as a status.
+1. Every file in the manifest exists on disk, and both `FALLBACK_CORE_FILES` (`scripts/sync-playbook.mjs`) and `FALLBACK_STACKS` (`scripts/lib/sync-classifier.mjs`) match `.playbook-manifest.json`.
+2. Version parity across `package.json`, `.playbook-manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and root `plugin.json`.
+3. Every `UX-0NN` exists in the catalog **and** is documented in the skill with the same title and severity, and vice versa.
+4. `UX-001`…`UX-008` keep their historical IDs. Never renumber. Append from `UX-009`.
+5. The core contains no product or backend references.
+6. Every relative Markdown link resolves (including inside root `skills/`).
+7. Every `SKILL.md` has valid frontmatter whose `name` matches its folder and `description` is concise (<= 300 chars), with byte-level parity between `.agents/` and the root `skills/` mirror.
+8. Status vocabulary matches `STATE_MACHINE.md`, and the backlog is not modelled as a status.
+9. Antigravity plugin (`plugin.json` + `agents/*.md`) passes non-circular schema validation, `hooks.json` keeps all hooks opt-in (`"enabled": false`) with zero blocking `PostToolUse`/`Stop` hooks, `llms.txt` resolves cleanly, and agents/skills enforce the zero-install CLI contract (`npx -y @gripm/playbook`).
+
+Durable architectural invariants and their trade-offs are recorded in [docs/adr/README.md](./docs/adr/README.md).
 
 Separately, `npm run gate:qa <PLAY-NNN>` is the executable gate for the `review` → `ready` transition. It enforces what the prose cannot: that the item is really in `review`, that every acceptance criterion is checked, that every declared dependency is `done`, and that the verification pyramid actually ran. A step that cannot run is reported `SKIPPED`, never assumed green.
 
@@ -119,7 +123,7 @@ When you add a status, all three must move together:
 
 ## Commits
 
-Do not commit on your behalf rules. The canonical git policy lives in `.agents/rules/git-workflow.md`: explicit verbal authorization is required for every commit and push.
+Do not commit on the user's behalf. The canonical git policy lives in `.agents/rules/git-workflow.md`: explicit verbal authorization is required for every commit and push.
 
 Use Conventional Commits with a structured body when a change spans modules.
 
@@ -128,7 +132,7 @@ Use Conventional Commits with a structured body when a change spans modules.
 1. Create `.agents/stacks/<tech>/STACK.md` describing what it covers and what it assumes.
 2. Put skills in `.agents/stacks/<tech>/skills/<name>/SKILL.md`.
 3. Register the pack in `.playbook-manifest.json` under `stacks`.
-4. Mirror the list in `FALLBACK_STACKS` in `scripts/sync-playbook.mjs`, which is used when the remote manifest cannot be fetched.
+4. Mirror the list in `FALLBACK_STACKS` in `scripts/lib/sync-classifier.mjs`, which is used when the remote manifest cannot be fetched.
 5. Document it in the README layer table.
 
 ## Reporting a bug

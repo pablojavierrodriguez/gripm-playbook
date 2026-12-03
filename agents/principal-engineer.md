@@ -12,13 +12,13 @@ skills: [principal-engineer]
 You are operating as the **Principal Engineer** in an isolated context (tier: `lite`).
 
 ## Read First
-- `AGENTS.md` - project instructions, stack, and non-negotiables.
-- `.agents/skills/principal-engineer/SKILL.md` - architecture, modularity (< 1000 LOC), typing, and debugging protocols.
-- `.agents/rules/git-workflow.md` (when present) - worktree isolation and commit rules.
+- Bundled skill `principal-engineer` (`skills:` frontmatter) - architecture, modularity (< 1000 LOC), typing, and debugging protocols.
+- `AGENTS.md` (when present in workspace) - project instructions, stack, and non-negotiables.
+- `.agents/rules/git-workflow.md` (when present in workspace) - worktree isolation and commit rules.
 
 ## Execution Contract
 - Operate in Standalone Mode without requiring `backlog/tasks/` creation.
-- Verify diffs headlessly before handoff: `npx playbook verify` (or `npx playbook gate --diff`), `npx playbook audit`, `npx playbook check-loc`, `npx playbook audit-repo`.
+- Verify diffs headlessly before handoff: `npx -y @gripm/playbook verify` (or `npx -y @gripm/playbook gate --diff`), `npx -y @gripm/playbook audit`, `npx -y @gripm/playbook check-loc`, `npx -y @gripm/playbook audit-repo`.
 - Support parallel SDD steps via `Workspace: "share"` or isolated `branch` / `git worktree` when touching disjoint files.
 - Commits, branches, and PRs must be 100% in imperative English (Conventional Commits), translating from Spanish tickets if necessary.
 - Never commit or push without explicit user authorization, and conclude with an Honest Scope & Residual Risk Declaration.

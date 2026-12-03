@@ -31,6 +31,12 @@ jobs:
       - name: Validate repository consistency
         run: npm run validate
 
+      - name: Check file line budget (strict)
+        run: npm run check:loc:strict
+
+      - name: Audit repository health (strict)
+        run: npm run audit:repo:strict
+
       - name: Rule engine tests
         run: npm test
 
@@ -128,18 +134,11 @@ jobs:
             echo "✅ GitHub Release $TAG ya existe. Omitiendo creación duplicada."
           else
             echo "📦 Extrayendo notas de la release desde CHANGELOG.md..."
-            RELEASE_VERSION="$RELEASE_VERSION" node -e "
-              const fs = require('fs');
-              const changelog = fs.readFileSync('CHANGELOG.md', 'utf8');
-              const version = process.env.RELEASE_VERSION;
-              const part = changelog.split('## [' + version + ']')[1];
-              const notes = part ? part.split(/\n## \[/)[0].replace(/^[^\n]*\n/, '').trim() : ('Release oficial v' + version + ' de @gripm/playbook');
-              fs.writeFileSync('release-notes.txt', notes + '\n');
-            "
+            node scripts/extract-release-notes.mjs "$RELEASE_VERSION"
 
             echo "🚀 Creando GitHub Release $TAG..."
             gh release create "$TAG" \
-              --title "v$RELEASE_VERSION" \
+              --title "$(cat release-title.txt)" \
               --notes-file release-notes.txt
             echo "✅ GitHub Release $TAG creada exitosamente."
           fi

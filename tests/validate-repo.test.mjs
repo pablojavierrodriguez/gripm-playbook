@@ -595,3 +595,124 @@ describe('Testing scalability, Coverage Ratchet, and Inspect Setup First (PLAY-0
   });
 });
 
+describe('Portable skills/ link validation and zero-install CLI guard (PLAY-103)', () => {
+  test('fails when a broken relative Markdown link is introduced inside skills/', () => {
+    const dir = sandbox((root) => {
+      const p = path.join(root, 'skills', 'pm-orchestrator', 'SKILL.md');
+      fs.writeFileSync(
+        p,
+        `${fs.readFileSync(p, 'utf8')}\nSee [broken](../../NON_EXISTENT_FILE.md).\n`,
+        'utf8',
+      );
+    });
+
+    const { code, stdout } = runValidator(dir);
+    assert.notEqual(code, 0, 'broken relative link inside skills/ must fail validate-repo');
+    assert.match(stdout, /\[links\].*skills[\\/]+pm-orchestrator[\\/]+SKILL\.md links to a missing path: \.\.\/\.\.\/NON_EXISTENT_FILE\.md/);
+  });
+
+  test('fails when bare "npx playbook " appears in agents/ or skills/', () => {
+    const dirAgent = sandbox((root) => {
+      const p = path.join(root, 'agents', 'qa-auditor.md');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace('npx -y @gripm/playbook verify', 'npx playbook verify'),
+        'utf8',
+      );
+    });
+    const resAgent = runValidator(dirAgent);
+    assert.notEqual(resAgent.code, 0, 'bare "npx playbook " in agents/ must fail validate-repo');
+    assert.match(resAgent.stdout, /\[cli\] agents\/qa-auditor\.md contains bare "npx playbook "/);
+
+    const dirSkill = sandbox((root) => {
+      const p = path.join(root, 'skills', 'qa-auditor', 'SKILL.md');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace('npx -y @gripm/playbook verify', 'npx playbook verify'),
+        'utf8',
+      );
+    });
+    const resSkill = runValidator(dirSkill);
+    assert.notEqual(resSkill.code, 0, 'bare "npx playbook " in skills/ must fail validate-repo');
+    assert.match(resSkill.stdout, /\[cli\] skills\/qa-auditor\/SKILL\.md contains bare "npx playbook "/);
+  });
+});
+
+describe('manifest ⇄ FALLBACK_STACKS (PLAY-106)', () => {
+  test('fails when a manifest stack file is missing from FALLBACK_STACKS', () => {
+    const dir = sandbox((root) => {
+      const p = path.join(root, 'scripts', 'lib', 'sync-classifier.mjs');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace("    '.agents/stacks/nextjs/skills/nextjs-app-router/SKILL.md',\n", ''),
+        'utf8',
+      );
+    });
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /\[manifest\].*nextjs-app-router\/SKILL\.md \(stack "nextjs"\) is in the manifest but missing from FALLBACK_STACKS/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('fails when a manifest stack key is missing from FALLBACK_STACKS', () => {
+    const dir = sandbox((root) => {
+      const p = path.join(root, 'scripts', 'lib', 'sync-classifier.mjs');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace(/\s+mobile:\s*\[[\s\S]*?\],\n/, '\n'),
+        'utf8',
+      );
+    });
+    try {
+      const { code, stdout } = runValidator(dir);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /\[manifest\].*stack "mobile" is in the manifest but missing from FALLBACK_STACKS/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('fails when FALLBACK_STACKS contains an extra stack key or extra file not in the manifest', () => {
+    const dirExtraFile = sandbox((root) => {
+      const p = path.join(root, 'scripts', 'lib', 'sync-classifier.mjs');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace(
+          "    '.agents/stacks/nextjs/skills/nextjs-app-router/SKILL.md',\n",
+          "    '.agents/stacks/nextjs/skills/nextjs-app-router/SKILL.md',\n    '.agents/stacks/nextjs/EXTRA.md',\n",
+        ),
+        'utf8',
+      );
+    });
+    try {
+      const { code, stdout } = runValidator(dirExtraFile);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /\[manifest\].*EXTRA\.md \(stack "nextjs"\) is in FALLBACK_STACKS but not in the manifest/);
+    } finally {
+      fs.rmSync(dirExtraFile, { recursive: true, force: true });
+    }
+
+    const dirExtraKey = sandbox((root) => {
+      const p = path.join(root, 'scripts', 'lib', 'sync-classifier.mjs');
+      fs.writeFileSync(
+        p,
+        fs.readFileSync(p, 'utf8').replace(
+          'export const FALLBACK_STACKS = {\n',
+          "export const FALLBACK_STACKS = {\n  ghost: ['.agents/stacks/ghost/STACK.md'],\n",
+        ),
+        'utf8',
+      );
+    });
+    try {
+      const { code, stdout } = runValidator(dirExtraKey);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /\[manifest\].*stack "ghost" is in FALLBACK_STACKS but not in the manifest/);
+    } finally {
+      fs.rmSync(dirExtraKey, { recursive: true, force: true });
+    }
+  });
+});
+

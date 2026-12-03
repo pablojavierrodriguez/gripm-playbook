@@ -209,4 +209,45 @@ describe('check-loc: CLI runner', () => {
     assert.equal(parsed.passed, true);
     assert.equal(parsed.scanned, 1);
   });
+
+  test('scans a single file passed via --src, --path, or positional arg and enforces --strict / --max (PLAY-102)', () => {
+    const dir = createTempDir();
+    const bigFile = createFile(dir, 'src/large.js', 'const x = 1;\n'.repeat(120));
+
+    // --src <file> with --json
+    const srcJson = spawnSync(process.execPath, [CHECK_LOC_BIN, '--src', bigFile, '--max', '100', '--json'], {
+      encoding: 'utf8'
+    });
+    assert.equal(srcJson.status, 0);
+    const srcParsed = JSON.parse(srcJson.stdout);
+    assert.equal(srcParsed.scanned, 1);
+    assert.equal(srcParsed.violations.length, 1);
+    assert.equal(srcParsed.violations[0].lines, 120);
+
+    // --src <file> --strict --max 100 must exit 1
+    const srcStrict = spawnSync(process.execPath, [CHECK_LOC_BIN, '--src', bigFile, '--max', '100', '--strict'], {
+      encoding: 'utf8'
+    });
+    assert.equal(srcStrict.status, 1);
+    assert.match(srcStrict.stdout, /Scanned:\s+1 source files/);
+    assert.match(srcStrict.stdout, /FILE BUDGET FAILED/);
+
+    // --path <file> --strict --max 100 must exit 1
+    const pathStrict = spawnSync(process.execPath, [CHECK_LOC_BIN, '--path', bigFile, '--max', '100', '--strict', '--json'], {
+      encoding: 'utf8'
+    });
+    assert.equal(pathStrict.status, 1);
+    const pathParsed = JSON.parse(pathStrict.stdout);
+    assert.equal(pathParsed.scanned, 1);
+    assert.equal(pathParsed.passed, false);
+
+    // positional <file> --strict --max 100 must exit 1
+    const posStrict = spawnSync(process.execPath, [CHECK_LOC_BIN, bigFile, '--max', '100', '--strict', '--json'], {
+      encoding: 'utf8'
+    });
+    assert.equal(posStrict.status, 1);
+    const posParsed = JSON.parse(posStrict.stdout);
+    assert.equal(posParsed.scanned, 1);
+    assert.equal(posParsed.passed, false);
+  });
 });

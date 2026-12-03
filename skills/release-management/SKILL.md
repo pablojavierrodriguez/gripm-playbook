@@ -9,7 +9,7 @@ description: Leads the 6-phase release lifecycle with SemVer 2.0 calculation, us
 
 Ensure that production releases deliver verified business value, adhere strictly to Semantic Versioning (SemVer 2.0), maintain total user-facing communication quality, and preserve state integrity across the repository.
 
-> **Delivery Authority:** In **Standalone Mode (Default)**, Release Management packages verified changes from `dev` / release branches, tags SemVer 2.0 releases, executes deploy hooks, and reconciles `CHANGELOG.md` or external issue trackers without requiring `backlog/tasks/`. In **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present)**, moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) in conjunction with an actual production deployment (Transition T4), consuming items certified in clean-context QA per [`.agents/TEAM_PLAYBOOK.md`](../../TEAM_PLAYBOOK.md). Marking an item `done` without an actual deployment is a state lie.
+> **Delivery Authority:** In **Standalone Mode (Default)**, Release Management packages verified changes from `dev` / release branches, tags SemVer 2.0 releases, executes deploy hooks, and reconciles `CHANGELOG.md` or external issue trackers without requiring `backlog/tasks/`. In **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present)**, moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) in conjunction with an actual production deployment (Transition T4), consuming items certified in clean-context QA per `.agents/TEAM_PLAYBOOK.md`. Marking an item `done` without an actual deployment is a state lie.
 
 ---
 
@@ -17,7 +17,7 @@ Ensure that production releases deliver verified business value, adhere strictly
 
 This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
 
-- **Standalone Mode (Default):** Runs the 6-phase release protocol on any repository without requiring `backlog/tasks/`, `.agents/STATE_MACHINE.md`, `npx playbook gate <ID>`, or `@gripm/board` MCP tools. Phase 0 inspects `git log main..dev` and `git status --porcelain`; Phase 1 runs `npx playbook verify` / `npx playbook gate --diff` alongside the project's test/build scripts; Phase 2 - 5 compute SemVer 2.0, build user-facing release notes, run the canonical `dev -> main -> tag -> dev` git flow, and invoke the deploy hook; Phase 6 reconciles `CHANGELOG.md`, GitHub Releases, or external issue trackers (Linear, Jira, GitHub Issues) without requiring `backlog/tasks/`.
+- **Standalone Mode (Default):** Runs the 6-phase release protocol on any repository without requiring `backlog/tasks/`, `.agents/STATE_MACHINE.md`, `npx -y @gripm/playbook gate <ID>`, or `@gripm/board` MCP tools. Phase 0 inspects `git log main..dev` and `git status --porcelain`; Phase 1 runs `npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` alongside the project's test/build scripts; Phase 2 - 5 compute SemVer 2.0, build user-facing release notes, run the canonical `dev -> main -> tag -> dev` git flow, and invoke the deploy hook; Phase 6 reconciles `CHANGELOG.md`, GitHub Releases, or external issue trackers (Linear, Jira, GitHub Issues) without requiring `backlog/tasks/`.
 - **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Enforces `ready -> done` backlog reconciliation, the `Production ⊆ done` invariant, `releasedAt: "vX.Y.Z"` stamping, `backlog/releases.json`, and `npm run backlog:sync`.
 
 ---
@@ -96,8 +96,8 @@ A release cut is prohibited if any verification layer fails. Execute the Verific
 
 1. **Unified Standalone Diff/Pyramid Gate (when `@gripm/playbook` is available):**
    ```bash
-   npx playbook verify --base main --strict
-   # or: npx playbook gate --diff --base main --strict
+   npx -y @gripm/playbook verify --base main --strict
+   # or: npx -y @gripm/playbook gate --diff --base main --strict
    ```
 2. **Strict Typecheck & Consistency:**
    ```bash
@@ -116,12 +116,12 @@ A release cut is prohibited if any verification layer fails. Execute the Verific
    ```
 5. **File Budget & Modularity:**
    ```bash
-   npx playbook check-loc
+   npx -y @gripm/playbook check-loc
    # Confirm all files respect the 1000 LOC ceiling
    ```
 6. **Static UX Audit:**
    ```bash
-   npx playbook audit --strict
+   npx -y @gripm/playbook audit --strict
    # Confirm zero critical UX regressions, accessibility flaws, or em-dash violations
    ```
 7. **Production Build:**

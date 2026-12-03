@@ -168,17 +168,30 @@ function toPosixPath(value) {
 }
 
 function globToRegExpSource(glob) {
-  return glob
-    .split('')
-    .reduce((acc, char, index, chars) => {
-      if (char === '*') {
-        if (chars[index + 1] === '*') return `${acc}.*`;
-        return `${acc}[^/]*`;
+  let out = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const char = glob[i];
+    if (char === '*') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 2;
+        } else {
+          out += '.*';
+          i += 1;
+        }
+      } else {
+        out += '[^/]*';
       }
-      if (char === '?') return `${acc}[^/]`;
-      if (char === '/') return `${acc}/`;
-      return acc + char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }, '');
+    } else if (char === '?') {
+      out += '[^/]';
+    } else if (char === '/') {
+      out += '/';
+    } else {
+      out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return out;
 }
 
 function compileExcludes(patterns) {
@@ -305,8 +318,17 @@ function loadCatalog(config, root = process.cwd(), rulesPath = DEFAULT_RULES_PAT
     if (!SEVERITY_ORDER.includes(rule.severity)) {
       fatal(`Rule ${rule.id} has invalid severity "${rule.severity}".`);
     }
-    if (!rule.check || !Array.isArray(rule.check.line) || !rule.check.line.length
-      && !rule.check.alsoContent) {
+    const hasSignature = Boolean(
+      rule.check
+      && typeof rule.check === 'object'
+      && (
+        (Array.isArray(rule.check.line) && rule.check.line.length > 0)
+        || (Array.isArray(rule.check.alsoContent) && rule.check.alsoContent.length > 0)
+        || (Array.isArray(rule.check.lineRegex) && rule.check.lineRegex.length > 0)
+        || (Array.isArray(rule.check.alsoContentRegex) && rule.check.alsoContentRegex.length > 0)
+      ),
+    );
+    if (!hasSignature) {
       fatal(`Rule ${rule.id} has no detection signature.`);
     }
   }

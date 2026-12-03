@@ -1,5 +1,5 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-11-27 por gripm
+> Consolidado generado el 2026-12-02 por gripm
 
 ## Resumen de Estados
 
@@ -115,57 +115,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 
 ---
 
-### 🔍 Review & QA (1)
-
-#### [PLAY-100] Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests
-- **Prioridad**: `high` | **Tipo**: `bug`
-- **Sprint / Milestone**: v3.0.0
-
-### Problem Statement
-1. **Global `rules/AGENTS.md` Duplication & Context Collision:** Shipping `rules/AGENTS.md` inside the native Antigravity plugin (`~/.gemini/config/plugins/gripm-playbook/rules/AGENTS.md`) injects an always-on global `<RULE>` block into every Antigravity session across all workspaces. When a repository already versions its own `AGENTS.md` (via `npx @gripm/playbook init` or dogfooding in `gripm` / `gripm-playbook`), the model receives two competing `AGENTS.md` rule blocks simultaneously, duplicating router instructions and risking Standalone `lite` vs. Tracked Mode ambiguity.
-2. **Windows / Sandbox `npm pack` Cache `EPERM` in Test Suite:** `tests/validate-repo.test.mjs` runs `npm pack --dry-run --json` using the default host npm cache (`%LOCALAPPDATA%\npm-cache`), triggering `EPERM` failures in restricted Windows / sandbox environments.
-
-### Bounded Scope & Decisions (Option A - PO Approved)
-- **In-Scope:**
-  - **Eliminate `rules/AGENTS.md` from `@gripm/playbook` Antigravity Plugin (Option A):**
-    - Delete `rules/AGENTS.md` and the `rules/` directory from the repository root, and remove `"rules"` from `"files"` in `package.json`.
-    - Refactor `scripts/lib/antigravity-plugin.mjs` so `syncAntigravityPlugin` stops generating `rules/AGENTS.md` and self-heals legacy trees by removing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`.
-    - Enforce in `checkAntigravityPluginParity` / `validateAntigravityPlugin` that `rules/AGENTS.md` must **not** exist (`rules/AGENTS.md must not exist; rely on skills/ and agents/ progressive disclosure to prevent global AGENTS.md collisions across workspaces`).
-    - Update `scripts/sync-root-skills.mjs` `--plugin` CLI output to report `skills/` and `agents/` parity without referencing `rules/AGENTS.md`.
-  - **Clarify Global Plugin vs. Per-Repository `init`:**
-    - Update `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` removing `rules/AGENTS.md` references and explaining when to use the global Antigravity plugin (automatic Standalone `lite` skills and native role subagents with zero repo files) versus `npx @gripm/playbook init` (versioning `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters in Git).
-    - Align `PLAY-096` notes/description to record that `rules/AGENTS.md` was superseded in `PLAY-100` (Option A) while preserving `PLAY-096` in `status: ready`.
-  - **Isolate `npm_config_cache` in `tests/validate-repo.test.mjs`:**
-    - Pass a temporary `npm_config_cache` directory (`os.tmpdir()`) to `npm pack --dry-run --json` and clean it up in `finally`, updating `pkg.files` assertions to `['plugin.json', 'agents', 'assets', 'hooks', 'hooks.json']` and `!pkg.files.includes('rules')`.
-  - **Self-Healing Plugin Sync (`--root`):**
-    - `node scripts/sync-root-skills.mjs --plugin --root <pluginDir>` removes legacy `rules/AGENTS.md` (and empty `rules/`) and synchronizes `skills/` and `agents/` in any installed plugin directory.
-
-- **Out-of-Scope:**
-  - Changes to `@gripm/board` (`gripm` repository or `gripm` plugin).
-  - Modifying `.agents/rules/git-workflow.md` (per-repository governance rule installed by `init`).
-
-### Technical Blast Radius
-- `rules/AGENTS.md` (deleted)
-- `package.json`
-- `scripts/lib/antigravity-plugin.mjs`
-- `scripts/sync-root-skills.mjs`
-- `README.md`
-- `llms.txt`
-- `docs/ANTIGRAVITY_MARKETPLACE.md`
-- `tests/commands-plugin.test.mjs`
-- `tests/validate-repo.test.mjs`
-- `backlog/tasks/PLAY-096 - Empaquetado y validacion del plugin nativo de Antigravity para gripm-playbook.md`
-
-**Criterios de Aceptación:**
-- [x] #1 `rules/AGENTS.md` and `rules/` are removed from the repository root, `"rules"` is removed from `package.json` `files`, and `npm pack --dry-run --json` excludes `rules/`.
-- [x] #2 `syncAntigravityPlugin` in `scripts/lib/antigravity-plugin.mjs` no longer generates `rules/AGENTS.md`, self-heals existing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`, and `checkAntigravityPluginParity` / `validateAntigravityPlugin` fail if `rules/AGENTS.md` exists.
-- [x] #3 `scripts/sync-root-skills.mjs`, `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` remove `rules/AGENTS.md` references and clearly document Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init` without unicode em-dashes or en-dashes.
-- [x] #4 `tests/validate-repo.test.mjs` isolates `npm_config_cache` in `os.tmpdir()` during `npm pack --dry-run --json` (eliminating Windows/sandbox `EPERM`), and `tests/commands-plugin.test.mjs` verifies Option A self-healing and stray `rules/AGENTS.md` rejection.
-- [x] #5 `PLAY-096` documentation is aligned with Option A (remaining in `status: ready`), and `npm run plugin:sync -- --check`, `npm run check:all`, and `npm run audit:repo -- --strict` all exit 0.
-
----
-
-### 🚀 Ready for Deploy (22)
+### 🚀 Ready for Deploy (29)
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
 - **Prioridad**: `medium` | **Tipo**: `feature`
@@ -808,6 +758,206 @@ Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`
 - [x] #2 All hook handlers use portable Node `.mjs` commands reading camelCase JSON from `stdin` and writing valid hook JSON to `stdout` in < 100 ms on both Windows (`cmd /c`) and Linux/macOS (`sh -c`).
 - [x] #3 No blocking `PostToolUse` test/lint runners or aggressive `Stop` hooks are shipped; `SessionStart` is a silent no-op outside Gripm/Playbook repositories.
 - [x] #4 Cross-platform unit tests verify stdin/stdout hook contracts and `agy plugin validate --strict` passes for Marketplace submission.
+
+---
+
+#### [PLAY-100] Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **Global `rules/AGENTS.md` Duplication & Context Collision:** Shipping `rules/AGENTS.md` inside the native Antigravity plugin (`~/.gemini/config/plugins/gripm-playbook/rules/AGENTS.md`) injects an always-on global `<RULE>` block into every Antigravity session across all workspaces. When a repository already versions its own `AGENTS.md` (via `npx @gripm/playbook init` or dogfooding in `gripm` / `gripm-playbook`), the model receives two competing `AGENTS.md` rule blocks simultaneously, duplicating router instructions and risking Standalone `lite` vs. Tracked Mode ambiguity.
+2. **Windows / Sandbox `npm pack` Cache `EPERM` in Test Suite:** `tests/validate-repo.test.mjs` runs `npm pack --dry-run --json` using the default host npm cache (`%LOCALAPPDATA%\npm-cache`), triggering `EPERM` failures in restricted Windows / sandbox environments.
+
+### Bounded Scope & Decisions (Option A - PO Approved)
+- **In-Scope:**
+  - **Eliminate `rules/AGENTS.md` from `@gripm/playbook` Antigravity Plugin (Option A):**
+    - Delete `rules/AGENTS.md` and the `rules/` directory from the repository root, and remove `"rules"` from `"files"` in `package.json`.
+    - Refactor `scripts/lib/antigravity-plugin.mjs` so `syncAntigravityPlugin` stops generating `rules/AGENTS.md` and self-heals legacy trees by removing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`.
+    - Enforce in `checkAntigravityPluginParity` / `validateAntigravityPlugin` that `rules/AGENTS.md` must **not** exist (`rules/AGENTS.md must not exist; rely on skills/ and agents/ progressive disclosure to prevent global AGENTS.md collisions across workspaces`).
+    - Update `scripts/sync-root-skills.mjs` `--plugin` CLI output to report `skills/` and `agents/` parity without referencing `rules/AGENTS.md`.
+  - **Clarify Global Plugin vs. Per-Repository `init`:**
+    - Update `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` removing `rules/AGENTS.md` references and explaining when to use the global Antigravity plugin (automatic Standalone `lite` skills and native role subagents with zero repo files) versus `npx @gripm/playbook init` (versioning `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters in Git).
+    - Align `PLAY-096` notes/description to record that `rules/AGENTS.md` was superseded in `PLAY-100` (Option A) while preserving `PLAY-096` in `status: ready`.
+  - **Isolate `npm_config_cache` in `tests/validate-repo.test.mjs`:**
+    - Pass a temporary `npm_config_cache` directory (`os.tmpdir()`) to `npm pack --dry-run --json` and clean it up in `finally`, updating `pkg.files` assertions to `['plugin.json', 'agents', 'assets', 'hooks', 'hooks.json']` and `!pkg.files.includes('rules')`.
+  - **Self-Healing Plugin Sync (`--root`):**
+    - `node scripts/sync-root-skills.mjs --plugin --root <pluginDir>` removes legacy `rules/AGENTS.md` (and empty `rules/`) and synchronizes `skills/` and `agents/` in any installed plugin directory.
+
+- **Out-of-Scope:**
+  - Changes to `@gripm/board` (`gripm` repository or `gripm` plugin).
+  - Modifying `.agents/rules/git-workflow.md` (per-repository governance rule installed by `init`).
+
+### Technical Blast Radius
+- `rules/AGENTS.md` (deleted)
+- `package.json`
+- `scripts/lib/antigravity-plugin.mjs`
+- `scripts/sync-root-skills.mjs`
+- `README.md`
+- `llms.txt`
+- `docs/ANTIGRAVITY_MARKETPLACE.md`
+- `tests/commands-plugin.test.mjs`
+- `tests/validate-repo.test.mjs`
+- `backlog/tasks/PLAY-096 - Empaquetado y validacion del plugin nativo de Antigravity para gripm-playbook.md`
+
+**Criterios de Aceptación:**
+- [x] #1 `rules/AGENTS.md` and `rules/` are removed from the repository root, `"rules"` is removed from `package.json` `files`, and `npm pack --dry-run --json` excludes `rules/`.
+- [x] #2 `syncAntigravityPlugin` in `scripts/lib/antigravity-plugin.mjs` no longer generates `rules/AGENTS.md`, self-heals existing `rules/AGENTS.md` (and empty `rules/`) when `dryRun` is `false`, and `checkAntigravityPluginParity` / `validateAntigravityPlugin` fail if `rules/AGENTS.md` exists.
+- [x] #3 `scripts/sync-root-skills.mjs`, `README.md`, `llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md` remove `rules/AGENTS.md` references and clearly document Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init` without unicode em-dashes or en-dashes.
+- [x] #4 `tests/validate-repo.test.mjs` isolates `npm_config_cache` in `os.tmpdir()` during `npm pack --dry-run --json` (eliminating Windows/sandbox `EPERM`), and `tests/commands-plugin.test.mjs` verifies Option A self-healing and stray `rules/AGENTS.md` rejection.
+- [x] #5 `PLAY-096` documentation is aligned with Option A (remaining in `status: ready`), and `npm run plugin:sync -- --check`, `npm run check:all`, and `npm run audit:repo -- --strict` all exit 0.
+
+---
+
+#### [PLAY-101] Corregir schema de agentes nativos Antigravity, validacion no circular y bypass en hook PreToolUse
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **Invalid `commandExecutionPolicy: none` in Antigravity agents:** `agents/market-researcher.md` and `agents/product-designer.md` (rendered by `scripts/lib/antigravity-agents.mjs`) declare `commandExecutionPolicy: none`, which is not in Antigravity's valid enum (`off | auto | eager | sandbox`). As a result, Antigravity silently drops both subagents at runtime.
+2. **Circular agent validation:** `scripts/lib/antigravity-plugin.mjs` only compares `agents/*.md` byte-for-byte against `renderAntigravityAgents()` without validating frontmatter fields against Antigravity's schema, letting invalid values pass CI.
+3. **Standalone plugin Read First paths & tool allowlists:** Bundled global plugin agents (`tier: lite`) instruct reading `AGENTS.md` and `.agents/...` files that do not exist in uninitialized workspaces, and `pm-orchestrator` omits `ask_question`, `manage_subagents`, and `search_web`.
+4. **PreToolUse hook regex bypass & missing `git commit` guard:** `hooks/pre-tool-use.mjs` only matches single-letter short flags before `git push` (`git --no-pager push` bypasses it) and does not guard `git commit` (PO approved Option A: guard both `git ... push` and `git ... commit` with `force_ask`).
+
+### Bounded Scope
+- Fix `commandExecutionPolicy: off`, `pm-orchestrator` tool allowlist, and portable plugin-mode `Read First` guidance in `scripts/lib/antigravity-agents.mjs`.
+- Add strict non-circular YAML frontmatter schema validation for `agents/*.md` in `scripts/lib/antigravity-plugin.mjs`.
+- Harden `hooks/pre-tool-use.mjs` to match short and long git flags before `push` and `commit`.
+- Author `docs/adr/README.md` and `docs/adr/ADR-001-antigravity-plugin-agent-schema-and-boundaries.md`, and update `docs/ANTIGRAVITY_MARKETPLACE.md`.
+- Add mutation-verified regression tests in `tests/commands-plugin.test.mjs`.
+
+**Criterios de Aceptación:**
+- [x] #1 `scripts/lib/antigravity-agents.mjs` and synced `agents/*.md` use `commandExecutionPolicy: off` (never `none`) for `market-researcher` and `product-designer`, add `ask_question`, `manage_subagents`, and `search_web` to `pm-orchestrator`, and use portable plugin-mode `Read First` instructions for bundled `agents/*.md`.
+- [x] #2 `scripts/lib/antigravity-plugin.mjs` validates `agents/*.md` YAML frontmatter non-circularly (name kebab-case matching filename, non-empty description, boolean `mainAgent`/`subagent`, valid `model` in `inherit|flash|pro`, valid `commandExecutionPolicy` in `off|auto|eager|sandbox`, non-empty `tools`, and every declared `skills` entry existing in `skills/<name>/SKILL.md`).
+- [x] #3 `hooks/pre-tool-use.mjs` returns `force_ask` for `git push` and `git commit` even with short or long git flags (e.g. `git --no-pager push`, `git -c k=v commit`, `git --git-dir=.git push`) and `{}` for safe commands.
+- [x] #4 `docs/adr/README.md`, `docs/adr/ADR-001-antigravity-plugin-agent-schema-and-boundaries.md`, and updated `docs/ANTIGRAVITY_MARKETPLACE.md` document the agent schema contract, hook coverage, and non-circular validation invariant with zero em/en-dashes.
+- [x] #5 Regression tests in `tests/commands-plugin.test.mjs` cover every fix and `node --test tests/commands-plugin.test.mjs` passes with exit 0.
+
+---
+
+#### [PLAY-102] Corregir falsos verdes en gate diff --base, check-loc sobre archivos, actor --by= y rutas con espacios
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **False green on `gate --diff --base <ref>` / `verify --base <ref>`:** `scripts/lib/diff-verify.mjs` calls `checkStructuralHealth()` without passing `baseRef`, and `scripts/lib/anti-slop.mjs` hardcodes `HEAD`. Committed branch regressions (>= 1000 LOC files or newly added `@ts-ignore` / `eslint-disable`) pass with exit code 0 misclassified as pre-existing.
+2. **File paths with spaces truncated in `inspectDiffText`:** `scripts/lib/anti-slop.mjs` uses `line.split(' ')[3]` on `diff --git` headers, corrupting paths containing spaces.
+3. **`check-loc.mjs` silently scans 0 files on single-file targets:** Passing `--src <file>` or positional `<file>` passes `{ path: targetPath }` instead of `options.src`, causing `walk()` to swallow `ENOTDIR` and report `0 source files` (exit 0).
+4. **`--by=<actor>` / `--as=<actor>` ignored by `resolveActor`:** `scripts/gate-qa.mjs` checks `startsWith('--by=')`, but `scripts/lib/task-inspection.mjs` only parses space-separated `--by <actor>`.
+
+### Bounded Scope
+- Propagate `baseRef` from `diff-verify.mjs` into `checkStructuralHealth()` in `scripts/lib/anti-slop.mjs` and support spaces in diff paths.
+- Fix single-file and `--src` handling in `scripts/check-loc.mjs`.
+- Support `--by=<actor>` and `--as=<actor>` in `scripts/lib/task-inspection.mjs`.
+- Update CLI help text and `.agents/skills/qa-auditor/SKILL.md` (+ `skills/qa-auditor/SKILL.md`).
+- Add regression tests in `tests/gate-qa.test.mjs`, `tests/structural-health-delta.test.mjs`, and `tests/check-loc.test.mjs`.
+
+**Criterios de Aceptación:**
+- [x] #1 `diff-verify.mjs` passes `baseRef` to `checkStructuralHealth()`, and `anti-slop.mjs` computes changed files, added lines, and baseline line counts against `baseRef` when provided (failing exit 1 on committed >= 1000 LOC files or newly introduced suppressions vs `--base`).
+- [x] #2 `inspectDiffText()` in `scripts/lib/anti-slop.mjs` accurately extracts file paths containing spaces.
+- [x] #3 `scripts/check-loc.mjs` properly scans a single file when passed via `--src <file>`, `--path <file>`, or positional `<file>` (reporting `scanned: 1` and enforcing thresholds instead of returning 0 files).
+- [x] #4 `resolveActor()` in `scripts/lib/task-inspection.mjs` parses `--by=<actor>` and `--as=<actor>` in addition to `--by <actor>` and `--as <actor>`.
+- [x] #5 CLI help text (`check-loc.mjs`, `gate-qa.mjs`) and `.agents/skills/qa-auditor/SKILL.md` (+ mirror `skills/qa-auditor/SKILL.md`) document these behaviors accurately, and targeted tests (`tests/gate-qa.test.mjs`, `tests/structural-health-delta.test.mjs`, `tests/check-loc.test.mjs`) pass with exit 0.
+
+---
+
+#### [PLAY-103] Estandarizar comandos zero-install npx -y @gripm/playbook y resolver enlaces rotos en skills mirror
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **Broken `npx playbook ...` invocations in Standalone / Zero-Install mode:** Generated templates, native agents, workflows, README, and core skills still invoke `npx playbook ...`, which tries to download an unrelated npm package `playbook` whenever `@gripm/playbook` is not locally installed in `node_modules`.
+2. **11 broken relative links in `skills/` mirror:** Mirroring `.agents/skills/` to root `skills/` left 11 broken `../../TEAM_PLAYBOOK.md`, `../../STATE_MACHINE.md`, and `../../rules/git-workflow.md` links, which were hidden by skipping `skills/` in `scripts/lib/doc-checks.mjs`.
+
+### Bounded Scope
+- Standardize `npx playbook ...` -> `npx -y @gripm/playbook ...` across templates, agents, workflows, commands, README, and skills.
+- Replace cross-directory `../../...` Markdown links in `.agents/skills/*/SKILL.md` with inline code references (preserving internal `./references/*` links), re-sync `skills/` and `agents/`, and remove the `skills/` exemption from `checkMarkdownLinks()` in `scripts/lib/doc-checks.mjs`.
+- Add mechanical guard in `validate-repo.mjs` preventing bare `npx playbook ` in standalone/plugin artifacts.
+- Author `docs/adr/ADR-002-portable-skills-mirror-and-zero-install-cli-contract.md` and update `docs/adr/README.md`, `README.md`, and `llms.txt`.
+
+**Criterios de Aceptación:**
+- [x] #1 Zero bare `npx playbook ` invocations remain across `scripts/lib/antigravity-agents.mjs`, `scripts/lib/harness-templates.mjs`, `scripts/lib/tier-templates.mjs`, `scripts/init.mjs`, `agents/*.md`, `.agents/`, `.claude/commands/`, `skills/`, and `README.md` (standardized to `npx -y @gripm/playbook ...`).
+- [x] #2 All 11 broken relative links in `skills/` are eliminated while preserving 100% byte parity with `.agents/skills/` and keeping internal `./references/*` links valid.
+- [x] #3 `scripts/lib/doc-checks.mjs` validates Markdown links inside `skills/` (exemption removed) and `scripts/validate-repo.mjs` rejects bare `npx playbook ` regressions in plugin/standalone artifacts.
+- [x] #4 `docs/adr/ADR-002-portable-skills-mirror-and-zero-install-cli-contract.md` is authored and indexed in `docs/adr/README.md`, and `README.md` / `llms.txt` are aligned.
+- [x] #5 `npm run plugin:sync -- --check`, `npm run validate`, and regression tests in `tests/validate-repo.test.mjs`, `tests/root-skills.test.mjs`, and `tests/cli-router-zero-install.test.mjs` pass with exit 0.
+
+---
+
+#### [PLAY-104] Corregir parser JSX, excluidos glob y validacion de catalogo local en audit-ux
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+Four pre-existing defects in production (`origin/main` v2.11.0) affect the static UX auditor:
+1. **Operator precedence bug in `loadCatalog()`** (`scripts/lib/ux-catalog.cjs` L308-310): rejects valid local rules defined with `alsoContent` / `lineRegex` / `alsoContentRegex` when `line` is omitted (diverging from `catalog-validator.mjs`).
+2. **Broken `**/` glob compilation in `compileExcludes()`** (`scripts/lib/ux-catalog.cjs` L170-182): `**/generated/*.tsx` (the exact example in `README.md`) fails to match root-level `generated/foo.tsx`.
+3. **`findTagEnd()` blind spot on braces inside quotes** (`scripts/lib/ux-jsx-parser.cjs` L58-72): `<button onClick={() => alert("}")} aria-label="close">` returns `-1`, silently skipping the JSX element.
+4. **Malformed `--update-baseline --format json` output** (`scripts/audit-ux-code.cjs` L330): passes `src: srcDir` instead of `srcDir` and omits `summary`.
+
+### Bounded Scope
+- Fix all four defects in `scripts/lib/ux-catalog.cjs`, `scripts/lib/ux-jsx-parser.cjs`, and `scripts/audit-ux-code.cjs`.
+- Align `.agents/skills/code-level-ux-auditor/SKILL.md` (+ `skills/code-level-ux-auditor/SKILL.md`) documentation if needed.
+- Add mutation-verified regression tests in `tests/audit-ux.test.mjs` and `tests/exports.test.mjs`.
+
+**Criterios de Aceptación:**
+- [x] #1 `loadCatalog()` in `scripts/lib/ux-catalog.cjs` accepts valid local rules declaring any supported detection signature (`line`, `alsoContent`, `lineRegex`, `alsoContentRegex`) in parity with `catalog-validator.mjs`.
+- [x] #2 `compileExcludes()` / `globToRegExpSource()` in `scripts/lib/ux-catalog.cjs` matches both root-level (`generated/foo.tsx`) and nested (`src/generated/foo.tsx`) paths for `**/generated/*.tsx`.
+- [x] #3 `findTagEnd()` in `scripts/lib/ux-jsx-parser.cjs` respects quoted strings and escape sequences inside `{ ... }` JSX attribute expressions so `<button onClick={() => alert("}")} aria-label="close">` resolves accurately.
+- [x] #4 `audit-ux-code.cjs --update-baseline --format json` outputs valid `src` and `summary` fields matching the JSON schema.
+- [x] #5 Documentation in `.agents/skills/code-level-ux-auditor/SKILL.md` (+ `skills/code-level-ux-auditor/SKILL.md`) is aligned and `node --test tests/audit-ux.test.mjs tests/exports.test.mjs` passes with exit 0.
+
+---
+
+#### [PLAY-105] Saneamiento de init, sync, templates CI, terminal y adaptadores multi-harness
+- **Prioridad**: `medium` | **Tipo**: `bug`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **`init --yes` in `lite` tier creates `backlog/tasks/` and `.gripm/config.json`:** `scripts/init.mjs` defaults `board` to `true` even when `tier` resolves to standalone `lite` (PO approved Option A: default `board` to `false` in standalone `lite` unless `--board` or `--tier standard|strict` is passed).
+2. **Duplicate `.agents/agents/*.md` writes in `init`:** `runPlaybookSync()` and `writeAdapters()` both write `.agents/agents/*.md` back-to-back.
+3. **Accidental 6-space indentation in `.claude/agents/market-researcher.md`:** `scripts/lib/harness-templates.mjs` L250 turns `${researchOutput}` into a Markdown code block.
+4. **Incomplete `pruneLegacyScripts()`:** `scripts/lib/sync-classifier.mjs` omits `scripts/extract-release-notes.mjs`, `scripts/lib/physical-hit-test.mjs`, `scripts/lib/antigravity-plugin.mjs`, and `scripts/lib/diff-verify.mjs`.
+5. **Broken Zero-Clutter CI template:** `templates/ci-release-template.yml` L57 calls `node scripts/extract-release-notes.mjs`, which does not exist in Zero-Clutter consumer repos.
+6. **Stale `--preset` flag documented for `sync`:** `README.md` L199 lists `--preset <name>` on `sync`, which fails with `Unknown option: --preset`.
+7. **`FORCE_COLOR=0` enables ANSI colors:** `scripts/lib/terminal.mjs` L13 checks `Boolean(process.env.FORCE_COLOR)` which is `true` for `"0"`.
+8. **Document `.claude-plugin/` distribution (PO Option A):** Keep `.claude-plugin/` and `.claude/` out of `package.json -> files` (distributed via GitHub Marketplace) and document it clearly in `README.md`.
+
+### Bounded Scope
+- Fix all items above across `scripts/init.mjs`, `scripts/lib/init-writers.mjs`, `scripts/lib/harness-templates.mjs`, `scripts/lib/sync-classifier.mjs`, `scripts/lib/terminal.mjs`, `templates/ci-release-template.yml`, and `README.md`.
+- Update tests in `tests/tiers-adapters.test.mjs`, `tests/sync.test.mjs`, `tests/e2e-delivery.test.mjs`, and `tests/package-portability.test.mjs`.
+
+**Criterios de Aceptación:**
+- [x] #1 `scripts/init.mjs` defaults `board` to `false` in standalone `lite` tier (no `backlog/tasks/` or `.gripm/config.json` unless `--board` or `--tier standard|strict` is used) and avoids writing `.agents/agents/*.md` twice during `init`.
+- [x] #2 `scripts/lib/harness-templates.mjs` renders `.claude/agents/market-researcher.md` without the 6-space code-block indentation before `${researchOutput}`.
+- [x] #3 `pruneLegacyScripts()` in `scripts/lib/sync-classifier.mjs` covers all canonical framework scripts including `extract-release-notes.mjs`, `physical-hit-test.mjs`, `antigravity-plugin.mjs`, and `diff-verify.mjs`.
+- [x] #4 `templates/ci-release-template.yml` invokes `npx -y @gripm/playbook extract-notes` instead of `node scripts/extract-release-notes.mjs`, and `scripts/lib/terminal.mjs` disables ANSI color when `FORCE_COLOR=0`.
+- [x] #5 `README.md` removes `--preset` from `sync` flags, documents `lite` `init --yes` behavior and GitHub-based `.claude-plugin/` distribution, and targeted tests (`tests/tiers-adapters.test.mjs`, `tests/sync.test.mjs`, `tests/e2e-delivery.test.mjs`, `tests/package-portability.test.mjs`) pass with exit 0.
+
+---
+
+#### [PLAY-106] Endurecimiento de CI, validate-repo, .locignore, CONTRIBUTING y cierre canonico de release v3.0.0
+- **Prioridad**: `medium` | **Tipo**: `chore`
+- **Sprint / Milestone**: v3.0.0
+
+### Problem Statement
+1. **Obsolete `.locignore` exemption:** `.locignore` still excludes `scripts/audit-ux-code.cjs` as a monolithic legacy file even though it was modularized to 482 LOC in `v2.9.0`.
+2. **Missing `FALLBACK_STACKS` parity check:** `scripts/validate-repo.mjs` validates `FALLBACK_CORE_FILES` parity against `.playbook-manifest.json`, but not `FALLBACK_STACKS`.
+3. **CI gaps:** `.github/workflows/ci.yml` does not run `npm run check:loc:strict` or `npm run audit:repo:strict` in `quality`, and extracts release notes via inline `node -e` instead of `scripts/extract-release-notes.mjs`.
+4. **Outdated `CONTRIBUTING.md` and `docs/ROADMAP.md`:** `CONTRIBUTING.md` still references "Agentic Team Playbook", locates `FALLBACK_STACKS` in `scripts/sync-playbook.mjs`, omits `check:loc` from `check:all`, has a typo on line 122, and omits v3.0.0 validation invariants and ADRs. `docs/ROADMAP.md` does not reflect the full `v3.0.0` Wave 1 scope (`PLAY-087..106`).
+
+### Bounded Scope
+- Remove `scripts/audit-ux-code.cjs` from `.locignore`.
+- Add `FALLBACK_STACKS` parity validation to `scripts/validate-repo.mjs` (+ test in `tests/validate-repo.test.mjs`).
+- Harden `.github/workflows/ci.yml` (`check:loc:strict`, `audit:repo:strict`, and `node scripts/extract-release-notes.mjs`).
+- Update `CONTRIBUTING.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, and `BACKLOG.md` (no git commit/push without explicit PO authorization).
+
+**Criterios de Aceptación:**
+- [x] #1 `.locignore` no longer excludes `scripts/audit-ux-code.cjs`, and `npm run check:loc:strict` exits 0.
+- [x] #2 `scripts/validate-repo.mjs` enforces `FALLBACK_STACKS` parity against `.playbook-manifest.json -> stacks` with a regression test in `tests/validate-repo.test.mjs`.
+- [x] #3 `.github/workflows/ci.yml` runs `npm run check:loc:strict` and `npm run audit:repo:strict` in `quality`, and uses `node scripts/extract-release-notes.mjs` in `publish`.
+- [x] #4 `CONTRIBUTING.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, and `BACKLOG.md` are updated to reflect `v3.0.0`, `docs/adr/README.md`, and `PLAY-101..106` with zero em/en-dashes.
+- [x] #5 Full Verification Pyramid (`npm run check:all`, `npm run plugin:sync -- --check`, `npm run gate:review`, `npm run check:loc:strict`, `npm run audit:repo:strict`, `npm pack --dry-run`) exits 0.
 
 ---
 

@@ -282,8 +282,27 @@ describe('core skills standalone default vs tracked opt-in (PLAY-075)', () => {
   test('qa-auditor and principal-engineer document taskless verification without TASK-ID', () => {
     for (const skill of ['qa-auditor', 'principal-engineer']) {
       const content = fs.readFileSync(path.join(ROOT, '.agents', 'skills', skill, 'SKILL.md'), 'utf8');
-      assert.match(content, /playbook verify/, `${skill} must document npx playbook verify`);
-      assert.match(content, /playbook gate --diff/, `${skill} must document npx playbook gate --diff`);
+      assert.match(content, /npx -y @gripm\/playbook verify/, `${skill} must document npx -y @gripm/playbook verify`);
+      assert.match(content, /npx -y @gripm\/playbook gate --diff/, `${skill} must document npx -y @gripm/playbook gate --diff`);
+    }
+  });
+
+  test('mirrored skills/ contain zero escaping ../../ links and zero bare npx playbook invocations (PLAY-103)', () => {
+    const skillsDir = path.join(ROOT, 'skills');
+    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const skillPath = path.join(skillsDir, entry.name, 'SKILL.md');
+      const content = fs.readFileSync(skillPath, 'utf8');
+      assert.doesNotMatch(
+        content,
+        /\[[^\]]*\]\(\.\.\/\.\.\//,
+        `skills/${entry.name}/SKILL.md must not contain escaping ../../ Markdown links`,
+      );
+      assert.doesNotMatch(
+        content,
+        /\bnpx\s+playbook\s+/,
+        `skills/${entry.name}/SKILL.md must not contain bare "npx playbook " invocations`,
+      );
     }
   });
 });

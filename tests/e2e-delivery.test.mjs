@@ -2149,10 +2149,21 @@ describe('Tier 5: Zero-Friction Onboarding Init (PLAY-030)', () => {
     assert.match(output, /preserved/);
   });
 
-  test('F14-5: --yes writes a .gripm/config.json the Board can read, --no-board skips it (AC #1)', () => {
+  test('F14-5: standalone lite --yes skips board config; --board writes .gripm/config.json and --no-board skips it (AC #1)', () => {
     const pkg = JSON.stringify({ name: 'acme-app' });
 
-    const withBoard = initSandbox({ 'package.json': pkg });
+    const standaloneLite = initSandbox({ 'package.json': pkg });
+    assert.equal(standaloneLite.status, 0, standaloneLite.output);
+    assert.ok(
+      !fs.existsSync(path.join(standaloneLite.dir, '.gripm', 'config.json')),
+      'standalone lite --yes must not write .gripm/config.json',
+    );
+    assert.ok(
+      !fs.existsSync(path.join(standaloneLite.dir, 'backlog', 'tasks')),
+      'standalone lite --yes must not create backlog/tasks/',
+    );
+
+    const withBoard = initSandbox({ 'package.json': pkg }, ['--board']);
     assert.equal(withBoard.status, 0, withBoard.output);
 
     const config = JSON.parse(fs.readFileSync(path.join(withBoard.dir, '.gripm/config.json'), 'utf8'));
@@ -2165,7 +2176,7 @@ describe('Tier 5: Zero-Friction Onboarding Init (PLAY-030)', () => {
     assert.equal(config.version, '1.0.0');
     assert.ok(fs.existsSync(path.join(withBoard.dir, 'backlog', 'tasks')), 'item pool not created');
 
-    const withoutBoard = initSandbox({ 'package.json': pkg }, ['--no-board']);
+    const withoutBoard = initSandbox({ 'package.json': pkg }, ['--tier', 'standard', '--no-board']);
     assert.equal(withoutBoard.status, 0, withoutBoard.output);
     assert.ok(
       !fs.existsSync(path.join(withoutBoard.dir, '.gripm', 'config.json')),

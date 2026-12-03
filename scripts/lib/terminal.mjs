@@ -9,8 +9,8 @@
 
 export const isColorSupported = Boolean(
   !('NO_COLOR' in process.env) &&
-    (process.env.FORCE_COLOR === '1' ||
-      Boolean(process.env.FORCE_COLOR) ||
+    process.env.FORCE_COLOR !== '0' &&
+    (Boolean(process.env.FORCE_COLOR) ||
       (process.stdout?.isTTY && process.env.TERM !== 'dumb')),
 );
 

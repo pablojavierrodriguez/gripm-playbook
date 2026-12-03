@@ -15,7 +15,7 @@ Target options: `$ARGUMENTS` (optional flags such as `--strict`, `--profile all`
 ## Execution Protocol
 
 1. **Run the Static UX Auditor:**
-   - Execute `npx -y @gripm/playbook audit --format json` (append `--strict` or `--profile ...` from `$ARGUMENTS` when requested; fallback `npx playbook audit` or `npm run audit:ux`).
+   - Execute `npx -y @gripm/playbook audit --format json` (append `--strict` or `--profile ...` from `$ARGUMENTS` when requested; or `npm run audit:ux` when installed locally).
 2. **Inspect Findings by Severity:**
    - Group findings by `ERROR` (blocking tactile/a11y failure), `WARNING` (ergonomic/motion/typography degradation), and `INFO`.
    - Read the flagged `file:line` JSX/TSX context directly to confirm the pattern and understand surrounding layout/state constraints.

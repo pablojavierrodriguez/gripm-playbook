@@ -145,10 +145,10 @@ export function renderTierOperatingSection({ tier = 'standard' } = {}) {
    - \`product-designer\` & \`code-level-ux-auditor\`: UI/UX design and static accessibility/ergonomics checks.
    - \`qa-auditor\`: blind diff verification in a clean context when validating non-trivial changes.
 5. **Headless Verification Commands:**
-   - \`npx playbook verify\` (or \`npx playbook gate --diff\`): taskless Verification Pyramid and blind QA diff check without needing a \`TASK-ID\`.
-   - \`npx playbook audit\` (\`audit-ux\`): static UX & accessibility audit.
-   - \`npx playbook check-loc\` (\`check-loc\`): advisory file line budget (< 1000 LOC).
-   - \`npx playbook audit-repo\` (\`audit-repo\`): codebase health score, suppressions, and debt scan.
+   - \`npx -y @gripm/playbook verify\` (or \`npx -y @gripm/playbook gate --diff\`): taskless Verification Pyramid and blind QA diff check without needing a \`TASK-ID\`.
+   - \`npx -y @gripm/playbook audit\` (\`audit-ux\`): static UX & accessibility audit.
+   - \`npx -y @gripm/playbook check-loc\` (\`check-loc\`): advisory file line budget (< 1000 LOC).
+   - \`npx -y @gripm/playbook audit-repo\` (\`audit-repo\`): codebase health score, suppressions, and debt scan.
 6. **Optional Upgrades:** Teams that later adopt \`@gripm/board\` or \`backlog/tasks/\` can re-run \`npx @gripm/playbook init --tier standard\` anytime.`;
   }
 
@@ -189,7 +189,7 @@ export function renderTierBestPracticesSection({ tier = 'standard' } = {}) {
   Validate code changes headlessly before wrapping up:
   1. Typecheck (e.g. \`tsc --noEmit\`, 0 errors if TypeScript is used).
   2. Headless unit & integration tests (e.g. \`npm test\`).
-  3. Static checks: \`npx playbook audit\` (\`audit-ux\`), \`npx playbook check-loc\` (advisory < 1000 LOC), \`npx playbook audit-repo\`, and \`npx playbook verify\` (diff pyramid).
+  3. Static checks: \`npx -y @gripm/playbook audit\` (\`audit-ux\`), \`npx -y @gripm/playbook check-loc\` (advisory < 1000 LOC), \`npx -y @gripm/playbook audit-repo\`, and \`npx -y @gripm/playbook verify\` (diff pyramid).
   4. Production build (e.g. \`npm run build\` when present).
   > [!CAUTION]
   > **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke browser automation for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds.
@@ -206,7 +206,7 @@ export function renderTierBestPracticesSection({ tier = 'standard' } = {}) {
   1. Strict typechecking (\`tsc --noEmit\`, 0 errors).
   2. Headless unit & integration tests (\`npm test\`).
   3. Spec & backlog consistency checks (\`playbook gate <ID>\`).
-  4. Strict static audits: \`npx playbook audit --strict\`, \`npx playbook audit-repo --strict\`, \`npx playbook check-loc --strict\` (< 1000 LOC hard gate).
+  4. Strict static audits: \`npx -y @gripm/playbook audit --strict\`, \`npx -y @gripm/playbook audit-repo --strict\`, \`npx -y @gripm/playbook check-loc --strict\` (< 1000 LOC hard gate).
   5. Production build (\`npm run build\`).
   > [!CAUTION]
   > **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke browser automation for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds.
@@ -222,7 +222,7 @@ export function renderTierBestPracticesSection({ tier = 'standard' } = {}) {
   1. Strict typechecking (e.g. \`tsc --noEmit\`, 0 errors).
   2. Headless unit & integration tests (e.g. \`npm test\`).
   3. Spec & backlog consistency checks (\`playbook gate <ID>\` or \`playbook verify\`).
-  4. Static checks: \`npx playbook audit\`, \`npx playbook check-loc\`, \`npx playbook audit-repo\`.
+  4. Static checks: \`npx -y @gripm/playbook audit\`, \`npx -y @gripm/playbook check-loc\`, \`npx -y @gripm/playbook audit-repo\`.
   5. Production build (e.g. \`npm run build\`).
   > [!CAUTION]
   > **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke browser automation for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds.

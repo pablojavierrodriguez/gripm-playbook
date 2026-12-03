@@ -31,7 +31,7 @@
  *   --docs <list>      Documentation templates to install: comma-separated, all, or none
  *   --no-docs          Skip documentation templates
  *   --install-scripts  Copy internal framework scripts into target repo scripts/
- *   --board            Configure the Gripm Board (.gripm/config.json)
+ *   --board            Configure the Gripm Board (.gripm/config.json) (default: false in lite, true in standard/strict)
  *   --no-board         Skip the Gripm Board configuration
  *   --force            Overwrite generated adapter files (CLAUDE.md, .claude/agents/*.md, .cursor/rules, .github/copilot-instructions.md, .windsurf/rules/playbook.md); opencode.json merges non-destructively when valid JSON.
  *   --yes, -y          Non-interactive: accept every default, no prompts
@@ -108,7 +108,7 @@ async function collectAnswers(repo, opts) {
     language: (opts.lang || existingConfig?.language || 'en').toLowerCase(),
     harnesses: opts.harnesses !== null ? [...opts.harnesses] : resolveDefaultHarnesses(existingLock),
     stacks: opts.stacks.length ? [...opts.stacks] : detectStacks(deps, repo),
-    board: opts.board === null ? true : opts.board,
+    board: opts.board === null ? tierPreset.tier !== 'lite' : opts.board,
     techStack: detectTechStack(deps),
     mode: opts.mode || (opts.yes || !process.stdin.isTTY ? 'quick' : null),
     skills: opts.skills,
@@ -129,6 +129,7 @@ async function collectAnswers(repo, opts) {
     if (!opts.tier && !opts.presetImpliesTier) {
       answers.tier = await promptSelect('Governance tier', TIER_CHOICES, answers.tier);
       if (!opts.preset) answers.preset = answers.tier === 'strict' ? 'strict' : 'pragmatic';
+      if (opts.board === null) answers.board = answers.tier !== 'lite';
     }
     if (answers.tier !== 'strict' && !opts.commitLang) {
       const defaultCommitLang = opts.lang ? answers.language : (savedCommitLang || answers.language);
@@ -288,7 +289,7 @@ export async function runInit(argv = []) {
 
   if (!parametrizeAgentsMdFile(repo, answers)) return;
 
-  writeAdapters(repo, answers, opts);
+  writeAdapters(repo, answers, { ...opts, skipAntigravityAgents: true });
   if (answers.tier !== 'lite' || answers.board) {
     writeItemPool(repo);
   }
@@ -298,7 +299,7 @@ export async function runInit(argv = []) {
   }
 
   const step2 = answers.tier === 'lite'
-    ? `Run ${c.cyan('npx playbook verify')} (or ${c.cyan('npx playbook audit')}) to run headless quality checks without backlog paperwork.`
+    ? `Run ${c.cyan('npx -y @gripm/playbook verify')} (or ${c.cyan('npx -y @gripm/playbook audit')}) to run headless quality checks without backlog paperwork.`
     : `Add the first item under ${c.cyan('backlog/tasks/')} and let your agent pick it up.`;
 
   console.log(`

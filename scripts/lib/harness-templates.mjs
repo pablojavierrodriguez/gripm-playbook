@@ -26,20 +26,20 @@ export { renderAntigravityAgents };
 function buildVerificationCommands(effectiveTier) {
   return {
     lite: [
-      '- `npx playbook verify` - taskless Verification Pyramid and diff check',
-      '- `npx playbook audit` - static UX & accessibility audit',
-      '- `npx playbook audit-repo` - codebase health and anti-slop scan',
-      '- `npx playbook check-loc` - advisory file budget (< 1000 LOC)',
+      '- `npx -y @gripm/playbook verify` - taskless Verification Pyramid and diff check',
+      '- `npx -y @gripm/playbook audit` - static UX & accessibility audit',
+      '- `npx -y @gripm/playbook audit-repo` - codebase health and anti-slop scan',
+      '- `npx -y @gripm/playbook check-loc` - advisory file budget (< 1000 LOC)',
     ],
     standard: [
-      '- `npx playbook gate <TASK-ID>` - QA certification gate (`review` -> `ready`)',
-      '- `npx playbook verify` - diff verification pyramid',
-      '- `npx playbook audit` / `npx playbook audit-repo` / `npx playbook check-loc`',
+      '- `npx -y @gripm/playbook gate <TASK-ID>` - QA certification gate (`review` -> `ready`)',
+      '- `npx -y @gripm/playbook verify` - diff verification pyramid',
+      '- `npx -y @gripm/playbook audit` / `npx -y @gripm/playbook audit-repo` / `npx -y @gripm/playbook check-loc`',
     ],
     strict: [
-      '- `npx playbook gate <TASK-ID>` - blocking QA certification gate (`review` -> `ready`)',
-      '- `npx playbook audit --strict` / `npx playbook audit-repo --strict` / `npx playbook check-loc --strict`',
-      '- `npx playbook review` - review items consistency gate',
+      '- `npx -y @gripm/playbook gate <TASK-ID>` - blocking QA certification gate (`review` -> `ready`)',
+      '- `npx -y @gripm/playbook audit --strict` / `npx -y @gripm/playbook audit-repo --strict` / `npx -y @gripm/playbook check-loc --strict`',
+      '- `npx -y @gripm/playbook review` - review items consistency gate',
     ],
   }[effectiveTier].join('\n');
 }
@@ -247,7 +247,7 @@ You are operating as the **Market Researcher** in a clean, read-only research co
 ## Research Contract
 - Analyze at least 3 leading domain benchmarks with concrete reference links.
 - Filter the domain edge-case table (volume, units, temporal cycles, relationships, partiality, concurrency, access restrictions) to concrete decisions.
-      ${researchOutput}
+${researchOutput}
 `,
     },
   ];

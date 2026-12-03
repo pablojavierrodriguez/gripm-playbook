@@ -267,7 +267,7 @@ describe('VS Code Copilot, OpenCode, and no-harness adapters (PLAY-062)', () => 
     assert.match(copilot.content, /\[AGENTS\.md\]\(\.\.\/AGENTS\.md\)/);
     assert.match(copilot.content, /\.agents\/skills\//);
     assert.match(copilot.content, /\.agents\/stacks\/react\/STACK\.md/);
-    assert.match(copilot.content, /npx playbook verify/);
+    assert.match(copilot.content, /npx -y @gripm\/playbook verify/);
     assert.ok(!copilot.content.includes('Refinement Gate (R1)'), 'must not duplicate full governance rule bodies');
     assert.ok(!/[—–]/.test(copilot.content), 'must contain zero em-dash or en-dash');
 
@@ -278,8 +278,8 @@ describe('VS Code Copilot, OpenCode, and no-harness adapters (PLAY-062)', () => 
     });
     const strictCopilot = strictFiles[0].content;
     assert.match(strictCopilot, /`strict`/);
-    assert.match(strictCopilot, /npx playbook gate <TASK-ID>/);
-    assert.match(strictCopilot, /npx playbook audit --strict/);
+    assert.match(strictCopilot, /npx -y @gripm\/playbook gate <TASK-ID>/);
+    assert.match(strictCopilot, /npx -y @gripm\/playbook audit --strict/);
     assert.match(strictCopilot, /100% in imperative English/);
     assert.ok(!/[—–]/.test(strictCopilot));
   });
@@ -532,6 +532,8 @@ describe('Native Claude sub-agents, Windsurf adapter, and 7-mode harness matrix 
       assert.match(mrFm.tools, /\bWebFetch\b/);
       assert.ok(!/\b(Edit|Write|Bash)\b/.test(mrFm.tools), 'market-researcher must stay read/web-only');
       assert.match(mr, /\.agents\/skills\/market-researcher\/SKILL\.md/);
+      assert.match(mr, /^- Deliver the `\[RESEARCH\]` brief/m, 'market-researcher researchOutput must be a normal bullet, not a code block');
+      assert.ok(!/^ {4,}- Deliver the `\[RESEARCH\]` brief/m.test(mr), 'market-researcher must not indent researchOutput as a Markdown code block');
 
       if (tier === 'lite') {
         assert.match(pe, /Standalone Mode/);
@@ -565,7 +567,7 @@ describe('Native Claude sub-agents, Windsurf adapter, and 7-mode harness matrix 
     assert.match(wsLite.content, /\[AGENTS\.md\]\(\.\.\/\.\.\/AGENTS\.md\)/);
     assert.match(wsLite.content, /\.agents\/stacks\/react\/STACK\.md/);
     assert.match(wsLite.content, /\.agents\/stacks\/mobile\/STACK\.md/);
-    assert.match(wsLite.content, /npx playbook verify/);
+    assert.match(wsLite.content, /npx -y @gripm\/playbook verify/);
     assert.match(wsLite.content, /commitLanguage: bilingual/);
     assert.ok(!wsLite.content.includes('Refinement Gate (R1)'), 'windsurf adapter must not duplicate governance bodies');
     assert.ok(!/[—–]/.test(wsLite.content));
@@ -577,8 +579,8 @@ describe('Native Claude sub-agents, Windsurf adapter, and 7-mode harness matrix 
     });
     const wsStrict = strictFiles[0].content;
     assert.match(wsStrict, /`strict`/);
-    assert.match(wsStrict, /npx playbook gate <TASK-ID>/);
-    assert.match(wsStrict, /npx playbook audit --strict/);
+    assert.match(wsStrict, /npx -y @gripm\/playbook gate <TASK-ID>/);
+    assert.match(wsStrict, /npx -y @gripm\/playbook audit --strict/);
     assert.match(wsStrict, /100% in imperative English/);
     assert.ok(!/[—–]/.test(wsStrict));
   });
@@ -821,6 +823,29 @@ describe('Native Antigravity agents (Main Agent, Custom Subagents, and mechanica
     assert.match(teamPlaybook, /\.agents\/agents\/\*\.md/);
     assert.match(teamPlaybook, /agy --agent pm-orchestrator/);
     assert.match(teamPlaybook, /Workspace: "share"` \/ `"branch"/);
+  });
+
+  test('standalone init --yes skips backlog/tasks and .gripm/config.json by default and avoids duplicate .agents/agents/ writes (PLAY-105)', () => {
+    const tmp = makeTempDir('pb-lite-clean-init-');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'lite-clean-app' }), 'utf8');
+
+    try {
+      const res = spawnSync(process.execPath, [
+        INIT_CLI,
+        '--repo', tmp,
+        '--source', REPO_ROOT,
+        '--yes',
+      ], { encoding: 'utf8' });
+
+      assert.equal(res.status, 0, `Init failed: ${res.stderr || res.stdout}`);
+      assert.ok(!fs.existsSync(path.join(tmp, 'backlog', 'tasks')), 'standalone lite init --yes must not create backlog/tasks/');
+      assert.ok(!fs.existsSync(path.join(tmp, '.gripm', 'config.json')), 'standalone lite init --yes must not create .gripm/config.json');
+
+      const occurrences = (res.stdout.match(/\.agents\/agents\/qa-auditor\.md/g) || []).length;
+      assert.equal(occurrences, 1, `expected .agents/agents/qa-auditor.md to be logged once, got ${occurrences}:\n${res.stdout}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

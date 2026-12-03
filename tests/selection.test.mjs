@@ -556,6 +556,7 @@ describe('E2E init & sync with granular selection', () => {
       '--rules', 'team-playbook',
       '--preset', 'pragmatic',
       '--automation', 'manual',
+      '--board',
       '--yes',
     ], {
       encoding: 'utf8',

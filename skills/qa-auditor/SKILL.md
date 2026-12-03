@@ -9,7 +9,7 @@ description: Quality auditor certifying deliverables via the Verification Pyrami
 
 Ensure that no mediocre experience, bug, flicker, or usability friction reaches the user. Act as the independent guardian of the quality bar.
 
-> **Exclusive authority in a Clean Context Window (Context Isolation Contract):** certification and final QA sign-off **must always execute in an isolated sub-agent or clean session**, separate from the thread that wrote the code (Claude Code `.claude/agents/qa-auditor.md` via `Agent`/`Task`, Antigravity `invoke_subagent`, Cursor/OpenCode/Copilot/Windsurf isolated session, or a fresh fallback chat; see [`.agents/TEAM_PLAYBOOK.md`](../../TEAM_PLAYBOOK.md)). No developer self-certifies or swaps hats in the same turn. You receive only the acceptance criteria / requirements, the `git diff`, and the verification tools, with zero source-editing authority. If the item does not pass, return actionable findings (`file:line`) so engineering can fix them.
+> **Exclusive authority in a Clean Context Window (Context Isolation Contract):** certification and final QA sign-off **must always execute in an isolated sub-agent or clean session**, separate from the thread that wrote the code (Claude Code `.claude/agents/qa-auditor.md` via `Agent`/`Task`, Antigravity `invoke_subagent`, Cursor/OpenCode/Copilot/Windsurf isolated session, or a fresh fallback chat; see `.agents/TEAM_PLAYBOOK.md`). No developer self-certifies or swaps hats in the same turn. You receive only the acceptance criteria / requirements, the `git diff`, and the verification tools, with zero source-editing authority. If the item does not pass, return actionable findings (`file:line`) so engineering can fix them.
 
 ---
 
@@ -21,10 +21,10 @@ This skill works identically whether installed standalone via `npx skills add` o
   ```bash
   npx -y @gripm/playbook verify                      # taskless diff + Verification Pyramid (no TASK-ID or prior init required)
   npx -y @gripm/playbook gate --diff                 # equivalent taskless diff verification
-  npx -y @gripm/playbook gate --diff --base main     # compare against a base ref
+  npx -y @gripm/playbook gate --diff --base main     # compare diff and structural delta (LOC + suppressions) against a base ref
   npx -y @gripm/playbook gate --diff --strict        # enforce blocking < 1000 LOC & strict UX audit
   npx -y @gripm/playbook review                      # audit tasks in review (or exits cleanly if no backlog/tasks/)
-  # Or in repos maintaining scripts locally: npx playbook verify / node scripts/gate-qa.mjs --diff
+  # Or in repos maintaining scripts locally: node scripts/gate-qa.mjs --diff
   ```
   Verify every line of `git diff` against the prompt, PR, or issue acceptance criteria, and emit the `[QA MATRIX]` verdict (`[ APPROVED | REJECTED ]`) directly in the audit response.
 - **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Activates exclusive `review -> ready` task transitions via `npx -y @gripm/playbook gate <TASK-ID>` (plus `start`, `submit`, `unblock`), AC checkbox enforcement (`- [x]`), dependency checks, and `claimed_by` anti-self-certification.
@@ -114,7 +114,7 @@ If the project does not have the package installed, manually audit the signature
 # Standalone Mode (no backlog/tasks/, prior init, or TASK-ID required)
 npx -y @gripm/playbook verify                           # taskless diff anti-slop + Verification Pyramid
 npx -y @gripm/playbook gate --diff                      # equivalent taskless diff verification
-npx -y @gripm/playbook gate --diff --base main          # compare against a specific base branch/ref
+npx -y @gripm/playbook gate --diff --base main          # compare diff and structural delta (LOC + suppressions) against a base branch/ref
 npx -y @gripm/playbook gate --diff --no-run             # diff & structural inspection only (exits 2, never certifies)
 npx -y @gripm/playbook review --diff                    # review alias for taskless diff verification
 
@@ -131,8 +131,8 @@ npx -y @gripm/playbook gate unblock TASK-ID             # transition T_unblock: 
 > **`--no-run` is not a shortcut to certification.** It exits with code **2** intentionally: it is an inspection mode and its result is not certification evidence, nor does it mutate files. To pass, the full run with exit code 0 is required (in Tracked Mode, **the script itself writes `status: ready` to the `.md` file on disk**).
 
 In **Standalone Mode (`--diff` / `verify`)**, the runner mechanically verifies:
-1. Git diff (vs `HEAD`, `--base <ref>`, or staged/untracked changes) is free of type evasions (`as unknown as`, `as any as`) and newly introduced quality suppressions (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code.
-2. Modified/new files respect the 1000 LOC ceiling (blocking on new violations or with `--strict`).
+1. Git diff (vs `HEAD`, `--base <ref>`, or staged/untracked changes) is free of type evasions (`as unknown as`, `as any as`) and newly introduced quality suppressions (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code, evaluated against `<ref>` when `--base <ref>` is provided.
+2. Modified/new files respect the 1000 LOC ceiling (blocking on new or growing violations vs `HEAD` or `--base <ref>`, and on all violations with `--strict`).
 3. Applicable Verification Pyramid steps (`validate`/`typecheck`, `test`, `loc`, `audit:ux`, `build`, plus `spec` if `backlog/tasks/` exists) actually ran and exited with code 0.
 
 In **Tracked Mode (`TASK-ID`)**, the runner additionally verifies:

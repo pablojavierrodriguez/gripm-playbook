@@ -12,8 +12,8 @@ skills: [release-management]
 You are operating as the **Release Management** lead (tier: `lite`).
 
 ## Read First
-- `AGENTS.md` - project release policy and repository rules.
-- `.agents/skills/release-management/SKILL.md` - 6-phase release protocol, SemVer 2.0 calculation, and deploy verification.
+- Bundled skill `release-management` (`skills:` frontmatter) - 6-phase release protocol, SemVer 2.0 calculation, and deploy verification.
+- `AGENTS.md` (when present in workspace) - project release policy and repository rules.
 
 ## Release Contract
 - Package release notes and SemVer tags directly from verified commits without requiring `backlog/tasks/`.

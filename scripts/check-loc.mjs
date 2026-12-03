@@ -129,7 +129,23 @@ export function countFileLines(filePath) {
 }
 
 export function checkFileBudget(options = {}) {
-  const root = path.resolve(options.root || options.cwd || options.path || process.cwd());
+  const explicitRoot = options.root || options.cwd || null;
+  let root = path.resolve(explicitRoot || options.path || process.cwd());
+  let srcTarget = options.src || null;
+
+  if (!srcTarget && options.path) {
+    const candidatePath = path.resolve(explicitRoot || process.cwd(), options.path);
+    if (fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile()) {
+      root = explicitRoot ? path.resolve(explicitRoot) : path.dirname(candidatePath);
+      srcTarget = candidatePath;
+    }
+  } else if (srcTarget && !explicitRoot) {
+    const candidateSrc = path.resolve(process.cwd(), srcTarget);
+    if (path.isAbsolute(srcTarget) && fs.existsSync(candidateSrc) && fs.statSync(candidateSrc).isFile()) {
+      root = path.dirname(candidateSrc);
+    }
+  }
+
   const maxLines = Number(options.maxLines ?? options.max ?? DEFAULT_MAX_LINES);
   const warnLines = Number(options.warnLines ?? options.warn ?? DEFAULT_WARN_LINES);
   const customExts = options.extensions ? new Set(options.extensions) : DEFAULT_EXTENSIONS;
@@ -197,9 +213,9 @@ export function checkFileBudget(options = {}) {
   }
 
   // Determine target directories to scan:
-  // If specific --src target was passed, walk it directly.
-  if (options.src) {
-    const target = path.resolve(root, options.src);
+  // If specific --src target (or single file via --path / positional) was passed, inspect it directly.
+  if (srcTarget) {
+    const target = path.resolve(root, srcTarget);
     if (fs.existsSync(target)) {
       const stat = fs.statSync(target);
       if (stat.isDirectory()) {
@@ -263,6 +279,8 @@ const c = {
 };
 
 export function runCli(argv = process.argv.slice(2)) {
+  let rootPath = null;
+  let srcPath = null;
   let targetPath = null;
   let maxLines = DEFAULT_MAX_LINES;
   let warnLines = DEFAULT_WARN_LINES;
@@ -276,10 +294,18 @@ export function runCli(argv = process.argv.slice(2)) {
       maxLines = parseInt(argv[++i], 10);
     } else if (arg === '--warn' || arg === '--warn-lines') {
       warnLines = parseInt(argv[++i], 10);
-    } else if (arg === '--path' || arg === '--src' || arg === '--root' || arg === '--cwd' || arg === '--repo' || arg === '-r') {
+    } else if (arg === '--root' || arg === '--cwd' || arg === '--repo' || arg === '-r') {
+      rootPath = argv[++i];
+    } else if (arg.startsWith('--root=') || arg.startsWith('--cwd=') || arg.startsWith('--repo=')) {
+      rootPath = arg.slice(arg.indexOf('=') + 1);
+    } else if (arg === '--src') {
+      srcPath = argv[++i];
+    } else if (arg.startsWith('--src=')) {
+      srcPath = arg.slice(arg.indexOf('=') + 1);
+    } else if (arg === '--path') {
       targetPath = argv[++i];
-    } else if (arg.startsWith('--root=') || arg.startsWith('--cwd=') || arg.startsWith('--path=') || arg.startsWith('--repo=')) {
-      targetPath = arg.split('=')[1];
+    } else if (arg.startsWith('--path=')) {
+      targetPath = arg.slice(arg.indexOf('=') + 1);
     } else if (arg === '--exclude') {
       excludes.push(argv[++i]);
     } else if (arg === '--strict') {
@@ -292,13 +318,14 @@ export function runCli(argv = process.argv.slice(2)) {
 Usage: node scripts/check-loc.mjs [options] [path]
 
 Options:
-  --max, --max-lines <n>   Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
-  --warn, --warn-lines <n> Soft warning threshold (default: ${DEFAULT_WARN_LINES})
-  --path, --src <dir>      Directory or file to scan (default: auto-detect src/ or cwd)
-  --exclude <pattern>      Exclude file or directory pattern (repeatable)
-  --strict                 Exit 1 if any file reaches or exceeds limit (default: advisory exit 0)
-  --json                   Output results as JSON
-  --help, -h               Show this help message
+  --max, --max-lines <n>      Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
+  --warn, --warn-lines <n>    Soft warning threshold (default: ${DEFAULT_WARN_LINES})
+  --root, --cwd, --repo <dir> Workspace root directory (default: cwd)
+  --src, --path <target>      File or directory to scan (single file or subdirectory)
+  --exclude <pattern>         Exclude file or directory pattern (repeatable)
+  --strict                    Exit 1 if any file reaches or exceeds limit (default: advisory exit 0)
+  --json                      Output results as JSON
+  --help, -h                  Show this help message
 `);
       process.exit(0);
     } else if (!arg.startsWith('--')) {
@@ -307,6 +334,8 @@ Options:
   }
 
   const result = checkFileBudget({
+    root: rootPath,
+    src: srcPath,
     path: targetPath,
     maxLines,
     warnLines,

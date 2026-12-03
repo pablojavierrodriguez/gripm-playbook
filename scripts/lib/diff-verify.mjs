@@ -279,6 +279,7 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   const health = await checkStructuralHealth(projectRoot, {
     force: isForced,
     strict: isStrict,
+    baseRef,
   });
   failures.push(...health.failures);
 

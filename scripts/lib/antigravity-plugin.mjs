@@ -32,8 +32,88 @@ export const ANTIGRAVITY_PLUGIN_ALLOWED_FIELDS = new Set([
 
 const ALLOWED_LOGO_EXT_RE = /\.(png|svg|jpe?g|webp)$/i;
 const KEBAB_CASE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TOOL_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const EM_OR_EN_DASH_RE = /[—–]/;
+const AGENT_ALLOWED_MODELS = new Set(['inherit', 'flash', 'pro']);
+const AGENT_ALLOWED_POLICIES = new Set(['off', 'auto', 'eager', 'sandbox']);
+
+function stripQuotes(str) {
+  const s = str.trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
+
+function parseAgentFrontmatter(content) {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) return null;
+  const fields = {};
+  let currentListKey = null;
+  for (const rawLine of match[1].split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (currentListKey && line.startsWith('- ')) {
+      fields[currentListKey].push(stripQuotes(line.slice(2)));
+      continue;
+    }
+    const colonIdx = line.indexOf(':');
+    if (colonIdx === -1) return null;
+    const key = line.slice(0, colonIdx).trim();
+    const val = line.slice(colonIdx + 1).trim();
+    if (!val) {
+      fields[key] = [];
+      currentListKey = key;
+    } else if (val.startsWith('[') && val.endsWith(']')) {
+      const inner = val.slice(1, -1).trim();
+      fields[key] = inner ? inner.split(',').map((item) => stripQuotes(item)).filter(Boolean) : [];
+      currentListKey = null;
+    } else {
+      fields[key] = stripQuotes(val);
+      currentListKey = null;
+    }
+  }
+  return fields;
+}
+
+function validateAgentFrontmatter(root, relativePath, content, report) {
+  const fm = parseAgentFrontmatter(content);
+  if (!fm) {
+    report(`${relativePath} missing valid closed YAML frontmatter`);
+    return;
+  }
+  const stem = path.posix.basename(relativePath, '.md');
+  if (typeof fm.name !== 'string' || !KEBAB_CASE_RE.test(fm.name) || fm.name !== stem) {
+    report(`${relativePath} frontmatter "name" must be kebab-case matching filename "${stem}" (got "${fm.name ?? ''}")`);
+  }
+  if (typeof fm.description !== 'string' || !fm.description.trim()) {
+    report(`${relativePath} frontmatter missing non-empty "description"`);
+  }
+  for (const boolField of ['mainAgent', 'subagent']) {
+    if (fm[boolField] !== 'true' && fm[boolField] !== 'false') {
+      report(`${relativePath} frontmatter "${boolField}" must be boolean true or false (got "${fm[boolField] ?? ''}")`);
+    }
+  }
+  if (typeof fm.model !== 'string' || !AGENT_ALLOWED_MODELS.has(fm.model)) {
+    report(`${relativePath} frontmatter "model" must be one of inherit|flash|pro (got "${fm.model ?? ''}")`);
+  }
+  if (typeof fm.commandExecutionPolicy !== 'string' || !AGENT_ALLOWED_POLICIES.has(fm.commandExecutionPolicy)) {
+    report(`${relativePath} frontmatter "commandExecutionPolicy" must be one of off|auto|eager|sandbox (got "${fm.commandExecutionPolicy ?? ''}")`);
+  }
+  if (!Array.isArray(fm.tools) || fm.tools.length === 0 || !fm.tools.every((t) => typeof t === 'string' && TOOL_NAME_RE.test(t))) {
+    report(`${relativePath} frontmatter "tools" must be a non-empty array of valid tool names`);
+  }
+  if (!Array.isArray(fm.skills) || fm.skills.length === 0) {
+    report(`${relativePath} frontmatter "skills" must be a non-empty array`);
+  } else {
+    for (const skill of fm.skills) {
+      if (typeof skill !== 'string' || !KEBAB_CASE_RE.test(skill) || !fs.existsSync(path.join(root, 'skills', skill, 'SKILL.md'))) {
+        report(`${relativePath} frontmatter references missing skill "skills/${skill}/SKILL.md"`);
+      }
+    }
+  }
+}
 
 function walkStrings(value, visitor) {
   if (typeof value === 'string') {
@@ -54,7 +134,7 @@ function walkStrings(value, visitor) {
  * templates (`PLAY-095`), defaulting to `lite` tier for standalone plugin use.
  */
 export function getAntigravityPluginAgents() {
-  return renderAntigravityAgents({ tier: 'lite', commitLanguage: 'en' }).map((agent) => {
+  return renderAntigravityAgents({ tier: 'lite', commitLanguage: 'en', plugin: true }).map((agent) => {
     const fileName = path.posix.basename(agent.relativePath);
     return {
       fileName,
@@ -175,6 +255,7 @@ export function checkAntigravityPluginParity(root, onFail) {
       continue;
     }
     const actual = fs.readFileSync(abs, 'utf8');
+    validateAgentFrontmatter(root, agent.relativePath, actual, report);
     if (actual !== agent.content) {
       report(`Drift detected in ${agent.relativePath}. Run "npm run plugin:sync".`);
     }

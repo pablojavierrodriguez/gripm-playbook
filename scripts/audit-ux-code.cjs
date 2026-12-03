@@ -327,7 +327,14 @@ function main() {
     const entries = writeBaseline(findings.filter((f) => f.severity !== 'ERROR'), ROOT, partialRuleIds);
     const total = Object.values(entries).reduce((sum, n) => sum + n, 0);
     if (opts.format === 'json') {
-      printJson({ rulesVersion: catalog.version, profiles: activeProfiles, src: srcDir, baseline: { file: BASELINE_NAME, signatures: Object.keys(entries).length }, findings: [] });
+      printJson({
+        rulesVersion: catalog.version,
+        profiles: activeProfiles,
+        srcDir: path.relative(ROOT, srcDir) || '.',
+        summary: { total: 0, ERROR: 0, WARNING: 0, INFO: 0, canonical: 0, local: 0 },
+        baseline: { file: BASELINE_NAME, signatures: Object.keys(entries).length },
+        findings: [],
+      });
     } else if (!opts.quiet) {
       console.log(`\n  ${c.green('✔')} Baseline written: ${BASELINE_NAME} (${total} observation(s), ${Object.keys(entries).length} unique signature(s)).`);
       console.log(`    ${c.dim('Run `node scripts/audit-ux-code.cjs` again to see only what is new.')}\n`);

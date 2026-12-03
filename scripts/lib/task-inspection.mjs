@@ -194,8 +194,12 @@ export function isSameActor(a, b) {
 
 export function resolveActor(argv = [], env = process.env) {
   for (let i = 0; i < argv.length; i++) {
-    if ((argv[i] === '--by' || argv[i] === '--as') && argv[i + 1]) {
+    const arg = argv[i];
+    if ((arg === '--by' || arg === '--as') && argv[i + 1]) {
       const val = argv[++i].trim();
+      if (val) return val;
+    } else if (arg.startsWith('--by=') || arg.startsWith('--as=')) {
+      const val = arg.slice(arg.indexOf('=') + 1).trim();
       if (val) return val;
     }
   }

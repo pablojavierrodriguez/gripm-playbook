@@ -1651,3 +1651,174 @@ describe('UX rule profiles (PLAY-076)', () => {
     }
   });
 });
+
+describe('PLAY-104 regression tests', () => {
+  const { compileExcludes, isExcluded } = requireCjs(path.join(ROOT, 'scripts', 'lib', 'ux-catalog.cjs'));
+  const { findTagEnd } = requireCjs(path.join(ROOT, 'scripts', 'lib', 'ux-jsx-parser.cjs'));
+  const { auditProject } = requireCjs(AUDITOR);
+
+  test('loadCatalog accepts local rules with alsoContent, lineRegex, or alsoContentRegex without line', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-play104-catalog-'));
+    try {
+      fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"play104-catalog"}');
+      fs.writeFileSync(
+        path.join(temp, 'src', 'App.tsx'),
+        [
+          'export const App = () => (',
+          '  <div>',
+          '    <span>FORBIDDEN_TOKEN</span>',
+          '    <div data-regex="42">ok</div>',
+          '    <p>SECRET_99</p>',
+          '  </div>',
+          ');',
+        ].join('\n') + '\n',
+      );
+      fs.writeFileSync(
+        path.join(temp, 'local-rules.json'),
+        JSON.stringify({
+          version: 1,
+          rules: [
+            {
+              id: 'LOC-010',
+              title: 'AlsoContent only rule',
+              severity: 'WARNING',
+              message: 'Detected via alsoContent.',
+              check: { alsoContent: ['FORBIDDEN_TOKEN'] },
+            },
+            {
+              id: 'LOC-011',
+              title: 'LineRegex only rule',
+              severity: 'WARNING',
+              message: 'Detected via lineRegex.',
+              check: { lineRegex: ['data-regex="\\d+"'] },
+            },
+            {
+              id: 'LOC-012',
+              title: 'AlsoContentRegex only rule',
+              severity: 'WARNING',
+              message: 'Detected via alsoContentRegex.',
+              check: { alsoContentRegex: ['SECRET_\\d+'] },
+            },
+          ],
+        }),
+      );
+      fs.writeFileSync(
+        path.join(temp, '.uxaudit.json'),
+        JSON.stringify({ src: 'src', rules: 'local-rules.json' }),
+      );
+
+      const report = auditProject({ root: temp, useBaseline: false });
+      const ids = report.findings.map((f) => f.rule).sort();
+      assert.deepEqual(ids, ['LOC-010', 'LOC-011', 'LOC-012']);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('compileExcludes matches root-level and nested paths for **/ globs and ** suffixes', () => {
+    const excludes = compileExcludes(['**/generated/*.tsx', 'src/legacy/**']);
+    assert.equal(isExcluded('generated/foo.tsx', excludes), true);
+    assert.equal(isExcluded('src/generated/foo.tsx', excludes), true);
+    assert.equal(isExcluded('a/b/generated/foo.tsx', excludes), true);
+    assert.equal(isExcluded('src/legacy/a/b.tsx', excludes), true);
+    assert.equal(isExcluded('src/other/foo.tsx', excludes), false);
+    assert.equal(isExcluded('src/notgenerated/foo.tsx', excludes), false);
+
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-play104-glob-'));
+    try {
+      fs.mkdirSync(path.join(temp, 'generated'), { recursive: true });
+      fs.mkdirSync(path.join(temp, 'src', 'generated'), { recursive: true });
+      fs.mkdirSync(path.join(temp, 'src', 'other'), { recursive: true });
+      fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"play104-glob"}');
+      fs.writeFileSync(path.join(temp, 'generated', 'foo.tsx'), VIOLATION_SNIPPET);
+      fs.writeFileSync(path.join(temp, 'src', 'generated', 'foo.tsx'), VIOLATION_SNIPPET);
+      fs.writeFileSync(path.join(temp, 'src', 'other', 'foo.tsx'), VIOLATION_SNIPPET);
+      fs.writeFileSync(
+        path.join(temp, '.uxaudit.json'),
+        JSON.stringify({ src: '.', exclude: ['**/generated/*.tsx'] }),
+      );
+
+      const report = auditProject({ root: temp, useBaseline: false });
+      assert.deepEqual(
+        report.findings.map((f) => f.file),
+        ['src/other/foo.tsx'],
+      );
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('findTagEnd respects quoted strings and escapes inside JSX attribute expressions', () => {
+    const doubleQuoted = '<button onClick={() => alert("}")} aria-label="close">x</button>';
+    assert.equal(findTagEnd(doubleQuoted, 0), doubleQuoted.indexOf('>x'));
+
+    const escaped = '<button onClick={() => alert("\\"}")} aria-label="close">x</button>';
+    assert.equal(findTagEnd(escaped, 0), escaped.indexOf('>x'));
+
+    const template = '<button onClick={() => alert(`}`)} aria-label="close">x</button>';
+    assert.equal(findTagEnd(template, 0), template.indexOf('>x'));
+
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-play104-jsx-'));
+    try {
+      fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"play104-jsx"}');
+      fs.writeFileSync(
+        path.join(temp, 'src', 'Modal.tsx'),
+        [
+          'const Icon = () => null;',
+          'export const Modal = ({ fn }) => (',
+          '  <div>',
+          '    <button onClick={() => alert("}")} aria-label="close">x</button>',
+          '    <button onClick={() => fn("}")}><Icon /></button>',
+          '  </div>',
+          ');',
+        ].join('\n') + '\n',
+      );
+
+      const report = auditProject({ root: temp, useBaseline: false });
+      const ux016 = report.findings.filter((f) => f.rule === 'UX-016');
+      const ux010 = report.findings.filter((f) => f.rule === 'UX-010');
+      assert.equal(ux016.length, 1);
+      assert.equal(ux016[0].line, 4);
+      assert.equal(ux010.length, 1);
+      assert.equal(ux010[0].line, 5);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('--update-baseline --format json outputs valid src and summary fields', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-play104-baseline-'));
+    try {
+      fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"play104-baseline"}');
+      fs.writeFileSync(path.join(temp, 'src', 'A.tsx'), VIOLATION_SNIPPET);
+
+      const res = spawnSync(
+        process.execPath,
+        [AUDITOR, '--update-baseline', '--format', 'json'],
+        {
+          env: { ...process.env, AUDIT_UX_ROOT: temp },
+          encoding: 'utf8',
+        },
+      );
+      assert.equal(res.status, 0);
+      const report = JSON.parse(res.stdout);
+      assert.equal(report.src, 'src');
+      assert.deepEqual(report.summary, {
+        total: 0,
+        ERROR: 0,
+        WARNING: 0,
+        INFO: 0,
+        canonical: 0,
+        local: 0,
+      });
+      assert.equal(report.baseline.file, 'audit-ux-baseline.json');
+      assert.equal(report.baseline.signatures, 1);
+      assert.deepEqual(report.findings, []);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+});

@@ -175,3 +175,41 @@ test('strict mode blocks pre-existing repository-wide structural debt', async ()
   assert.equal(health.passed, false);
   assert.equal(health.failures.length, 2);
 });
+
+test('gate --diff --base main fails exit 1 on committed >= 1000 LOC file and @ts-ignore on a branch (PLAY-102)', async () => {
+  const dir = makeGitSandbox({
+    'src/existing.ts': 'export const ok = 1;\n',
+  });
+  execFileSync('git', ['branch', '-M', 'main'], { cwd: dir });
+  execFileSync('git', ['checkout', '-qb', 'feat/regression'], { cwd: dir });
+
+  fs.writeFileSync(path.join(dir, 'src', 'branch-monolith.js'), '// line\n'.repeat(1050), 'utf8');
+  fs.writeFileSync(
+    path.join(dir, 'src', 'existing.ts'),
+    'export const ok = 1;\n// @ts-ignore\nexport const bad = 2;\n',
+    'utf8',
+  );
+  execFileSync('git', ['add', '-A'], { cwd: dir });
+  execFileSync(
+    'git',
+    ['-c', 'user.name=QA Test', '-c', 'user.email=qa@example.test', 'commit', '-qm', 'committed regressions'],
+    { cwd: dir },
+  );
+
+  // Direct API check with baseRef
+  const health = await checkStructuralHealth(dir, { baseRef: 'main' });
+  assert.equal(health.passed, false);
+  assert.ok(health.failures.some((f) => f.includes('src/branch-monolith.js') && f.includes('newly exceeds')));
+  assert.ok(health.failures.some((f) => f.includes('introduced in src/existing.ts:2')));
+
+  // CLI check via gate-qa.mjs --diff --base main
+  const res = spawnSync(
+    process.execPath,
+    [path.join(dir, 'scripts', 'gate-qa.mjs'), '--diff', '--base', 'main'],
+    { cwd: dir, encoding: 'utf8', timeout: 30000 },
+  );
+  const output = `${res.stdout || ''}${res.stderr || ''}`;
+  assert.equal(res.status, 1, output);
+  assert.match(output, /src\/branch-monolith\.js.*newly exceeds the 1000-line hard ceiling/);
+  assert.match(output, /quality suppression "@ts-ignore" introduced in src\/existing\.ts:2/);
+});

@@ -231,4 +231,26 @@ describe('zero-install CLI execution via main playbook bin (PLAY-082)', () => {
       /npx -y @gripm\/playbook check-loc/,
     );
   });
+
+  test('agents, skills, workflows, and commands contain zero bare "npx playbook " invocations (PLAY-103)', () => {
+    const dirs = [
+      { dir: 'agents', mode: 'md' },
+      { dir: 'skills', mode: 'skill' },
+      { dir: '.agents/skills', mode: 'skill' },
+      { dir: '.agents/workflows', mode: 'md' },
+      { dir: '.claude/commands', mode: 'md' },
+    ];
+    for (const { dir, mode } of dirs) {
+      const abs = path.join(ROOT, dir);
+      for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+        const filePath = mode === 'md'
+          ? (entry.isFile() && entry.name.endsWith('.md') ? path.join(abs, entry.name) : null)
+          : (entry.isDirectory() ? path.join(abs, entry.name, 'SKILL.md') : null);
+        if (!filePath || !fs.existsSync(filePath)) continue;
+        const rel = path.relative(ROOT, filePath).replace(/\\/g, '/');
+        const content = fs.readFileSync(filePath, 'utf8');
+        assert.doesNotMatch(content, /\bnpx\s+playbook\s+/, `${rel} must use npx -y @gripm/playbook`);
+      }
+    }
+  });
 });

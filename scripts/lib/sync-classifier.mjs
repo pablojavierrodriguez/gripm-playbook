@@ -100,16 +100,37 @@ export function pruneLegacyScripts(targetRepo, lockFiles = {}, customizations = 
   if (!fs.existsSync(scriptsDir)) return [];
   const removed = [];
 
-  const candidates = [
+  const fallbackCandidates = [
     'scripts/audit-ux-code.cjs', 'scripts/gate-qa.mjs', 'scripts/gate-review-items.mjs',
     'scripts/check-loc.mjs', 'scripts/audit-engine.mjs', 'scripts/validate-commit-msg.mjs',
     'scripts/ux-rules.json', 'scripts/sync-playbook.mjs', 'scripts/init.mjs',
-    'scripts/lib/frontmatter.mjs', 'scripts/lib/terminal.mjs', 'scripts/lib/adapters.mjs', 'scripts/lib/antigravity-agents.mjs',
-    'scripts/lib/harness-templates.mjs', 'scripts/lib/tier-templates.mjs', 'scripts/lib/init-writers.mjs', 'scripts/lib/pyramid.mjs', 'scripts/lib/task-inspection.mjs', 'scripts/lib/anti-slop.mjs',
-    'scripts/lib/provenance.mjs', 'scripts/lib/sync-classifier.mjs', 'scripts/lib/cli-router.mjs',
-    'scripts/lib/selection.mjs', 'scripts/lib/commands-plugin.mjs', 'scripts/lib/doc-checks.mjs', 'scripts/lib/catalog-validator.mjs',
-    'scripts/lib/ux-catalog.cjs', 'scripts/lib/ux-expressions.cjs', 'scripts/lib/ux-jsx-parser.cjs', 'scripts/lib/ux-profiles.cjs',
+    'scripts/extract-release-notes.mjs',
+    'scripts/lib/frontmatter.mjs', 'scripts/lib/terminal.mjs', 'scripts/lib/adapters.mjs',
+    'scripts/lib/antigravity-agents.mjs', 'scripts/lib/antigravity-plugin.mjs',
+    'scripts/lib/harness-templates.mjs', 'scripts/lib/tier-templates.mjs', 'scripts/lib/init-writers.mjs',
+    'scripts/lib/pyramid.mjs', 'scripts/lib/task-inspection.mjs', 'scripts/lib/anti-slop.mjs',
+    'scripts/lib/diff-verify.mjs', 'scripts/lib/provenance.mjs', 'scripts/lib/sync-classifier.mjs',
+    'scripts/lib/cli-router.mjs', 'scripts/lib/selection.mjs', 'scripts/lib/commands-plugin.mjs',
+    'scripts/lib/doc-checks.mjs', 'scripts/lib/catalog-validator.mjs',
+    'scripts/lib/ux-catalog.cjs', 'scripts/lib/ux-expressions.cjs', 'scripts/lib/ux-jsx-parser.cjs',
+    'scripts/lib/ux-profiles.cjs', 'scripts/lib/physical-hit-test.mjs',
   ];
+
+  const candidateSet = new Set(fallbackCandidates);
+  if (packageBundleRoot) {
+    const manifestPath = path.join(packageBundleRoot, '.playbook-manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        for (const entry of manifest?.core || []) {
+          if (typeof entry === 'string' && entry.startsWith('scripts/')) {
+            candidateSet.add(entry);
+          }
+        }
+      } catch {}
+    }
+  }
+  const candidates = [...candidateSet];
 
   const customSet = customizations instanceof Set ? customizations : new Set(customizations || []);
 

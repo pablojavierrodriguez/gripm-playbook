@@ -384,4 +384,35 @@ Testing router dispatch.
     assert.ok(fs.existsSync(path.join(sandbox, 'scripts', 'init.mjs')), 'custom scripts/init.mjs must be preserved');
     assert.ok(fs.existsSync(path.join(sandbox, 'scripts', 'custom-tool.js')), 'unrelated scripts must be preserved');
   });
+
+  test('terminal.mjs disables ANSI color when FORCE_COLOR=0 and enables it when FORCE_COLOR=1 (PLAY-105)', () => {
+    const terminalUrl = new URL('../scripts/lib/terminal.mjs', import.meta.url).href;
+    const probe = `import { isColorSupported, c } from ${JSON.stringify(terminalUrl)}; console.log(JSON.stringify({ isColorSupported, green: c.green('ok') }));`;
+
+    const envNoColor = { ...process.env };
+    delete envNoColor.NO_COLOR;
+    const disabled = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
+      encoding: 'utf8',
+      env: { ...envNoColor, FORCE_COLOR: '0' },
+    });
+    assert.equal(disabled.status, 0, disabled.stderr);
+    const parsedDisabled = JSON.parse(disabled.stdout.trim());
+    assert.equal(parsedDisabled.isColorSupported, false, 'FORCE_COLOR=0 must disable ANSI color');
+    assert.equal(parsedDisabled.green, 'ok', 'FORCE_COLOR=0 must not emit ANSI escape codes');
+
+    const enabled = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
+      encoding: 'utf8',
+      env: { ...envNoColor, FORCE_COLOR: '1' },
+    });
+    assert.equal(enabled.status, 0, enabled.stderr);
+    const parsedEnabled = JSON.parse(enabled.stdout.trim());
+    assert.equal(parsedEnabled.isColorSupported, true, 'FORCE_COLOR=1 must enable ANSI color');
+    assert.ok(parsedEnabled.green.includes('\x1b[32m'), 'FORCE_COLOR=1 must emit ANSI escape codes');
+  });
+
+  test('templates/ci-release-template.yml uses zero-clutter npx -y @gripm/playbook extract-notes (PLAY-105)', () => {
+    const template = fs.readFileSync(path.join(ROOT, 'templates', 'ci-release-template.yml'), 'utf8');
+    assert.match(template, /npx -y @gripm\/playbook extract-notes/);
+    assert.ok(!template.includes('node scripts/extract-release-notes.mjs'), 'CI template must not invoke local scripts/extract-release-notes.mjs');
+  });
 });

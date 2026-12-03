@@ -131,6 +131,68 @@ describe('local catalog error messaging in audit-ux-code (PLAY-008 AC #4 & #5)',
     );
     assert.match(res.stderr, /collides with canonical rule/);
   });
+
+  test('accepts local rule declaring only alsoContent and rejects empty check (PLAY-104)', () => {
+    const dir = createTempDir();
+    createFile(dir, 'src/App.tsx', 'export const App = () => <span>FORBIDDEN_CONTENT</span>;\n');
+    createFile(
+      dir,
+      '.uxaudit.json',
+      JSON.stringify({
+        src: 'src',
+        rules: 'local-rules.json'
+      })
+    );
+    createFile(
+      dir,
+      'local-rules.json',
+      JSON.stringify({
+        version: 1,
+        rules: [
+          {
+            id: 'MYAPP-010',
+            title: 'AlsoContent only local rule',
+            severity: 'WARNING',
+            message: 'Matched via alsoContent without line.',
+            check: { alsoContent: ['FORBIDDEN_CONTENT'] }
+          }
+        ]
+      })
+    );
+
+    const okRes = spawnSync(process.execPath, [AUDIT_BIN, '--format', 'json'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, AUDIT_UX_ROOT: dir }
+    });
+    assert.equal(okRes.status, 0);
+    const report = JSON.parse(okRes.stdout);
+    assert.deepEqual(report.findings.map((f) => f.rule), ['MYAPP-010']);
+
+    createFile(
+      dir,
+      'local-rules.json',
+      JSON.stringify({
+        version: 1,
+        rules: [
+          {
+            id: 'MYAPP-011',
+            title: 'Empty check local rule',
+            severity: 'WARNING',
+            message: 'Missing detection signature.',
+            check: {}
+          }
+        ]
+      })
+    );
+    const badRes = spawnSync(process.execPath, [AUDIT_BIN], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, AUDIT_UX_ROOT: dir }
+    });
+    assert.equal(badRes.status, 2);
+    assert.match(badRes.stderr, /has no detection signature/);
+  });
 });
 
 describe('validate-repo: checkLocalCatalog (PLAY-008 AC #3, #4, #5)', () => {

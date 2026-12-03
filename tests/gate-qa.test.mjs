@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { inspectTask, loadTasks, mutateTaskFrontmatter, readFrontmatter, resolvePyramid, syncConsolidatedBacklog } from '../scripts/gate-qa.mjs';
+import { inspectTask, loadTasks, mutateTaskFrontmatter, readFrontmatter, resolveActor, resolvePyramid, syncConsolidatedBacklog } from '../scripts/gate-qa.mjs';
 import { inspectDiffText, isTestOrFixturePath } from '../scripts/lib/anti-slop.mjs';
 import { DEFAULT_STEP_TIMEOUT_MS, resolveStepTimeoutMs, runPyramidStep } from '../scripts/lib/pyramid.mjs';
 
@@ -958,6 +958,22 @@ describe('mechanical state transitions (T0, T1, T2, T_unblock)', () => {
     assert.match(stdout, /TASK INSPECTION PASSED/);
   });
 
+  test('resolveActor parses --by=<val> and --as=<val> and enforces anti-self-certification (PLAY-102)', () => {
+    assert.equal(resolveActor(['PLAY-1', '--by=qa:1'], {}), 'qa:1');
+    assert.equal(resolveActor(['PLAY-1', '--as=qa:2'], {}), 'qa:2');
+    assert.equal(resolveActor(['PLAY-1', '--by', 'qa:3'], {}), 'qa:3');
+    assert.equal(resolveActor(['PLAY-1', '--as', 'qa:4'], {}), 'qa:4');
+
+    const { file } = makeTask({
+      status: 'review',
+      extra: 'claimed_by: "antigravity:dev-eq"',
+      acs: ['- [x] #1 done'],
+    });
+    const { code, stdout } = runGate([file, '--no-run', '--by=antigravity:dev-eq']);
+    assert.equal(code, 1, 'self-certification via --by= must fail with exit code 1');
+    assert.match(stdout, /anti-self-certification/);
+  });
+
   describe('consolidated backlog auto-regeneration on state transitions (PLAY-040)', () => {
     test('syncConsolidatedBacklog triggers backlog:sync script when BACKLOG.md exists (AC #1)', () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-sync-'));
@@ -1084,6 +1100,29 @@ describe('mechanical state transitions (T0, T1, T2, T_unblock)', () => {
       assert.equal(failures.length, 2);
       assert.match(failures[0], /as unknown as/);
       assert.match(failures[1], /as any as/);
+    });
+
+    test('detects type evasions in file paths containing spaces (PLAY-102)', () => {
+      const spaceDiff = [
+        'diff --git a/src/my component.ts b/src/my component.ts',
+        '--- a/src/my component.ts',
+        '+++ b/src/my component.ts',
+        '@@ -1,1 +1,2 @@',
+        '+const data = raw as unknown as MyComponentProps;',
+      ].join('\n');
+
+      const failures = inspectDiffText(spaceDiff);
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /detected in src\/my component\.ts\./);
+
+      const headerOnlyDiff = [
+        'diff --git a/src/my component.ts b/src/my component.ts',
+        '@@ -1,1 +1,2 @@',
+        '+const data = raw as unknown as MyComponentProps;',
+      ].join('\n');
+      const headerOnlyFailures = inspectDiffText(headerOnlyDiff);
+      assert.equal(headerOnlyFailures.length, 1);
+      assert.match(headerOnlyFailures[0], /detected in src\/my component\.ts\./);
     });
 
     test('ignores type evasions in test and fixture files', () => {

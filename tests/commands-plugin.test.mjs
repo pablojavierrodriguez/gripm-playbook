@@ -455,3 +455,118 @@ describe('Antigravity opt-in lifecycle hooks & Marketplace readiness (PLAY-097)'
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('Antigravity agent schema validation, portable Read First, and PreToolUse hardening (PLAY-101)', () => {
+  function runPreToolUse(commandLine, toolName = 'run_command') {
+    const res = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'pre-tool-use.mjs')], {
+      input: JSON.stringify({
+        hookEventName: 'PreToolUse',
+        toolCall: { id: 't-play-101', name: toolName, args: { CommandLine: commandLine } },
+      }),
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+    return JSON.parse(res.stdout.trim());
+  }
+
+  test('bundled agents/*.md use commandExecutionPolicy: off (never none), expanded pm-orchestrator tools, and portable Read First', () => {
+    const agents = getAntigravityPluginAgents();
+    assert.equal(agents.length, 6);
+
+    for (const agent of agents) {
+      const content = fs.readFileSync(path.join(ROOT, agent.relativePath), 'utf8');
+      assert.ok(!/commandExecutionPolicy:\s*none\b/.test(content), `${agent.relativePath} must never declare commandExecutionPolicy: none`);
+      assert.ok(!/\.agents\/skills\//.test(content), `${agent.relativePath} plugin-mode Read First must not require .agents/skills/`);
+      assert.match(content, /Bundled skill `/, `${agent.relativePath} plugin-mode Read First must reference bundled skills`);
+    }
+
+    const pd = fs.readFileSync(path.join(ROOT, 'agents', 'product-designer.md'), 'utf8');
+    const mr = fs.readFileSync(path.join(ROOT, 'agents', 'market-researcher.md'), 'utf8');
+    assert.match(pd, /commandExecutionPolicy:\s*off\b/);
+    assert.match(mr, /commandExecutionPolicy:\s*off\b/);
+
+    const pm = fs.readFileSync(path.join(ROOT, 'agents', 'pm-orchestrator.md'), 'utf8');
+    assert.match(pm, /tools:\s*\[[^\]]*\bask_question\b[^\]]*\]/);
+    assert.match(pm, /tools:\s*\[[^\]]*\bmanage_subagents\b[^\]]*\]/);
+    assert.match(pm, /tools:\s*\[[^\]]*\bsearch_web\b[^\]]*\]/);
+    assert.match(pm, /`AGENTS\.md` \(when present in workspace\)/);
+  });
+
+  test('validateAntigravityPlugin and validate-repo reject commandExecutionPolicy: none and unknown skills non-circularly', () => {
+    const dir = sandboxRepo((root) => {
+      const pdPath = path.join(root, 'agents', 'product-designer.md');
+      const mutatedPd = fs.readFileSync(pdPath, 'utf8')
+        .replace('commandExecutionPolicy: off', 'commandExecutionPolicy: none')
+        .replace('skills: [product-designer]', 'skills: [non-existent-skill]');
+      fs.writeFileSync(pdPath, mutatedPd, 'utf8');
+    });
+    try {
+      const directErrors = validateAntigravityPlugin(dir);
+      assert.ok(
+        directErrors.some((msg) => /commandExecutionPolicy.*off\|auto\|eager\|sandbox/.test(msg)),
+        `expected commandExecutionPolicy schema error, got: ${directErrors.join('; ')}`,
+      );
+      assert.ok(
+        directErrors.some((msg) => /missing skill "skills\/non-existent-skill\/SKILL\.md"/.test(msg)),
+        `expected missing skill schema error, got: ${directErrors.join('; ')}`,
+      );
+
+      const { code, stdout } = runValidator(dir);
+      assert.notEqual(code, 0);
+      assert.match(stdout, /commandExecutionPolicy.*off\|auto\|eager\|sandbox/);
+      assert.match(stdout, /missing skill "skills\/non-existent-skill\/SKILL\.md"/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('PreToolUse hook guards git push and git commit with short/long flags and allows safe commands', () => {
+    const guardedPush = [
+      'git --no-pager push origin main',
+      'git -c core.autocrlf=false push',
+      'git --git-dir=.git push',
+      'git --git-dir .git -C . push origin dev',
+    ];
+    for (const cmd of guardedPush) {
+      const out = runPreToolUse(cmd);
+      assert.equal(out.decision, 'force_ask', `expected force_ask for: ${cmd}`);
+      assert.match(out.reason, /git push/);
+    }
+
+    const guardedCommit = [
+      'git commit -m "fix: y"',
+      'git --git-dir=.git commit -m "feat: x"',
+      'git -c user.name="Test User" --no-pager commit -m "chore: z"',
+      'git --work-tree /tmp/repo commit -m "docs: w"',
+    ];
+    for (const cmd of guardedCommit) {
+      const out = runPreToolUse(cmd);
+      assert.equal(out.decision, 'force_ask', `expected force_ask for: ${cmd}`);
+      assert.match(out.reason, /git commit/);
+    }
+
+    const safeCommands = [
+      'git status',
+      'git diff',
+      'npm test',
+      'echo "git push"',
+    ];
+    for (const cmd of safeCommands) {
+      const out = runPreToolUse(cmd);
+      assert.deepEqual(out, {}, `expected {} for safe command: ${cmd}`);
+    }
+  });
+
+  test('ADR-001, docs/adr/README.md, and docs/ANTIGRAVITY_MARKETPLACE.md exist with zero em/en-dashes', () => {
+    const adrIndex = fs.readFileSync(path.join(ROOT, 'docs', 'adr', 'README.md'), 'utf8');
+    const adr001 = fs.readFileSync(path.join(ROOT, 'docs', 'adr', 'ADR-001-antigravity-plugin-agent-schema-and-boundaries.md'), 'utf8');
+    const marketplace = fs.readFileSync(path.join(ROOT, 'docs', 'ANTIGRAVITY_MARKETPLACE.md'), 'utf8');
+
+    for (const [label, text] of [['docs/adr/README.md', adrIndex], ['ADR-001', adr001], ['ANTIGRAVITY_MARKETPLACE.md', marketplace]]) {
+      assert.ok(!/[—–]/.test(text), `${label} must contain zero em-dash or en-dash`);
+    }
+    assert.match(adrIndex, /ADR-001/);
+    assert.match(marketplace, /ADR-001/);
+    assert.match(marketplace, /git commit/);
+  });
+});

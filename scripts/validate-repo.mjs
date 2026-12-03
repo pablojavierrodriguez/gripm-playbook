@@ -26,11 +26,13 @@ import {
   checkMarkdownLinks,
   checkReadmeHygiene,
   checkSkillFrontmatter,
+  checkZeroInstallCliContract,
   validateStatusVocabulary,
 } from './lib/doc-checks.mjs';
 import { checkRootSkillsParity } from './lib/root-skills.mjs';
 import { validateSlashCommandsAndPlugin } from './lib/commands-plugin.mjs';
 import { validateAntigravityPlugin } from './lib/antigravity-plugin.mjs';
+import * as syncClassifier from './lib/sync-classifier.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -288,6 +290,37 @@ function checkFallbackParity(manifest) {
       fail('manifest', `${file} is in FALLBACK_CORE_FILES but not in the manifest`);
     }
   }
+
+  const fallbackStacks = syncClassifier.FALLBACK_STACKS;
+  if (!fallbackStacks || typeof fallbackStacks !== 'object') {
+    fail('manifest', 'scripts/lib/sync-classifier.mjs no longer exports FALLBACK_STACKS');
+    return;
+  }
+
+  const manifestStacks = manifest.stacks || {};
+  for (const [name, pack] of Object.entries(manifestStacks)) {
+    const fbFiles = fallbackStacks[name];
+    if (!Array.isArray(fbFiles)) {
+      fail('manifest', `stack "${name}" is in the manifest but missing from FALLBACK_STACKS`);
+      continue;
+    }
+    const mFiles = pack.files || [];
+    for (const file of mFiles) {
+      if (!fbFiles.includes(file)) {
+        fail('manifest', `${file} (stack "${name}") is in the manifest but missing from FALLBACK_STACKS`);
+      }
+    }
+    for (const file of fbFiles) {
+      if (!mFiles.includes(file)) {
+        fail('manifest', `${file} (stack "${name}") is in FALLBACK_STACKS but not in the manifest`);
+      }
+    }
+  }
+  for (const name of Object.keys(fallbackStacks)) {
+    if (!Object.prototype.hasOwnProperty.call(manifestStacks, name)) {
+      fail('manifest', `stack "${name}" is in FALLBACK_STACKS but not in the manifest`);
+    }
+  }
 }
 
 function checkRuleParity() {
@@ -381,6 +414,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   checkLlmsTxt(ROOT, fail);
   checkReadmeHygiene(ROOT, fail);
   checkMarkdownLinks(ROOT, fail);
+  checkZeroInstallCliContract(ROOT, fail);
   checkSkillFrontmatter(ROOT, fail, warn);
   checkStatusVocabulary(ROOT);
   checkLocalCatalog(ROOT);

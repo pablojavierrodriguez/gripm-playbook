@@ -9,7 +9,7 @@ description: Designs accessible interfaces and micro-interactions using semantic
 
 Make the product feel as polished, responsive, and purposeful to use as the best tools in its category. Zero generic interfaces: every interactive element must communicate craftsmanship, solidity, and care.
 
-> This skill defines **design judgment**. The concrete design system (tokens, component library, motion framework) belongs to the project: consult it before proposing specific values. When dispatched by `pm-orchestrator`, it runs in a clean context under the [Context Isolation Contract](../../TEAM_PLAYBOOK.md) (read-first design specification; design artifacts only).
+> This skill defines **design judgment**. The concrete design system (tokens, component library, motion framework) belongs to the project: consult it before proposing specific values. When dispatched by `pm-orchestrator`, it runs in a clean context under the Context Isolation Contract (`.agents/TEAM_PLAYBOOK.md`) (read-first design specification; design artifacts only).
 
 ---
 

@@ -17,8 +17,8 @@ This skill defines the inspection rules and delegates mechanical detection to a 
 
 This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
 
-- **Standalone Mode (Default):** Runs directly on any repository, `git diff`, or source directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Execute `npx -y @gripm/playbook audit` (zero-install in any repository, or `npx playbook audit` / `node scripts/audit-ux-code.cjs` / `auditProject({ root })` when installed locally), or manually inspect the 20 signatures below against changed UI files.
-- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Automatically executes as Step 5 of `npx -y @gripm/playbook gate <TASK-ID>` (or `npx playbook gate <TASK-ID>`) and can read `"audit.profiles"` from `.gripm/config.json` alongside `.uxaudit.json`.
+- **Standalone Mode (Default):** Runs directly on any repository, `git diff`, or source directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Execute `npx -y @gripm/playbook audit` (zero-install in any repository, or `node scripts/audit-ux-code.cjs` / `auditProject({ root })` when installed locally), or manually inspect the 20 signatures below against changed UI files.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Automatically executes as Step 5 of `npx -y @gripm/playbook gate <TASK-ID>` and can read `"audit.profiles"` from `.gripm/config.json` alongside `.uxaudit.json`.
 
 ---
 
@@ -37,13 +37,13 @@ npx -y @gripm/playbook audit --rule UX-006
 npx -y @gripm/playbook audit --update-baseline    # snapshot what was already reviewed
 ```
 
-When `@gripm/playbook` is already installed in `package.json`, `npx playbook audit ...` is an equivalent shorthand.
+When `@gripm/playbook` is already installed in `package.json`, the local `playbook audit ...` bin (or `npm run audit:ux`) is an equivalent shorthand.
 
 - **Profile-scoped by default:** Rules are grouped into three profiles: `web-core` (universal web/UI invariants), `mobile-shell` (`BottomNav` clearance, portaled overlays, sticky footers, mobile `Sheet`/`Drawer` slots), and `editorial-hygiene` (anti-em-dash / copy checks). By default, `audit` runs `web-core` and automatically includes `mobile-shell` when a mobile stack or dependency (`@capacitor/*`, `react-native`, `expo`, `@ionic/*`, or mobile playbook stack) is active. Pass `--profile <name[,name]|all>` or configure `"profiles": [...]` in `.uxaudit.json` (or `.gripm/config.json` under `audit.profiles`) to customize.
 - **The engine is stack-agnostic.** Rules that depend on a library declare `requires.deps` and skip themselves when the dependency is not in the project's `package.json`. The engine contains no file or project names.
 - **Severities:** `ERROR` (breaks tactile functionality, fails the audit without `--strict`), `WARNING` (degrades, fails with `--strict`), `INFO` (hygiene).
-- **Suppression:** `// ux-audit-ignore` disables every rule on that line; `// ux-audit-ignore UX-004` disables only that one. Per-project opt-out lives in `.uxaudit.json` (`disableRules`, `exclude`, `profiles`).
-- **Baseline:** `audit-ux-baseline.json` records observations already reviewed, so the auditor can be adopted on a codebase that already has hundreds of findings without silencing the gate or drowning in unrecoverable noise. `npx -y @gripm/playbook audit --update-baseline` rewrites the snapshot. **`ERROR` is never absorbed:** a severity that breaks the build is never silenced by a file.
+- **Suppression:** `// ux-audit-ignore` disables every rule on that line; `// ux-audit-ignore UX-004` disables only that one. Per-project opt-out lives in `.uxaudit.json` (`disableRules`, `exclude`, `profiles`), where `exclude` accepts glob patterns including `**/` for zero or more directory levels (e.g. `**/generated/*.tsx`, `src/legacy/**`).
+- **Baseline:** `audit-ux-baseline.json` records observations already reviewed, so the auditor can be adopted on a codebase that already has hundreds of findings without silencing the gate or drowning in unrecoverable noise. `npx -y @gripm/playbook audit --update-baseline` rewrites the snapshot (and with `--format json` emits the standard JSON schema including `src`, `summary`, and `baseline`). **`ERROR` is never absorbed:** a severity that breaks the build is never silenced by a file.
 
 ### Anatomy of a unit
 
@@ -74,7 +74,7 @@ That distinction is why `UX-004` reports the `<span>` that renders the date rath
 
 ### Project-specific rules
 
-A project that needs its own signatures **does not fork the engine**. It declares its own catalog in `.uxaudit.json` and its rules run alongside the canonical ones:
+A project that needs its own signatures **does not fork the engine**. It declares its own catalog in `.uxaudit.json` (each rule declaring at least one detection signature: `line`, `alsoContent`, `lineRegex`, or `alsoContentRegex`) and its rules run alongside the canonical ones:
 
 ```json
 { "src": "src", "rules": "audit-ux.local-rules.json" }

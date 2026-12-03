@@ -49,9 +49,6 @@ export function checkMarkdownLinks(root, onFail) {
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === '.git' || entry.name === 'node_modules') continue;
-      // Root skills/ is a byte-identical mirror of .agents/ skills; canonical
-      // relative links (e.g. ../../STATE_MACHINE.md) are checked in .agents/.
-      if (dir === root && entry.name === 'skills') continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name.endsWith('.md')) files.push(path.relative(root, full));
@@ -70,6 +67,53 @@ export function checkMarkdownLinks(root, onFail) {
       if (!fs.existsSync(resolved)) onFail('links', `${file} links to a missing path: ${target}`);
     }
   }
+}
+
+const BARE_NPX_PLAYBOOK_RE = /\bnpx\s+playbook\s+/;
+
+export function checkZeroInstallCliContract(root, onFail = null) {
+  const errs = [];
+  const report = (msg) => {
+    errs.push(msg);
+    if (onFail) onFail('cli', msg);
+  };
+
+  const candidates = [];
+  const collectMd = (relDir) => {
+    const abs = path.join(root, relDir);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.md')) {
+        candidates.push(`${relDir}/${entry.name}`);
+      }
+    }
+  };
+  const collectSkills = (relDir) => {
+    const abs = path.join(root, relDir);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const skillRel = `${relDir}/${entry.name}/SKILL.md`;
+      if (fs.existsSync(path.join(root, skillRel))) candidates.push(skillRel);
+    }
+  };
+
+  collectMd('agents');
+  collectSkills('skills');
+  collectSkills('.agents/skills');
+  collectMd('.agents/workflows');
+  collectMd('.claude/commands');
+
+  for (const rel of candidates) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    if (BARE_NPX_PLAYBOOK_RE.test(content)) {
+      report(
+        `${rel} contains bare "npx playbook " invocation; use zero-install "npx -y @gripm/playbook " instead`,
+      );
+    }
+  }
+
+  return errs;
 }
 
 export function checkSkillFrontmatter(root, onFail, onWarn) {

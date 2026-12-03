@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { classifyLocalFile, findOrphanedFiles, runPlaybookSync } from '../scripts/sync-playbook.mjs';
+import { pruneLegacyScripts } from '../scripts/lib/sync-classifier.mjs';
 
 /**
  * The canonicity decision table. These are the cases that determine whether a
@@ -288,6 +289,44 @@ describe('runPlaybookSync with local source', () => {
       assert.equal(lock.version, '2.11.0');
     } finally {
       fs.rmSync(srcDir, { recursive: true, force: true });
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
+
+  test('pruneLegacyScripts cleans extract-release-notes, antigravity-plugin, diff-verify, and physical-hit-test (PLAY-105)', () => {
+    const bundleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-bundle-prune-'));
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-target-prune-'));
+
+    try {
+      const legacyFiles = [
+        'scripts/extract-release-notes.mjs',
+        'scripts/lib/antigravity-plugin.mjs',
+        'scripts/lib/diff-verify.mjs',
+        'scripts/lib/physical-hit-test.mjs',
+        'scripts/lib/future-manifest-helper.mjs',
+      ];
+      fs.writeFileSync(
+        path.join(bundleDir, '.playbook-manifest.json'),
+        JSON.stringify({ core: legacyFiles }),
+        'utf8',
+      );
+      for (const rel of legacyFiles) {
+        const content = `// canonical ${rel}\n`;
+        const bFull = path.join(bundleDir, rel);
+        const tFull = path.join(targetDir, rel);
+        fs.mkdirSync(path.dirname(bFull), { recursive: true });
+        fs.mkdirSync(path.dirname(tFull), { recursive: true });
+        fs.writeFileSync(bFull, content, 'utf8');
+        fs.writeFileSync(tFull, content, 'utf8');
+      }
+
+      const removed = pruneLegacyScripts(targetDir, {}, new Set(), bundleDir);
+      for (const rel of legacyFiles) {
+        assert.ok(removed.includes(rel), `expected ${rel} to be pruned`);
+        assert.equal(fs.existsSync(path.join(targetDir, rel)), false, `${rel} must be removed from disk`);
+      }
+    } finally {
+      fs.rmSync(bundleDir, { recursive: true, force: true });
       fs.rmSync(targetDir, { recursive: true, force: true });
     }
   });

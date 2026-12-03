@@ -9,7 +9,7 @@ description: Researches product benchmarks, API docs, and domain standards to gr
 
 Ensure that no product decision or interaction is made blind or from gut instinct alone. Research how domain leaders solve the same problem, what friction users report, and what the proven industry standards are.
 
-> When dispatched by `pm-orchestrator`, this role runs in a clean, read-only context with web search under the [Context Isolation Contract](../../TEAM_PLAYBOOK.md) (zero application code edits).
+> When dispatched by `pm-orchestrator`, this role runs in a clean, read-only context with web search under the Context Isolation Contract (`.agents/TEAM_PLAYBOOK.md`) (zero application code edits).
 
 ---
 

@@ -58,8 +58,19 @@ function findTagEnd(text, from) {
     if (ch === '{') {
       let depth = 0;
       while (i < text.length) {
-        if (text[i] === '{') depth += 1;
-        else if (text[i] === '}') {
+        const inner = text[i];
+        if (inner === '"' || inner === "'" || inner === '`') {
+          const quote = inner;
+          i += 1;
+          while (i < text.length && text[i] !== quote) {
+            if (text[i] === '\\') i += 1;
+            i += 1;
+          }
+          i += 1;
+          continue;
+        }
+        if (inner === '{') depth += 1;
+        else if (inner === '}') {
           depth -= 1;
           if (depth === 0) {
             i += 1;
