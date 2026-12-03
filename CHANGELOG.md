@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [3.0.0] - 2026-11-14 - Open Skills, Standalone Core, Progressive Governance, and Multi-Harness Support
+## [3.0.0] - 2026-12-02 - Open Skills, Standalone Core, Progressive Governance, and Multi-Harness Support
+
+`PLAY-062` · `PLAY-074` · `PLAY-075` · `PLAY-076` · `PLAY-077` · `PLAY-078` · `PLAY-079` · `PLAY-080` · `PLAY-081` · `PLAY-082` · `PLAY-083` · `PLAY-087` · `PLAY-088` · `PLAY-089` · `PLAY-090` · `PLAY-091` · `PLAY-092` · `PLAY-093` · `PLAY-094` · `PLAY-095` · `PLAY-096` · `PLAY-097` · `PLAY-100` · `PLAY-101` · `PLAY-102` · `PLAY-103` · `PLAY-104` · `PLAY-105` · `PLAY-106`
 
 ### Breaking Changes
 
@@ -19,15 +21,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Root `skills/` Mirror for `skills.sh` & `npx skills add`:** Exposed all 17 canonical role and stack skills under `skills/<skill-name>/SKILL.md`, with automated mirror synchronization (`npm run skills:sync`) and byte-level parity validation in `scripts/validate-repo.mjs`.
 - **Taskless Diff & Pyramid Verification (`verify` / `gate --diff`):** Added zero-backlog diff inspection and Verification Pyramid execution across any Git repository (`npx -y @gripm/playbook verify`, `npx -y @gripm/playbook gate --diff`).
 - **Actionable Slash Commands & Claude Code Plugin Marketplace:** Added 6 dual-mode commands (`/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship`) across `.agents/workflows/` and `.claude/commands/`, plus `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
-- **Multi-Harness Adapters & Native Claude Sub-Agents:** Expanded `init` and `sync` to support `antigravity`, `claude` (generating native `.claude/agents/*.md` sub-agents), `cursor`, `copilot` (`.github/copilot-instructions.md`), `windsurf` (`.windsurf/rules/playbook.md` and workflows), `opencode` (non-destructive `opencode.json` merge), and explicit `--harnesses none`.
+- **Multi-Harness Adapters & Native Claude Sub-Agents (`PLAY-062`):** Expanded `init` and `sync` to support `antigravity`, `claude` (generating native `.claude/agents/*.md` sub-agents), `cursor`, `copilot` (`.github/copilot-instructions.md`), `windsurf` (`.windsurf/rules/playbook.md` and workflows), `opencode` (non-destructive `opencode.json` merge), and explicit `--harnesses none`.
 - **Five High-Demand Stack Packs:** Added `nextjs`, `typescript-strict`, `node-api`, `testing`, and `python-api` stack packs and skills under `.agents/stacks/` and `skills/`, with automatic dependency and config file detection.
 - **Product Discovery & Architecture Reference Kits:** Added Progressive Disclosure templates (`prd-lean-template.md`, `pre-mortem-matrix.md`, `adr-template.md`, `opportunity-tree-jtbd.md`) under `pm-orchestrator` and `market-researcher`.
 - **Zero-Install CLI Routing & Marketplace SEO (`llms.txt`):** Made `npx -y @gripm/playbook` (`audit`, `audit-repo`, `check-loc`, `verify`, `gate`, `review`) work safely from any external repository via symlink-aware entrypoint checks, published root `llms.txt`, and tuned skill frontmatter trigger descriptions under 300 characters.
+- **Antigravity Native Plugin & Role Subagents (`PLAY-095`, `PLAY-096`):** Added root `plugin.json`, `assets/logo.svg`, and 6 native Antigravity role subagents (`agents/*.md`) with mechanical tool boundaries, synced via `npm run plugin:sync`.
+- **Opt-In Cross-Platform Antigravity Hooks & Marketplace Readiness (`PLAY-097`):** Added root `hooks.json` (all hooks `"enabled": false` by default, zero blocking `PostToolUse` or `Stop` hooks) with portable Node `.mjs` handlers and `docs/ANTIGRAVITY_MARKETPLACE.md`.
+- **Release Commit Entity & Go/No-Go Brief (`PLAY-089`):** Added `release(vX.Y.Z)` Conventional Commit support, mandatory Go/No-Go brief with rollback plan, and pure release commit discipline in `release-management`.
+- **Backlog Integrity & Configurable Gate Timeouts (`PLAY-090`, `PLAY-093`):** Enforced mechanical `done <-> releasedAt` integrity in backlog inspection and gates, plus configurable global step timeouts (`--timeout`) with anti-hanging guardrails.
+- **Hardened PWA Assets Validation (`PLAY-092`):** Enforced invariant manifest URL, `id`, Android 12+ splash screen, and maskable icon checks in `pwa-assets-audit`.
+- **Engineering & Testing Guardrails (`PLAY-091`, `PLAY-094`):** Added pure state updaters, StrictMode resilience, upgrade-path testing, 2-strikes rule, inner-loop targeted tests, coverage ratchet, and inspect-setup-first guidance across core skills.
+- **Architecture Decision Records (`docs/adr/`, `PLAY-101`, `PLAY-103`):** Added `docs/adr/README.md`, `ADR-001` (non-circular Antigravity agent schema validation, portable plugin read-first paths, and hardened `PreToolUse` boundaries), and `ADR-002` (portable `skills/` mirror without escaping links and standardized `npx -y @gripm/playbook` CLI contract).
 
 ### Changed
 
 - **Harness-Agnostic Context Isolation Contract & Universal Core Skills:** Replaced Antigravity-only sub-agent syntax in `.agents/TEAM_PLAYBOOK.md`, `.agents/STATE_MACHINE.md`, `AGENTS.md`, and core `SKILL.md` files with a portable Context Isolation Contract and per-harness mapping table, while removing opinionated project-specific assumptions.
 - **Language-Aware Conventional Commit Validation:** Extended `validate-commit-msg.mjs` and generated harness rules to honor configured commit languages (`en`, `es`, `bilingual`, `any`) in `lite` and `standard` tiers while retaining strict imperative English in `strict`.
+- **CI, Repository Validator & Release Closure Hardening (`PLAY-106`):** Added `check:loc:strict` and `audit:repo:strict` to the CI `quality` job, switched GitHub Release extraction to `scripts/extract-release-notes.mjs`, enforced `FALLBACK_STACKS` parity against `.playbook-manifest.json`, removed the obsolete `scripts/audit-ux-code.cjs` `.locignore` exemption, and updated `CONTRIBUTING.md` and `docs/ROADMAP.md` for `v3.0.0`.
+
+### Fixed
+
+- **Manifest Version Parity (`PLAY-087`):** Enforced strict SemVer parity across `package.json`, `.playbook-manifest.json`, `plugin.json`, and lockfile.
+- **Static UX False Positives (`PLAY-088`):** Eliminated false positives in `UX-016` (`.prompt()` method calls) and `UX-010` (member expressions in JSX children).
+- **Antigravity Plugin `AGENTS.md` Isolation & Test Cache Hygiene (`PLAY-100`):** Removed `rules/AGENTS.md` from the Antigravity plugin bundle to prevent global `AGENTS.md` duplication across workspaces, added self-healing cleanup in `plugin:sync`, and isolated temporary npm caches in repo validation tests.
+- **Antigravity Agent Schema & Hook Boundary Hardening (`PLAY-101`):** Replaced circular Antigravity agent validation with non-circular schema checks, fixed portable plugin read-first paths, and closed `PreToolUse` hook bypasses.
+- **Gate Diff, LOC Checker & Actor Flag Fixes (`PLAY-102`):** Fixed false-green results in `gate --diff --base`, explicit file-target handling in `check-loc`, `--by=` actor parsing, and file paths containing spaces.
+- **Portable `skills/` Links & Zero-Install CLI Guard (`PLAY-103`):** Resolved broken relative links in the root `skills/` mirror and standardized `npx -y @gripm/playbook` commands across agents and skills with mechanical validator enforcement.
+- **Static UX Auditor Parser & Catalog Validation (`PLAY-104`):** Fixed JSX parser edge cases, glob exclusion matching, and local `.uxaudit.json` catalog validation in `audit-ux`.
+- **Init, Sync, CI Templates & Multi-Harness Hygiene (`PLAY-105`):** Sanitized `init`, `sync`, CI release templates, terminal helpers, and multi-harness adapters.
+
+### Upgrade Guide (v2.x -> v3.0.0)
+
+- **Existing npm projects (`npx @gripm/playbook sync`):** Upgrades are non-destructive. `.gripm/playbook-lock.json` and legacy `.playbook-lock.json` are preserved, local customizations are protected via `sha256` provenance, and `.agents/skills/gripm/` is never removed.
+- **Tracked vs. Standalone Mode:** Existing repositories with `backlog/tasks/` continue operating in Tracked Mode. New repositories without `backlog/tasks/` default to Standalone `lite` (pass `--tier standard` or `--tier strict` to opt into tracked governance).
+- **Static UX Audit Profiles:** `audit-ux` defaults to `web-core` (auto-adding `mobile-shell` when a mobile stack is detected). Without a mobile stack, the default run no longer evaluates `UX-006` and `UX-018`..`UX-020` (`mobile-shell`) or `UX-014` (`editorial-hygiene`), so CI pipelines that rely on `audit-ux` as a quality gate become less strict. Pass `--profile all` or `--strict` in CI to keep the full `v2.x` rule catalog.
+- **Antigravity Plugin Users:** Fresh installs of `v3.0.0` ship zero global rule files. If you previously installed a local pre-release copy containing `rules/AGENTS.md`, remove that file from your local Antigravity plugin folder (`~/.gemini/config/plugins/gripm-playbook/rules/`).
 
 ---
 
