@@ -16,7 +16,7 @@
 
 Run deterministic quality, UX, and modularity gates directly without permanent installation:
 
-- `npx -y @gripm/playbook audit` - Static code-level UX and accessibility audit (`UX-001` to `UX-020`, profiles: `web-core`, `mobile-shell`, `editorial-hygiene`)
+- `npx -y @gripm/playbook audit` - Static code-level UX and accessibility audit (`UX-001` to `UX-021`, profiles: `web-core`, `mobile-shell`, `editorial-hygiene`)
 - `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, LOC budget, and anti-slop diagnostic
 - `npx -y @gripm/playbook check-loc` - File modularity and 1000 LOC ceiling checker
 - `npx -y @gripm/playbook verify` - Taskless diff and Verification Pyramid runner (Standalone Mode)

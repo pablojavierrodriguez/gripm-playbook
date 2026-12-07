@@ -646,7 +646,7 @@ describe('programmatic API (PLAY-005)', () => {
     assert.equal(result.report.findings.length, 1, 'the local rule is reachable by id');
 
     // The canonical catalog is untouched and still complete.
-    assert.equal(ALL_IDS.length, 20);
+    assert.equal(ALL_IDS.length, 21);
     fs.rmSync(temp, { recursive: true, force: true });
   });
 
@@ -1418,11 +1418,11 @@ describe('UX rule profiles (PLAY-076)', () => {
     return temp;
   }
 
-  test('every canonical rule UX-001..UX-020 declares a valid profile', () => {
+  test('every canonical rule UX-001..UX-021 declares a valid profile', () => {
     const mobileExpected = new Set(['UX-006', 'UX-018', 'UX-019', 'UX-020']);
     const editorialExpected = new Set(['UX-014']);
 
-    assert.equal(RULES.rules.length, 20);
+    assert.equal(RULES.rules.length, 21);
     for (const rule of RULES.rules) {
       assert.ok(VALID_PROFILES.includes(rule.profile), `${rule.id} has invalid profile "${rule.profile}"`);
       if (mobileExpected.has(rule.id)) {
@@ -1820,5 +1820,74 @@ describe('PLAY-104 regression tests', () => {
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('UX-021: mobile idle/activity listeners missing touchstart and scroll (PLAY-107)', () => {
+  const { auditProject } = requireCjs(AUDITOR);
+
+  function auditSnippet(code) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-ux-ux021-'));
+    fs.mkdirSync(path.join(temp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'package.json'), '{"name":"test-ux021"}');
+    fs.writeFileSync(path.join(temp, 'src', 'IdleLock.tsx'), code);
+    try {
+      return auditProject({ root: temp, useBaseline: false }).findings.filter((f) => f.rule === 'UX-021');
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+  test('UX-021 fires on a global inactivity timer listening to pointerdown/keydown without touchstart/scroll', () => {
+    const buggy = [
+      'export function useAutoLock(onLock: () => void) {',
+      '  let timer: ReturnType<typeof setTimeout>;',
+      '  const resetTimer = () => {',
+      '    clearTimeout(timer);',
+      '    timer = setTimeout(onLock, 60_000);',
+      '  };',
+      '  window.addEventListener("pointerdown", resetTimer);',
+      '  window.addEventListener("keydown", resetTimer);',
+      '}',
+    ].join('\n') + '\n';
+
+    const findings = auditSnippet(buggy);
+    assert.equal(findings.length, 1, 'UX-021 must fire when mobile touchstart/scroll listeners are missing');
+    assert.equal(findings[0].severity, 'WARNING');
+  });
+
+  test('UX-021 stays silent when touchstart and scroll ({ passive: true, capture: true }) are registered', () => {
+    const compliant = [
+      'export function useAutoLock(onLock: () => void) {',
+      '  let timer: ReturnType<typeof setTimeout>;',
+      '  const resetTimer = () => {',
+      '    clearTimeout(timer);',
+      '    timer = setTimeout(onLock, 60_000);',
+      '  };',
+      '  window.addEventListener("pointerdown", resetTimer);',
+      '  window.addEventListener("keydown", resetTimer);',
+      '  window.addEventListener("touchstart", resetTimer, { passive: true, capture: true });',
+      '  window.addEventListener("scroll", resetTimer, { passive: true, capture: true });',
+      '}',
+    ].join('\n') + '\n';
+
+    const findings = auditSnippet(compliant);
+    assert.deepEqual(findings, [], 'UX-021 must not fire when touchstart and scroll are registered');
+  });
+
+  test('UX-021 stays silent on non-idle global listeners such as Escape key and click-outside handlers', () => {
+    const nonIdle = [
+      'export function useModalHandlers(onClose: () => void) {',
+      '  const handleEscape = (e: KeyboardEvent) => {',
+      '    if (e.key === "Escape") onClose();',
+      '  };',
+      '  const handleOutsideClick = () => onClose();',
+      '  window.addEventListener("keydown", handleEscape);',
+      '  document.addEventListener("pointerdown", handleOutsideClick);',
+      '}',
+    ].join('\n') + '\n';
+
+    const findings = auditSnippet(nonIdle);
+    assert.deepEqual(findings, [], 'UX-021 must not false-positive on non-idle global listeners');
   });
 });

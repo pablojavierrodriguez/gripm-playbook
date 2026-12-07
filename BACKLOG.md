@@ -1,5 +1,5 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-12-02 por gripm
+> Consolidado generado el 2026-12-06 por gripm
 
 ## Resumen de Estados
 
@@ -115,7 +115,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 
 ---
 
-### 🚀 Ready for Deploy (29)
+### 🚀 Ready for Deploy (30)
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
 - **Prioridad**: `medium` | **Tipo**: `feature`
@@ -958,6 +958,33 @@ Four pre-existing defects in production (`origin/main` v2.11.0) affect the stati
 - [x] #3 `.github/workflows/ci.yml` runs `npm run check:loc:strict` and `npm run audit:repo:strict` in `quality`, and uses `node scripts/extract-release-notes.mjs` in `publish`.
 - [x] #4 `CONTRIBUTING.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, and `BACKLOG.md` are updated to reflect `v3.0.0`, `docs/adr/README.md`, and `PLAY-101..106` with zero em/en-dashes.
 - [x] #5 Full Verification Pyramid (`npm run check:all`, `npm run plugin:sync -- --check`, `npm run gate:review`, `npm run check:loc:strict`, `npm run audit:repo:strict`, `npm pack --dry-run`) exits 0.
+
+---
+
+#### [PLAY-107] Hardening Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Post-mortem / /learn retrospective across 7 rapid releases (v0.20.0 -> v0.24.2, 85 commits, 24 fixes) in a production PWA using @gripm/playbook@3.0.0 surfaced four recurring framework-level failure patterns not yet addressed in v3.0.0 (which already covers pure state updaters, StrictMode resilience, upgrade-path testing, 2-strikes rule, UX-018..020, release(vX.Y.Z), and PLAY-049 Anti-Premature-Tagging):
+1. New calculation modes or visibility flags wired to primary screens but missed in secondary charts/reports ("feature leakage").
+2. Full-screen overlays blocked by Radix document.body { pointer-events: none } or lazy/Suspense mount gaps, and mobile inactivity timers missing touchstart/scroll listeners.
+3. Sub-project gates (e.g. typecheck:functions, typecheck:e2e, check:sql) skipped during primary app verification.
+4. New persisted fields silently dropped in export/backup/restore round-trips or missed on hard reset/purge.
+
+### Bounded Scope (v2 - aligned with PLAY-049)
+Framework-agnostic improvements only (zero project-specific symbols or domain rules):
+- Harden UX-018 and add UX-021 in scripts/ux-rules.json + .agents/skills/code-level-ux-auditor/SKILL.md (+ fixtures/tests and rule count updates in README.md, llms.txt, qa-auditor/SKILL.md).
+- Add Cross-Cutting Mode/Flag Propagation Checklist (Section 9.3) and Export / Backup / Purge Round-Trip Invariant (Sections 2 & 3) in .agents/skills/principal-engineer/SKILL.md.
+- Extend Verification Pyramid (Steps 1 & 2) for secondary package.json gates and Radix portal headless overlay test in .agents/skills/qa-auditor/SKILL.md.
+- Retain PLAY-049 Anti-Premature-Tagging Rule without modifying templates/ci-release-template.yml.
+- Sync root skills/ mirror and validate with full Verification Pyramid + clean-context QA audit.
+
+**Criterios de Aceptación:**
+- [x] #1 UX-018 in scripts/ux-rules.json and .agents/skills/code-level-ux-auditor/SKILL.md is hardened to document createPortal(..., document.body), pointer-events-auto against Radix document.body pointer-events: none, and synchronous import for full-screen lock/security overlays without breaking existing rule ID/title compatibility.
+- [x] #2 UX-021 (Mobile idle/activity listeners missing touchstart/scroll) is added to scripts/ux-rules.json (profile web-core, severity WARNING) and documented in .agents/skills/code-level-ux-auditor/SKILL.md, with updated rule counts (21 rules, UX-001..UX-021) across SKILL.md, qa-auditor/SKILL.md, README.md, and llms.txt, plus positive and false-positive regression tests in tests/audit-ux.test.mjs and tests/fixtures/react-app/.
+- [x] #3 .agents/skills/principal-engineer/SKILL.md documents the Cross-Cutting Mode/Flag Propagation Checklist in Section 9.3 and the Export / Backup / Purge Round-Trip Invariant in Sections 2 and 3.
+- [x] #4 .agents/skills/qa-auditor/SKILL.md extends the Verification Pyramid (Steps 1 & 2) to include secondary typecheck/schema gates defined in package.json when sub-project files are touched, and requires a Radix/Dialog portal headless test in Step 2 asserting document.body portal mounting and clickability while document.body.style.pointerEvents = 'none'.
+- [x] #5 Root skills/ mirror is synced via npm run skills:sync (100% parity), zero em/en-dashes introduced, and npm run check:all exits 0.
 
 ---
 

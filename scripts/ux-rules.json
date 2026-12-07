@@ -370,8 +370,8 @@
       "title": "Unportaled fixed overlay stacking context trap",
       "severity": "WARNING",
       "signature": "Overlay or modal/sheet backdrop using fixed inset-0 with z-30/z-40/z-50/willChange without createPortal or Portal primitive.",
-      "impact": "When rendered inside an ancestor with will-change, transform, filter, or opacity animation wrappers, an unportaled fixed overlay is trapped inside the parent stacking context and physically occluded behind BottomNav or floating chrome even when declaring z-50.",
-      "fix": "Render modal, dialog, and sheet overlays into document.body via createPortal(..., document.body) or a Radix Portal primitive outside animated page wrappers.",
+      "impact": "When rendered inside an ancestor with will-change, transform, filter, or opacity animation wrappers, an unportaled fixed overlay is trapped inside the parent stacking context and physically occluded behind BottomNav or floating chrome even when declaring z-50. In addition, full-screen lock or security overlays coexisting with Radix Dialog/Sheet/Menu fail if they lack explicit pointer-events-auto (because Radix sets pointer-events: none on document.body while a modal is open) or are mounted asynchronously behind React.lazy/Suspense (leaving an interactive mount gap).",
+      "fix": "Render modal, dialog, sheet, and full-screen lock/security overlays into document.body via createPortal(..., document.body) or a Radix Portal primitive outside animated page wrappers. For full-screen lock/security overlays coexisting with Radix Dialog/Sheet/Menu, also set explicit pointer-events-auto on the overlay root (to override Radix document.body pointer-events: none) and import/mount the overlay synchronously (never behind React.lazy/Suspense).",
       "check": {
         "line": [
           "fixed inset-0",
@@ -475,6 +475,59 @@
         ]
       },
       "message": "sticky bottom-0 inside Sheet/Dialog body hides or shifts CTAs during mobile scroll and keyboard resize. Move CTAs into an anchored footer slot or <SheetFooter>."
+    },
+    {
+      "id": "UX-021",
+      "profile": "web-core",
+      "title": "Mobile idle/activity listeners missing touchstart and scroll",
+      "severity": "WARNING",
+      "signature": "Global inactivity or idle timer registering window/document pointerdown, mousedown, mousemove, or keydown listeners without touchstart and scroll ({ passive: true, capture: true }).",
+      "impact": "On mobile touch devices, users frequently read and scroll without firing mousemove, keydown, or pointerdown events. An idle or auto-lock timer that omits touchstart and scroll triggers prematurely during active mobile reading or scrolling.",
+      "fix": "Register touchstart and scroll listeners with { passive: true, capture: true } alongside pointer/keyboard activity listeners on global idle/inactivity timers, and clean up all listeners on teardown.",
+      "check": {
+        "line": [
+          "addEventListener('pointerdown'",
+          "addEventListener(\"pointerdown\"",
+          "addEventListener('mousedown'",
+          "addEventListener(\"mousedown\"",
+          "addEventListener('mousemove'",
+          "addEventListener(\"mousemove\"",
+          "addEventListener('keydown'",
+          "addEventListener(\"keydown\""
+        ],
+        "lineRegex": [
+          "(?:window|document)\\.addEventListener\\s*\\(\\s*['\"](?:pointerdown|mousedown|mousemove|keydown)['\"]"
+        ],
+        "alsoContentRegex": [
+          "(?:window|document)\\.addEventListener\\s*\\(\\s*['\"](?:pointerdown|mousedown|mousemove|keydown)['\"]"
+        ],
+        "nearby": [
+          "setTimeout",
+          "clearTimeout",
+          "resetTimer",
+          "idle",
+          "Idle",
+          "inactivity",
+          "Inactivity",
+          "autoLock",
+          "AutoLock",
+          "lastActivity"
+        ],
+        "unlessNearby": [
+          "'touchstart'",
+          "\"touchstart\"",
+          "'scroll'",
+          "\"scroll\""
+        ],
+        "unlessContent": [
+          "'touchstart'",
+          "\"touchstart\"",
+          "'scroll'",
+          "\"scroll\""
+        ],
+        "window": 12
+      },
+      "message": "Global idle/inactivity listener misses mobile touchstart/scroll events. Register touchstart and scroll with { passive: true, capture: true }."
     }
   ]
 }

@@ -2,8 +2,8 @@ import { format } from 'date-fns';
 import { Reorder } from 'framer-motion';
 
 /**
- * Fixture that must trigger every one of the 20 catalogued signatures.
- * Each rule reports at most once per file, so this file yields 20 findings.
+ * Fixture that must trigger every one of the 21 catalogued signatures.
+ * Each rule reports at most once per file, so this file yields 21 findings.
  */
 export function Violations({ date, amount }) {
   return (
@@ -40,4 +40,12 @@ export function Violations({ date, amount }) {
       </ResponsiveSheet>
     </div>
   );
+}
+
+export function IdleTimerViolation() {
+  const resetTimer = () => {
+    setTimeout(() => {}, 30000);
+  };
+  window.addEventListener('pointerdown', resetTimer);
+  return null;
 }

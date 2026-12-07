@@ -17,7 +17,7 @@ This skill defines the inspection rules and delegates mechanical detection to a 
 
 This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
 
-- **Standalone Mode (Default):** Runs directly on any repository, `git diff`, or source directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Execute `npx -y @gripm/playbook audit` (zero-install in any repository, or `node scripts/audit-ux-code.cjs` / `auditProject({ root })` when installed locally), or manually inspect the 20 signatures below against changed UI files.
+- **Standalone Mode (Default):** Runs directly on any repository, `git diff`, or source directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Execute `npx -y @gripm/playbook audit` (zero-install in any repository, or `node scripts/audit-ux-code.cjs` / `auditProject({ root })` when installed locally), or manually inspect the 21 signatures below against changed UI files.
 - **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Automatically executes as Step 5 of `npx -y @gripm/playbook gate <TASK-ID>` and can read `"audit.profiles"` from `.gripm/config.json` alongside `.uxaudit.json`.
 
 ---
@@ -207,8 +207,11 @@ Importing the module does **not** run an audit; only executing it as a binary do
 ### 18. [UX-018] · WARNING · Unportaled fixed overlay stacking context trap
 - **Profile:** `mobile-shell`
 - **Signature:** Overlay or modal/sheet backdrop using `fixed inset-0` with `z-30`/`z-40`/`z-50`/`willChange` without `createPortal` or Portal primitive.
-- **Impact:** When rendered inside an ancestor with `will-change`, `transform`, `filter`, or `opacity` animation wrappers, an unportaled fixed overlay is trapped inside the parent stacking context and physically occluded behind BottomNav or floating chrome even when declaring `z-50`.
-- **Fix:** Render modal, dialog, and sheet overlays into `document.body` via `createPortal(..., document.body)` or a Radix Portal primitive outside animated page wrappers.
+- **Impact:** When rendered inside an ancestor with `will-change`, `transform`, `filter`, or `opacity` animation wrappers, an unportaled fixed overlay is trapped inside the parent stacking context and physically occluded behind BottomNav or floating chrome even when declaring `z-50`. In addition, full-screen lock or security overlays coexisting with Radix `Dialog`/`Sheet`/`Menu` fail if they lack explicit `pointer-events-auto` (because Radix sets `pointer-events: none` on `document.body` while a modal is open) or are mounted asynchronously behind `React.lazy`/`Suspense` (leaving an interactive mount gap).
+- **Fix:** Render modal, dialog, sheet, and full-screen lock/security overlays into `document.body` via `createPortal(..., document.body)` or a Radix Portal primitive outside animated page wrappers. For full-screen lock/security overlays coexisting with Radix `Dialog`/`Sheet`/`Menu`, also:
+  1. Render into `document.body` via `createPortal(..., document.body)`,
+  2. Set explicit `pointer-events-auto` on the overlay root (to override Radix `document.body` `pointer-events: none`), and
+  3. Import and mount synchronously (no `React.lazy`/`Suspense` mount gap).
 
 ### 19. [UX-019] · WARNING · Mobile page sticky bottom footer occluded by BottomNav
 - **Profile:** `mobile-shell`
@@ -221,6 +224,12 @@ Importing the module does **not** run an audit; only executing it as a binary do
 - **Signature:** `sticky bottom-0` element placed inside a `Sheet`, `ResponsiveSheet`, `Drawer`, `Dialog`, or `Modal` instead of a dedicated non-scrolling `footer` slot.
 - **Impact:** Sticky CTAs nested inside an `overflow-y-auto` sheet body jump, clip, or scroll out of the touchable area when the mobile software keyboard resizes the viewport.
 - **Fix:** Pass actions via the component `footer` slot (e.g. `footer={...}` or `<SheetFooter className="shrink-0 bg-background border-t p-4">`) outside the scrollable body container.
+
+### 21. [UX-021] · WARNING · Mobile idle/activity listeners missing touchstart and scroll
+- **Profile:** `web-core`
+- **Signature:** Global inactivity or idle timer registering `window`/`document` `pointerdown`, `mousedown`, `mousemove`, or `keydown` listeners without `touchstart` and `scroll` (`{ passive: true, capture: true }`).
+- **Impact:** On mobile touch devices, users frequently read and scroll without triggering `mousemove`, `keydown`, or `pointerdown` events. An idle or auto-lock timer that omits `touchstart` and `scroll` triggers prematurely while the user is actively reading or scrolling.
+- **Fix:** Register `touchstart` and `scroll` listeners with `{ passive: true, capture: true }` alongside pointer/keyboard activity listeners on global idle or inactivity timers, and remove all listeners in teardown.
 
 ---
 
@@ -260,9 +269,10 @@ Importing the module does **not** run an audit; only executing it as a binary do
 - [ ] Does the mobile viewport allow pinch zoom without locking it (no `maximum-scale=1` nor `user-scalable=no`)?
 - [ ] Does the UI avoid synchronous blocking dialogs (`window.confirm`, `alert`, `prompt`) in favor of accessible `AlertDialog` primitives?
 - [ ] In modals and sheets, is `backdrop-blur` isolated to the scrim overlay rather than combined with translucent backgrounds on the modal surface?
-- [ ] Do fixed modal/sheet overlays (`fixed inset-0`) render through `createPortal(..., document.body)` or a Portal primitive when used in a shell with animated wrappers or `BottomNav` (`UX-018`)?
+- [ ] Do fixed modal/sheet overlays (`fixed inset-0`) render through `createPortal(..., document.body)` or a Portal primitive when used in a shell with animated wrappers or `BottomNav`, and do full-screen lock/security overlays coexisting with Radix `Dialog`/`Sheet`/`Menu` additionally declare `pointer-events-auto` and synchronous (non-`React.lazy`/`Suspense`) mounting (`UX-018`)?
 - [ ] On mobile-shell views with fixed bottom navigation, do page-level `sticky bottom-0` action footers compensate `BottomNav` clearance (`bottom-16 md:bottom-0 z-30`, `UX-019`)?
 - [ ] Do Sheet/Dialog CTAs use an anchored `footer` slot or `<SheetFooter>` outside scrollable containers instead of `sticky bottom-0` inside the scrollable body (`UX-020`)?
+- [ ] Do global idle or inactivity timers register `touchstart` and `scroll` with `{ passive: true, capture: true }` alongside pointer/keyboard activity listeners (`UX-021`)?
 - [ ] Are modal autofocus effects isolated to `[open]`, avoiding re-focus triggers on `isDirty`?
 - [ ] Do custom in-app keypad inputs specify `inputMode="none"` and `readOnly` to prevent native keyboard collision?
 - [ ] Does the manual review catch decorative overload (background gradients and orbs, stacked `backdrop-blur` across several surfaces, uniformly large shadows) that degrades text contrast or flattens visual hierarchy? Look for the cumulative effect on text and surface edges, not the isolated technique: the vice appears through repetition, and a technique justified on one plane becomes noise across three.

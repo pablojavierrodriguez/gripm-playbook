@@ -67,7 +67,7 @@ npx @gripm/playbook init
 Run static UX, repo health, modularity, and verification gates on any repo with zero permanent install:
 
 ```bash
-npx -y @gripm/playbook audit        # Static UX & accessibility audit (UX-001 to UX-020 by profile)
+npx -y @gripm/playbook audit        # Static UX & accessibility audit (UX-001 to UX-021 by profile)
 npx -y @gripm/playbook audit-repo   # Multi-stack codebase health, LOC budget & anti-slop score
 npx -y @gripm/playbook check-loc    # File modularity & 1000 LOC ceiling check
 npx -y @gripm/playbook verify       # Taskless diff & Verification Pyramid (Standalone Mode)
@@ -157,7 +157,7 @@ Enforced by CI (`npm run validate`) to contain zero references to specific frame
 | [`product-designer`](.agents/skills/product-designer/SKILL.md) | Interface Architecture | Semantic tokens, >= 44x44px touch targets, 7 interactive states, Purpose Test |
 | [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) | Systems Engineering | Modularity (< 1000 LOC ceiling), minimum viable diff, blast-radius mapping |
 | [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) | Release Certification | Verification Pyramid execution, blind diff audit, exclusive `review ➔ ready` authority |
-| [`code-level-ux-auditor`](.agents/skills/code-level-ux-auditor/SKILL.md) | Static UX Analysis | 20 declarative AST/source signatures via the zero-dependency `audit-ux` engine |
+| [`code-level-ux-auditor`](.agents/skills/code-level-ux-auditor/SKILL.md) | Static UX Analysis | 21 declarative AST/source signatures via the zero-dependency `audit-ux` engine |
 | [`release-management`](.agents/skills/release-management/SKILL.md) | Release Lifecycle | 6-phase release protocol, SemVer 2.0 calculation, user-facing notes, `ready ➔ done` reconciliation |
 
 ### Optional Stack Packs (8 Packs, 10 Skills)
@@ -206,7 +206,7 @@ Upgrading the framework never overwrites human-authored instructions or local sk
 <details>
 <summary><strong>Static UX Auditor & Custom AST Rules (<code>.uxaudit.json</code>)</strong></summary>
 
-The static UX engine scans source files against 20 built-in signatures (`UX-001` through `UX-020` across `web-core`, `mobile-shell`, and `editorial-hygiene` profiles, covering decimal comma blockers, sub-44px touch targets, fixed bottom occlusion, missing icon button labels, layout jank, viewport zoom locks, blocking dialogs, mobile modal compositor collisions, and portal stacking traps).
+The static UX engine scans source files against 21 built-in signatures (`UX-001` through `UX-021` across `web-core`, `mobile-shell`, and `editorial-hygiene` profiles, covering decimal comma blockers, sub-44px touch targets, fixed bottom occlusion, missing icon button labels, layout jank, viewport zoom locks, blocking dialogs, mobile modal compositor collisions, portal stacking traps, and mobile idle/activity listener gaps).
 
 Configure exclusions, disable specific signatures, or attach project-specific rules in `.uxaudit.json`:
 
@@ -257,7 +257,7 @@ Every change is validated in strict order of execution cost, with a 2-minute ant
 2. **Headless Test Suite (`npm test`):** Fast unit and component integration tests with zero browser overhead.
 3. **Spec & Backlog Gate (`npx -y @gripm/playbook review`):** Mechanical verification of acceptance criteria and dependencies (plus preventive LOC budget checks on `submit`).
 4. **File Budget & Modularity (`npx -y @gripm/playbook check-loc`):** Guard against monolithic God-Files (< 1000 LOC).
-5. **Static UX Audit (`npx -y @gripm/playbook audit --strict`):** Automated verification of all 20 UX and accessibility signatures across active profiles.
+5. **Static UX Audit (`npx -y @gripm/playbook audit --strict`):** Automated verification of all 21 UX and accessibility signatures across active profiles.
 6. **Production Build (`npm run build`):** Clean compilation verification when applicable.
 
 > [!IMPORTANT]
