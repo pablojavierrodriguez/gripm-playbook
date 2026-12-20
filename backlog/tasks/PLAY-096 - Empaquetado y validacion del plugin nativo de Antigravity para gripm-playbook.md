@@ -1,9 +1,9 @@
 ---
 id: PLAY-096
 title: "Empaquetado y validacion del plugin nativo de Antigravity para @gripm/playbook (.antigravity-plugin)"
-status: ready
+status: done
 created_date: '2026-11-24'
-updated_date: '2026-11-26'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "plugin"
@@ -15,6 +15,7 @@ dependencies:
 priority: high
 type: feature
 milestone: "v3.1.0"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

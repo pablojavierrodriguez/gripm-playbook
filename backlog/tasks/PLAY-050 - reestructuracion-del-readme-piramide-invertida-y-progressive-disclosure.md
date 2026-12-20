@@ -3,12 +3,13 @@ id: PLAY-050
 title: "Reestructuracion del README bajo piramide invertida y progressive disclosure"
 status: done
 created_date: '2026-10-26'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels: ["docs", "ux", "onboarding", "craftsmanship"]
 dependencies: []
 priority: high
 type: chore
 claimed_by: ""
+releasedAt: "v2.8.0"
 ---
 
 ## Description

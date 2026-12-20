@@ -3,7 +3,7 @@ id: PLAY-001
 title: "Anatomía de unidad en el motor de reglas: text, ownContent y scopeText"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "ux-audit"
   - "engine"
@@ -13,6 +13,7 @@ dependencies:
   - DEV-187
 priority: high
 type: bugfix
+releasedAt: "v2.1.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-021
 title: "Purificacion del core agnostico a dominio y erradicacion de prefijos hardcodeados"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "architecture"
   - "governance"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: tech_debt
+releasedAt: "v2.4.0"
 ---
 
 ## Description

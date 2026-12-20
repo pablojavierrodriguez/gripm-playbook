@@ -1,9 +1,9 @@
 ---
 id: PLAY-097
 title: "Hooks de ciclo de vida cross-platform opt-in (hooks.json) y preparacion de Antigravity Marketplace"
-status: ready
+status: done
 created_date: '2026-11-24'
-updated_date: '2026-11-24'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "hooks"
@@ -14,6 +14,7 @@ dependencies:
   - "PLAY-096"
 priority: low
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

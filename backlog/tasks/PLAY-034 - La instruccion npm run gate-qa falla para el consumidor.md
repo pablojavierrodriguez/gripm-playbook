@@ -3,7 +3,7 @@ id: PLAY-034
 title: "La instruccion `npm run gate:qa` falla para el consumidor (el alias npm no esta instalado)"
 status: done
 created_date: '2026-10-21'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 labels:
   - "docs"
   - "adoption"
@@ -11,6 +11,7 @@ labels:
 priority: medium
 type: bug
 estimate: 2
+releasedAt: "v2.6.0"
 ---
 
 ## Description

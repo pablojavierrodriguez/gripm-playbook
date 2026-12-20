@@ -1,9 +1,9 @@
 ---
 id: PLAY-076
 title: "Purga de sesgos de dogfooding personal y modularizacion de audit-ux en perfiles"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "ux"
   - "audit"
@@ -14,6 +14,7 @@ priority: high
 type: refactor
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

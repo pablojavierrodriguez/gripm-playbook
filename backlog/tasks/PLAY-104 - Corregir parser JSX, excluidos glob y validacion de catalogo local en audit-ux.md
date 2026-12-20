@@ -1,9 +1,9 @@
 ---
 id: PLAY-104
 title: "Corregir parser JSX, excluidos glob y validacion de catalogo local en audit-ux"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "audit-ux"
   - "parser"
@@ -14,6 +14,7 @@ priority: high
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-104"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

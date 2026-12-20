@@ -3,7 +3,7 @@ id: PLAY-005
 title: "Punto de extensión del auditor: API pública, onlyFile y catálogo local por proyecto"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "engine"
   - "adoption"
@@ -13,6 +13,7 @@ dependencies:
   - PLAY-003
 priority: high
 type: feature
+releasedAt: "v2.2.0"
 ---
 
 ## Description

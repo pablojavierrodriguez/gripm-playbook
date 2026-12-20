@@ -3,13 +3,14 @@ id: PLAY-056
 title: "Sinergia opcional con gripm board y exportacion modular en selection.mjs e init.mjs"
 status: done
 created_date: '2026-11-01'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels: []
 dependencies:
   - PLAY-053
   - PLAY-054
 priority: medium
 type: feature
+releasedAt: "v2.8.0"
 ---
 
 ## Description

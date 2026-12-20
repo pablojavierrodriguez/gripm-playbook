@@ -1,9 +1,9 @@
 ---
 id: PLAY-091
 title: "Blindaje de zonas criticas: updaters puros, StrictMode, upgrade path y regla de 2 strikes"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "principal-engineer"
   - "qa-auditor"
@@ -13,6 +13,7 @@ labels:
 dependencies: []
 priority: medium
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

@@ -1,9 +1,9 @@
 ---
 id: PLAY-106
 title: "Endurecimiento de CI, validate-repo, .locignore, CONTRIBUTING y cierre canonico de release v3.0.0"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "ci"
   - "docs"
@@ -15,6 +15,7 @@ priority: medium
 type: chore
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-106"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

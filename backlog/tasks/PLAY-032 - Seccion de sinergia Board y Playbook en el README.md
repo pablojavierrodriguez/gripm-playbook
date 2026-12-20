@@ -3,13 +3,14 @@ id: PLAY-032
 title: "Mencion breve de gripm Board como complemento en el README"
 status: done
 created_date: '2026-10-21'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 labels:
   - "adoption"
   - "docs"
 priority: medium
 type: improvement
 estimate: 1
+releasedAt: "v2.6.0"
 ---
 
 ## Description

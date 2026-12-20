@@ -3,7 +3,7 @@ id: PLAY-041
 title: "Zero-Clutter architecture: confinamiento de metadata en .gripm/, erradicacion de scripts/ en consumidor y auto-poda de huérfanos"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels:
   - "architecture"
   - "sync"
@@ -14,6 +14,7 @@ priority: high
 type: feature
 estimate: 8
 claimed_by: "antigravity:pm-orchestrator"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

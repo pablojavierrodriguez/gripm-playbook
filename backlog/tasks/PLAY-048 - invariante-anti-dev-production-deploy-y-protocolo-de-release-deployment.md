@@ -3,12 +3,13 @@ id: PLAY-048
 title: "Invariante Anti-Dev-Production-Deploy y protocolo de Release Deployment"
 status: done
 created_date: '2026-10-26'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["governance", "git-workflow", "release-management"]
 dependencies: []
 priority: high
 type: feature
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

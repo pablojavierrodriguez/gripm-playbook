@@ -3,7 +3,7 @@ id: PLAY-019
 title: "Subagent-Driven Development (SDD): orquestación de subagentes en contexto fresco con TDD atómico paso a paso"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "multi-agent"
   - "tdd"
@@ -13,6 +13,7 @@ dependencies:
   - PLAY-012
 priority: medium
 type: feature
+releasedAt: "v2.4.0"
 ---
 
 ## Description

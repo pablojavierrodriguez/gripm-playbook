@@ -3,7 +3,7 @@ id: PLAY-009
 title: "La puerta de salida del motor debe separar findings canonicos de locales"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "baseline"
   - "observability"
@@ -12,6 +12,7 @@ dependencies:
   - PLAY-003
 priority: medium
 type: improvement
+releasedAt: "v2.5.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-020
 title: "El manifest y su fallback deben tener un unico origen de verdad"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "packaging"
   - "tooling"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: medium
 type: improvement
+releasedAt: "v2.4.0"
 ---
 
 ## Description

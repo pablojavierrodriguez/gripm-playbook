@@ -3,7 +3,7 @@ id: PLAY-002
 title: "UX-010: nombre visible como escape, y reporte de toda ocurrencia en vez de una por archivo"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "ux-audit"
   - "a11y"
@@ -13,6 +13,7 @@ dependencies:
   - PLAY-001
 priority: high
 type: bugfix
+releasedAt: "v2.1.0"
 ---
 
 ## Description

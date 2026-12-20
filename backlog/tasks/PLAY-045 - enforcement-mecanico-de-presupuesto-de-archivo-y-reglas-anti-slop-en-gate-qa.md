@@ -3,12 +3,13 @@ id: PLAY-045
 title: "Enforcement mecanico de presupuesto de archivo y reglas anti-slop en gate-qa"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["gate", "principal-engineer", "qa-gate"]
 dependencies: []
 priority: medium
 type: feature
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

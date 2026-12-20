@@ -1,9 +1,9 @@
 ---
 id: PLAY-090
 title: "Guardarraíl mecanico done <-> releasedAt en inspeccion de backlog y gates"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "gate-qa"
   - "backlog-integrity"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

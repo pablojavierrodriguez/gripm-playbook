@@ -1,9 +1,9 @@
 ---
 id: PLAY-103
 title: "Estandarizar comandos zero-install npx -y @gripm/playbook y resolver enlaces rotos en skills mirror"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "skills"
   - "cli"
@@ -17,6 +17,7 @@ priority: high
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-103"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

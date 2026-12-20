@@ -3,7 +3,7 @@ id: PLAY-003
 title: "Baseline de observaciones aceptadas como capacidad genérica del auditor"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "ux-audit"
   - "adoption"
@@ -13,6 +13,7 @@ dependencies:
   - PLAY-002
 priority: high
 type: feature
+releasedAt: "v2.1.0"
 ---
 
 ## Description

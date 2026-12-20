@@ -3,7 +3,7 @@ id: PLAY-025
 title: "Compuerta mecanica de presupuesto de archivo y visibilidad de limites modulares (check-loc)"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "tooling"
   - "modularity"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.5.0"
 ---
 
 ## Description

@@ -1,9 +1,9 @@
 ---
 id: PLAY-082
 title: "Empaquetado portable de audit-ux audit-repo y check-loc para ejecucion desde skills-sh"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-15'
+updated_date: '2026-12-20'
 labels:
   - "cli"
   - "skills-sh"
@@ -16,6 +16,7 @@ priority: high
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

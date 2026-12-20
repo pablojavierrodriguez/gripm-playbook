@@ -3,7 +3,7 @@ id: PLAY-013
 title: "Reglas deterministas de linter anti-slop (Oxlint/AST) contra vicios de código y comentarios generados por IA"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "anti-slop"
   - "code-quality"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.3.0"
 ---
 
 ## Description

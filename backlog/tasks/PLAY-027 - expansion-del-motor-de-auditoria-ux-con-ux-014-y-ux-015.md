@@ -3,7 +3,7 @@ id: PLAY-027
 title: "Expansion del motor de auditoria UX con firmas canonicas UX-014 y UX-015"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 claimed_by: "antigravity:0bf9c7fc-c9b7-49a2-8842-d45ec85d64b0"
 labels:
   - "ux-audit"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.6.0"
 ---
 
 ## Description

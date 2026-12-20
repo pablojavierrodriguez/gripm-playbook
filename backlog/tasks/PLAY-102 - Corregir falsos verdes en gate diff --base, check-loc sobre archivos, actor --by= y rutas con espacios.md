@@ -1,9 +1,9 @@
 ---
 id: PLAY-102
 title: "Corregir falsos verdes en gate diff --base, check-loc sobre archivos, actor --by= y rutas con espacios"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "gates"
   - "anti-slop"
@@ -15,6 +15,7 @@ priority: high
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-102"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

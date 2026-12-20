@@ -1,9 +1,9 @@
 ---
 id: PLAY-077
 title: "Expansion de Stack Packs de alta demanda en el mercado"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "stacks"
   - "skills"
@@ -15,6 +15,7 @@ priority: medium
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

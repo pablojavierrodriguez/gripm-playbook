@@ -1,9 +1,9 @@
 ---
 id: PLAY-100
 title: "Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests"
-status: ready
+status: done
 created_date: '2026-11-26'
-updated_date: '2026-11-27'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "plugin"
@@ -15,6 +15,7 @@ priority: high
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-playbook"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

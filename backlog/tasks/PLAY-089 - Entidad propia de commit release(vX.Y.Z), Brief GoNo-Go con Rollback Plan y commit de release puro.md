@@ -1,9 +1,9 @@
 ---
 id: PLAY-089
 title: "Entidad propia de commit release(vX.Y.Z), Brief Go/No-Go con Rollback Plan y commit de release puro"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "release-management"
   - "git-workflow"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

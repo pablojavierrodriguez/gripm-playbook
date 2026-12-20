@@ -3,7 +3,7 @@ id: PLAY-030
 title: "Zero-Friction Onboarding CLI and Multi-Harness Adapters (Cursor, Claude Code, Antigravity)"
 status: done
 created_date: '2026-10-20'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 labels:
   - "adoption"
   - "cli"
@@ -12,6 +12,7 @@ dependencies: []
 priority: high
 type: feature
 estimate: 13
+releasedAt: "v2.6.0"
 ---
 
 ## Description

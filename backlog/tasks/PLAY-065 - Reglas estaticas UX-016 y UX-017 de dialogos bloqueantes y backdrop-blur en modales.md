@@ -3,12 +3,13 @@ id: PLAY-065
 title: "Reglas estáticas UX-016 y UX-017 de diálogos bloqueantes y backdrop-blur en modales"
 status: done
 created_date: '2026-11-09'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels: ["ux", "linter", "rules"]
 dependencies: []
 priority: high
 type: feature
 claimed_by: "antigravity:47712f98-dbb2-45cf-8f50-02a1d15f0cf9"
+releasedAt: "v2.10.0"
 ---
 
 ## Description

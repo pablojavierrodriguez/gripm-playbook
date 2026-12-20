@@ -3,7 +3,7 @@ id: PLAY-061
 title: "Alinear el gate estructural con strict y los cambios de la tarea"
 status: done
 created_date: '2026-11-04'
-updated_date: '2026-11-04'
+updated_date: '2026-12-20'
 labels:
   - "qa"
   - "gate"
@@ -13,6 +13,7 @@ priority: high
 type: bug
 estimate: 3
 claimed_by: "copilot:urgent-playbook-gate-fix"
+releasedAt: "v2.9.1"
 ---
 
 ## Description

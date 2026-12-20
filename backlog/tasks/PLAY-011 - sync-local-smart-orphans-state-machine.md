@@ -3,7 +3,7 @@ id: PLAY-011
 title: "Sync local zero-network, smart orphan detection y State Machine canónica"
 status: done
 created_date: '2026-10-09'
-updated_date: '2026-10-09'
+updated_date: '2026-12-20'
 labels:
   - "sync"
   - "tooling"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.2.2"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-024
 title: "Modularizacion estricta, arquitectura previa y limite de 1000 lineas por archivo"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "architecture"
   - "modularity"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.5.0"
 ---
 
 ## Description

@@ -1,9 +1,9 @@
 ---
 id: PLAY-093
 title: "Configuracion global de timeout para gates y comandos con anti-hanging guardrail"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "gate-qa"
   - "dx"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: medium
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-007
 title: "onlyFile debería enganchar el componente renderizado y no el nombre del archivo"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels:
   - "engine"
   - "correctness"
@@ -14,6 +14,7 @@ priority: medium
 type: improvement
 estimate: 3
 claimed_by: "antigravity:principal-engineer"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

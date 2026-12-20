@@ -3,7 +3,7 @@ id: PLAY-018
 title: "Gate de refinamiento R1 interactivo (grill-me) y glosario ubicuo de dominio (DOMAIN.md) para especificaciones sin asunciones"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "pm-orchestrator"
   - "refinement"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.3.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-057
 title: "Erradicacion definitiva de copia de scripts en consumidores y comandos CLI agnosticos en skills"
 status: done
 created_date: '2026-11-02'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels:
   - "architecture"
   - "sync"
@@ -14,6 +14,7 @@ priority: high
 type: fix
 estimate: 5
 claimed_by: "antigravity:subagent-play-057"
+releasedAt: "v2.9.0"
 ---
 
 ## Description

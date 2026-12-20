@@ -1,9 +1,9 @@
 ---
 id: PLAY-092
 title: "Endurecer stack PWA (pwa-assets-audit): URL invariante de manifest, id, splash Android 12+ y maskable"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "pwa"
   - "manifest"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: medium
 type: feature
+releasedAt: "v3.0.0"
 ---
 
 ## Description

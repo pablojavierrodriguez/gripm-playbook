@@ -3,11 +3,12 @@ id: PLAY-055
 title: "Protocolo de diagnostico inicial de repositorio en skills principal-engineer y pm-orchestrator"
 status: done
 created_date: '2026-11-01'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels: []
 dependencies: []
 priority: medium
 type: feature
+releasedAt: "v2.8.0"
 ---
 
 ## Description

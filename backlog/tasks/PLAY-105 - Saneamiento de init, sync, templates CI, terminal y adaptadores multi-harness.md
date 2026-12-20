@@ -1,9 +1,9 @@
 ---
 id: PLAY-105
 title: "Saneamiento de init, sync, templates CI, terminal y adaptadores multi-harness"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "init"
   - "sync"
@@ -17,6 +17,7 @@ priority: medium
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-105"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

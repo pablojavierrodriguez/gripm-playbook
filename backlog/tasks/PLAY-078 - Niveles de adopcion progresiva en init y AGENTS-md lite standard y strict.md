@@ -1,9 +1,9 @@
 ---
 id: PLAY-078
 title: "Niveles de adopcion progresiva en init y AGENTS-md lite standard y strict"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "onboarding"
   - "dx"
@@ -15,6 +15,7 @@ priority: high
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

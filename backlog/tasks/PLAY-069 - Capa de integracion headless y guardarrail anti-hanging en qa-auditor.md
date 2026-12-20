@@ -3,12 +3,13 @@ id: PLAY-069
 title: "Capa de integracion headless y guardarrail anti-hanging en qa-auditor"
 status: done
 created_date: '2026-11-09'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels: ["qa", "testing", "skills", "pyramid"]
 dependencies: []
 priority: high
 type: feature
 claimed_by: "antigravity:77f0a887-6629-4522-aa35-4fbcb0a0585e"
+releasedAt: "v2.10.0"
 ---
 
 ## Description

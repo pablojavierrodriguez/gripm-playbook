@@ -3,7 +3,7 @@ id: PLAY-035
 title: "Higiene residual del CHANGELOG: entradas en espanol y referencia literal de em-dash"
 status: done
 created_date: '2026-10-21'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels:
   - "docs"
   - "changelog"
@@ -11,6 +11,7 @@ priority: low
 type: improvement
 estimate: 1
 claimed_by: "antigravity:pm-orchestrator"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

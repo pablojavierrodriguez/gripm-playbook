@@ -3,11 +3,12 @@ id: PLAY-053
 title: "Motor estatico canonico audit-engine.mjs, tests de unidad e inclusion en manifiesto"
 status: done
 created_date: '2026-11-01'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels: []
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.8.0"
 ---
 
 ## Description

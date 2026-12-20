@@ -1,9 +1,9 @@
 ---
 id: PLAY-095
 title: "Agentes nativos de Antigravity (Main Agent y Custom Subagents) con limites mecanicos de herramientas"
-status: ready
+status: done
 created_date: '2026-11-24'
-updated_date: '2026-11-24'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "agents"
@@ -15,6 +15,7 @@ dependencies:
 priority: high
 type: feature
 milestone: "v3.1.0"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

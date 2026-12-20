@@ -1,9 +1,9 @@
 ---
 id: PLAY-094
 title: "Inner-loop targeted tests, single outer-loop gate, Coverage Ratchet e Inspect Setup First"
-status: ready
+status: done
 created_date: '2026-11-21'
-updated_date: '2026-11-22'
+updated_date: '2026-12-20'
 labels:
   - "principal-engineer"
   - "qa-auditor"
@@ -13,6 +13,7 @@ dependencies: []
 priority: medium
 type: feature
 claimed_by: "antigravity:709cbbf0-805c-458f-98d1-787b96a50a6d"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

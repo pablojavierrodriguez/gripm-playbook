@@ -3,7 +3,7 @@ id: PLAY-037
 title: "Portabilidad de paquete: CLI unificado, resolucion dinamica de raiz y desacople de piramide para proyectos consumidores"
 status: done
 created_date: '2026-10-22'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels:
   - "packaging"
   - "cli"
@@ -14,6 +14,7 @@ priority: high
 type: improvement
 estimate: 8
 claimed_by: "opencode:gripm-playbook-session"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

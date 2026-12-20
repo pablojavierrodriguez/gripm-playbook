@@ -3,7 +3,7 @@ id: PLAY-010
 title: "Enviar una firma nueva exige un test que falle sin el fix"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "process"
   - "testing"
@@ -11,6 +11,7 @@ labels:
 dependencies: []
 priority: high
 type: process
+releasedAt: "v2.3.0"
 ---
 
 ## Description

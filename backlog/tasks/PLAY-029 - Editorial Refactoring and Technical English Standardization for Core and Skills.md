@@ -3,12 +3,13 @@ id: PLAY-029
 title: "Editorial Refactoring and Technical English Standardization for Core and Skills"
 status: done
 created_date: '2026-10-20'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 labels: []
 dependencies: []
 priority: high
 type: refactor
 estimate: 5
+releasedAt: "v2.6.0"
 ---
 
 ## Description

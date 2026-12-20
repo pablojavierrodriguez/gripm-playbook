@@ -3,7 +3,7 @@ id: PLAY-016
 title: "Estado 'blocked' con motivo obligatorio y gate de resolución de dependencias"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "state-machine"
   - "governance"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.3.0"
 ---
 
 ## Description

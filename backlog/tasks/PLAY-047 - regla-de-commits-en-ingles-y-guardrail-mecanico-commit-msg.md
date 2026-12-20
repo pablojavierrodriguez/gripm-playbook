@@ -3,12 +3,13 @@ id: PLAY-047
 title: "Regla de git commits en ingles y guardrail mecanico commit-msg"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["git-workflow", "guardrails", "cli"]
 dependencies: []
 priority: medium
 type: feature
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

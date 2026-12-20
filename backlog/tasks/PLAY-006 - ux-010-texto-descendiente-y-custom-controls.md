@@ -3,7 +3,7 @@ id: PLAY-006
 title: "UX-010: el texto visible de un descendiente cuenta, y los custom controls entran en la firma"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "ux-audit"
   - "a11y"
@@ -13,6 +13,7 @@ dependencies:
   - PLAY-002
 priority: high
 type: bugfix
+releasedAt: "v2.2.2"
 ---
 
 ## Description

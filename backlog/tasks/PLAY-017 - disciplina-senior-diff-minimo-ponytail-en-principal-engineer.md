@@ -3,7 +3,7 @@ id: PLAY-017
 title: "Disciplina de ingeniería senior y diff mínimo (ponytail): erradicación de la sobre-ingeniería en Principal Engineer"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "engineering"
   - "anti-bloat"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.3.0"
 ---
 
 ## Description

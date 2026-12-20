@@ -3,7 +3,7 @@ id: PLAY-004
 title: "Retirar el bin agentic-team-playbook, residuo del renombre a gripm-playbook"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-20'
 labels:
   - "branding"
   - "packaging"
@@ -11,6 +11,7 @@ labels:
 dependencies: []
 priority: medium
 type: chore
+releasedAt: "v2.1.0"
 ---
 
 ## Description

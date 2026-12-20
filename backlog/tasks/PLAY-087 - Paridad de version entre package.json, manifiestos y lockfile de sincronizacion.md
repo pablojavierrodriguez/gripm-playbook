@@ -1,9 +1,9 @@
 ---
 id: PLAY-087
 title: "Paridad de version entre package.json, manifiestos y lockfile de sincronizacion"
-status: ready
+status: done
 created_date: '2026-11-19'
-updated_date: '2026-11-19'
+updated_date: '2026-12-20'
 labels:
   - "sync"
   - "manifest"
@@ -13,6 +13,7 @@ dependencies: []
 priority: high
 type: bug
 claimed_by: "antigravity:38694881-ab80-46fd-b00d-76f31f81922b"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

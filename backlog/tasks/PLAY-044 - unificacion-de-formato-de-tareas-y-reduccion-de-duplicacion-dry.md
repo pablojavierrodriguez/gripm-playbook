@@ -3,12 +3,13 @@ id: PLAY-044
 title: "Unificacion de formato de tareas y reduccion de duplicacion DRY en documentacion troncal"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["documentation", "dry", "state-machine"]
 dependencies: []
 priority: medium
 type: refactor
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

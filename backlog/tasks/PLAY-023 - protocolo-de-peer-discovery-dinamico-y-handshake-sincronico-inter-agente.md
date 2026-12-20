@@ -3,7 +3,7 @@ id: PLAY-023
 title: "Protocolo de Peer Discovery dinamico y Handshake sincronico inter-agente"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "multi-agent"
   - "coordination"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.4.0"
 ---
 
 ## Description

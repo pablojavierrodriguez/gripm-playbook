@@ -1,9 +1,9 @@
 ---
 id: PLAY-083
 title: "Publicacion de llms-txt y optimizacion de metadatos para skills-sh y LinklyAI"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-15'
+updated_date: '2026-12-20'
 labels:
   - "llms-txt"
   - "seo"
@@ -18,6 +18,7 @@ priority: high
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

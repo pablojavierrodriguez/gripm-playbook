@@ -3,7 +3,7 @@ id: PLAY-026
 title: "Refactorizacion modular de scripts del core bajo umbral preventivo de 500 LOC (scripts/lib)"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 claimed_by: "antigravity:0bf9c7fc-c9b7-49a2-8842-d45ec85d64b0"
 labels:
   - "architecture"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: refactor
+releasedAt: "v2.6.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-071
 title: "Verificador fisico de hit-testing movil assertPhysicallyClickable y foco seguro en Bottom Sheets"
 status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "ux"
   - "qa"
@@ -15,6 +15,7 @@ priority: high
 type: feature
 milestone: "v2.11.0"
 claimed_by: "antigravity:dev-00a9c7bd"
+releasedAt: "v2.11.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-008
 title: "Exports map y verificacion del catalogo local en validate-repo"
 status: done
 created_date: '2026-10-06'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "packaging"
   - "tooling"
@@ -12,6 +12,7 @@ dependencies:
   - PLAY-005
 priority: medium
 type: improvement
+releasedAt: "v2.5.0"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-058
 title: "Modularidad total en init y sync: gobernanza opcional, presets de rigor y modo manual"
 status: done
 created_date: '2026-11-02'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels:
   - "cli"
   - "onboarding"
@@ -16,6 +16,7 @@ priority: high
 type: feature
 estimate: 5
 claimed_by: "antigravity:pm-orchestrator"
+releasedAt: "v2.9.0"
 ---
 
 ## Description

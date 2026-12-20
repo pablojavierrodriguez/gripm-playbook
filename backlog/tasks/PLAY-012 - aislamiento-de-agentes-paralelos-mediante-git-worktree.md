@@ -3,7 +3,7 @@ id: PLAY-012
 title: "Aislamiento de agentes concurrentes mediante git worktree para prevenir colisiones de rama y working tree"
 status: done
 created_date: '2026-10-12'
-updated_date: '2026-10-15'
+updated_date: '2026-12-20'
 labels:
   - "git"
   - "governance"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.3.0"
 ---
 
 ## Description

@@ -1,9 +1,9 @@
 ---
 id: PLAY-074
 title: "Estructura raiz skills compatible con skills-sh y npx skills add"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "distribution"
   - "skills-sh"
@@ -14,6 +14,7 @@ priority: high
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

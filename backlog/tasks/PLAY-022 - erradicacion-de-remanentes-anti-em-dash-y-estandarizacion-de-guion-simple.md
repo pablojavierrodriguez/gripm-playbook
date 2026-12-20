@@ -3,7 +3,7 @@ id: PLAY-022
 title: "Erradicacion de remanentes anti-em-dash y estandarizacion de guion simple"
 status: done
 created_date: '2026-10-17'
-updated_date: '2026-10-17'
+updated_date: '2026-12-20'
 labels:
   - "typography"
   - "clean-code"
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: medium
 type: tech_debt
+releasedAt: "v2.4.0"
 ---
 
 ## Description

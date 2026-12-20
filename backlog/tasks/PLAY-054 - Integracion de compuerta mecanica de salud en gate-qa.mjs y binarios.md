@@ -3,12 +3,13 @@ id: PLAY-054
 title: "Integracion de compuerta mecanica de salud en gate-qa.mjs y binarios"
 status: done
 created_date: '2026-11-01'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels: []
 dependencies:
   - PLAY-053
 priority: high
 type: feature
+releasedAt: "v2.8.0"
 ---
 
 ## Description

@@ -3,12 +3,13 @@ id: PLAY-046
 title: "Protocolo de systematic debugging y root cause tracing en principal-engineer"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["engineering", "methodology", "debugging"]
 dependencies: []
 priority: medium
 type: enhancement
 claimed_by: "antigravity:host"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

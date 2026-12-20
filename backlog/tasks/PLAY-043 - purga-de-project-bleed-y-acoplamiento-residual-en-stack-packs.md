@@ -3,12 +3,13 @@ id: PLAY-043
 title: "Purga de project bleed y acoplamiento residual en stack packs de react y mobile"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["stacks", "refactor", "portability"]
 dependencies: [PLAY-042]
 priority: high
 type: chore
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

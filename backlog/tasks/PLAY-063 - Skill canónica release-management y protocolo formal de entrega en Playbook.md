@@ -3,11 +3,12 @@ id: PLAY-063
 title: "Skill canónica release-management y protocolo formal de entrega en Playbook"
 status: done
 created_date: '2026-11-08'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels: []
 dependencies: []
 priority: high
 type: feature
+releasedAt: "v2.10.0"
 ---
 
 ## Description

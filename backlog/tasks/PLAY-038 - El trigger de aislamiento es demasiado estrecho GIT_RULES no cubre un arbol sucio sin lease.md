@@ -3,7 +3,7 @@ id: PLAY-038
 title: "El trigger de aislamiento es demasiado estrecho: GIT_RULES no cubre un arbol sucio sin lease"
 status: done
 created_date: '2026-10-22'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels:
   - "git"
   - "multi-agent"
@@ -12,6 +12,7 @@ priority: high
 type: bug
 estimate: 2
 claimed_by: "antigravity:2212e80c-aa8b-42e7-a29b-3a1b82c2d913"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

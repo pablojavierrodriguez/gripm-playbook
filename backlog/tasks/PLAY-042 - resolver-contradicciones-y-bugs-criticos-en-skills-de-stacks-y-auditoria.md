@@ -3,12 +3,13 @@ id: PLAY-042
 title: "Resolver contradicciones y bugs criticos en skills de stacks y auditoria"
 status: done
 created_date: '2026-10-25'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["stacks", "ux-audit", "integrity"]
 dependencies: []
 priority: high
 type: bug
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.0"
 ---
 
 ## Description

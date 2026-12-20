@@ -3,7 +3,7 @@ id: PLAY-059
 title: "Descomposicion modular de scripts/audit-ux-code.cjs bajo el techo de 1000 LOC"
 status: done
 created_date: '2026-11-02'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels:
   - "refactor"
   - "modularity"
@@ -14,6 +14,7 @@ priority: high
 type: refactor
 estimate: 3
 claimed_by: "antigravity:subagent-play-059"
+releasedAt: "v2.9.0"
 ---
 
 ## Description

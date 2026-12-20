@@ -1,9 +1,9 @@
 ---
 id: PLAY-080
 title: "Suite de comandos slash accionables y manifiesto de Plugin para Claude Code"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "commands"
   - "plugins"
@@ -17,6 +17,7 @@ priority: high
 type: feature
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

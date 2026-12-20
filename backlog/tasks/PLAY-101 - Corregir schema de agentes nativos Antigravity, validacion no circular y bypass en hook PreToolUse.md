@@ -1,9 +1,9 @@
 ---
 id: PLAY-101
 title: "Corregir schema de agentes nativos Antigravity, validacion no circular y bypass en hook PreToolUse"
-status: ready
+status: done
 created_date: '2026-12-02'
-updated_date: '2026-12-02'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "plugin"
@@ -19,6 +19,7 @@ priority: high
 type: bug
 milestone: "v3.0.0"
 claimed_by: "antigravity:pe-play-101"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

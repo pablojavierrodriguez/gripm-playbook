@@ -3,7 +3,7 @@ id: PLAY-073
 title: "Unificacion de integridad de backlog y manejo acotado de IDs duplicados historicos en gate-qa"
 status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "backlog"
   - "gate-qa"
@@ -14,6 +14,7 @@ priority: high
 type: feature
 milestone: "v2.11.0"
 claimed_by: "antigravity:dev-00a9c7bd"
+releasedAt: "v2.11.0"
 ---
 
 ## Description

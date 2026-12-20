@@ -3,11 +3,12 @@ id: PLAY-064
 title: "Utilidad agnóstica de extracción de release notes y plantilla CI de release idempotente"
 status: done
 created_date: '2026-11-08'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels: []
 dependencies: []
 priority: medium
 type: feature
+releasedAt: "v2.10.0"
 ---
 
 ## Description

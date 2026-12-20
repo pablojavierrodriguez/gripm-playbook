@@ -3,7 +3,7 @@ id: PLAY-060
 title: "Evitar que gate-qa adopte .agents globales como raiz de proyecto"
 status: done
 created_date: '2026-11-03'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels:
   - "cli"
   - "qa"
@@ -13,6 +13,7 @@ priority: high
 type: bug
 estimate: 2
 claimed_by: "copilot:db2bad02-4e8a-4cc5-a4e1-208400ba01ff"
+releasedAt: "v2.9.0"
 ---
 
 ## Description

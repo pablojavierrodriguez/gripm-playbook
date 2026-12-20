@@ -4,11 +4,12 @@ title: "Guia de adopcion anti-bloat y arquitectura de progressive disclosure en 
 status: done
 claimed_by: "antigravity:47712f98-dbb2-45cf-8f50-02a1d15f0cf9"
 created_date: '2026-11-09'
-updated_date: '2026-11-10'
+updated_date: '2026-12-20'
 labels: ["docs", "playbook", "governance"]
 dependencies: []
 priority: medium
 type: enhancement
+releasedAt: "v2.10.0"
 ---
 
 ## Description

@@ -3,12 +3,13 @@ id: PLAY-049
 title: "Consolidación de pipeline de release y eliminación de workflow redundante"
 status: done
 created_date: '2026-10-26'
-updated_date: '2026-10-26'
+updated_date: '2026-12-20'
 labels: ["governance", "git-workflow", "ci-cd", "release-management"]
 dependencies: []
 priority: high
 type: bugfix
 claimed_by: "antigravity:dev"
+releasedAt: "v2.7.1"
 ---
 
 ## Description

@@ -3,7 +3,7 @@ id: PLAY-051
 title: "Modularizacion de playbook init y sync: seleccion granular de roles, scripts y plantillas con presets rapidos"
 status: done
 created_date: '2026-10-26'
-updated_date: '2026-11-02'
+updated_date: '2026-12-20'
 labels:
   - "cli"
   - "onboarding"
@@ -16,6 +16,7 @@ dependencies:
   - PLAY-037
   - PLAY-041
 claimed_by: ""
+releasedAt: "v2.8.0"
 ---
 
 ## Description

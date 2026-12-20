@@ -1,9 +1,9 @@
 ---
 id: PLAY-081
 title: "Kits de Product Discovery y Arquitectura en pm-orchestrator y market-researcher"
-status: ready
+status: done
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-20'
 labels:
   - "pm-skills"
   - "discovery"
@@ -15,6 +15,7 @@ priority: medium
 type: enhancement
 milestone: "v3.0.0"
 claimed_by: "antigravity:dev-85100317"
+releasedAt: "v3.0.0"
 ---
 
 ## Description

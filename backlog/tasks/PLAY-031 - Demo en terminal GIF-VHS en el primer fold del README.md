@@ -3,7 +3,7 @@ id: PLAY-031
 title: "Diagrama del loop de entrega en el primer fold del README (sin vhs)"
 status: done
 created_date: '2026-10-21'
-updated_date: '2026-10-21'
+updated_date: '2026-12-20'
 labels:
   - "adoption"
   - "docs"
@@ -12,6 +12,7 @@ dependencies: []
 priority: medium
 type: improvement
 estimate: 3
+releasedAt: "v2.6.0"
 ---
 
 ## Description
