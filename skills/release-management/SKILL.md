@@ -1,15 +1,15 @@
 ---
 name: release-management
-description: Leads the 6-phase release lifecycle with SemVer 2.0 calculation, user-facing release notes consolidation, git main release flow, deploy verification, and ready-to-done reconciliation. Use when cutting a release, preparing changelogs, or shipping to production.
+description: Leads two-stage Pre-Deploy and Post-Deploy releases with SemVer 2.0, single-source user-facing notes, Go/No-Go brief, canonical main flow, GitHub Release adapters, post-deploy ready-to-done reconciliation, and playbook release audit. Use when cutting releases or shipping to production.
 ---
 
 # Release Management Skill
 
 ## Mission and Delivery Authority
 
-Ensure that production releases deliver verified business value, adhere strictly to Semantic Versioning (SemVer 2.0), maintain total user-facing communication quality, and preserve state integrity across the repository.
+Ensure that production releases deliver verified business value, adhere strictly to Semantic Versioning (SemVer 2.0), maintain 100% user-facing communication quality, and preserve mechanical state integrity across the repository with minimal friction.
 
-> **Delivery Authority:** In **Standalone Mode (Default)**, Release Management packages verified changes from `dev` / release branches, tags SemVer 2.0 releases, executes deploy hooks, and reconciles `CHANGELOG.md` or external issue trackers without requiring `backlog/tasks/`. In **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present)**, moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) in conjunction with an actual production deployment (Transition T4), consuming items certified in clean-context QA per `.agents/TEAM_PLAYBOOK.md`. Marking an item `done` without an actual deployment is a state lie.
+> **Delivery Authority:** In **Standalone Mode (Default)**, Release Management packages verified changes from `dev` / release branches, tags SemVer 2.0 releases, executes deploy hooks, publishes release notes, and verifies release parity without requiring `backlog/tasks/`. In **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present)**, moving tasks from `ready` to `done` belongs **exclusively to Release Management** (Product Owner + Scrum / Delivery Lead) **after** physical verification of a real production deployment (Transition T4), consuming items certified in clean-context QA per `.agents/TEAM_PLAYBOOK.md`. Marking an item `done` before an actual deployment is a state lie.
 
 ---
 
@@ -17,252 +17,240 @@ Ensure that production releases deliver verified business value, adhere strictly
 
 This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
 
-- **Standalone Mode (Default):** Runs the 6-phase release protocol on any repository without requiring `backlog/tasks/`, `.agents/STATE_MACHINE.md`, `npx -y @gripm/playbook gate <ID>`, or `@gripm/board` MCP tools. Phase 0 inspects `git log main..dev` and `git status --porcelain`; Phase 1 runs `npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` alongside the project's test/build scripts; Phase 2 - 5 compute SemVer 2.0, build user-facing release notes, run the canonical `dev -> main -> tag -> dev` git flow, and invoke the deploy hook; Phase 6 reconciles `CHANGELOG.md`, GitHub Releases, or external issue trackers (Linear, Jira, GitHub Issues) without requiring `backlog/tasks/`.
-- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Enforces `ready -> done` backlog reconciliation, the `Production ⊆ done` invariant, `releasedAt: "vX.Y.Z"` stamping, `backlog/releases.json`, and `npm run backlog:sync`.
+- **Standalone Mode (Default):** Runs the two-stage release protocol on any repository without requiring `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Pre-deploy inspects `git log main..dev`, runs `npx -y @gripm/playbook verify --base main --strict` alongside project tests/builds, calculates SemVer 2.0, updates the project's canonical notes source, and executes the `dev -> main` flow. Post-deploy verifies production, publishes GitHub Releases (optional), and runs `npx -y @gripm/playbook release audit`.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Adds post-deploy `ready -> done` backlog reconciliation with `releasedAt: "vX.Y.Z"` in a dedicated canonical commit (`docs(backlog): reconcile vX.Y.Z`) and mechanically proves `Production ⊆ done` via `npx -y @gripm/playbook release audit`.
+
+---
+
+## Single Source of Truth & Project Hooks (`.gripm/config.json`)
+
+Every project chooses **one canonical release notes source** and derives everything else (in-app modals, GitHub Releases, generated changelogs) from it:
+
+- `docs/RELEASE_NOTES.md` (single Markdown document)
+- `CHANGELOG.md` (Keep a Changelog Markdown)
+- `docs/releases/vX.Y.Z.md` (one Markdown file per release)
+- `backlog/releases.json` (optional adapter when `@gripm/board` manages structured releases)
+
+Never duplicate task-to-version mappings across separate manifests when `backlog/tasks/` is used: the canonical link is `releasedAt: "vX.Y.Z"` in each task's frontmatter.
+
+Configure variable paths and hooks in `.gripm/config.json` under `release` (all fields are optional):
+
+```json
+{
+  "release": {
+    "notesSource": "docs/RELEASE_NOTES.md",
+    "syncCommand": "npm run sync:release-notes",
+    "backlogSyncCommand": "npm run backlog:sync",
+    "reconcileCommand": "npm run release:reconcile",
+    "baseBranch": "main"
+  }
+}
+```
+
+- **Graceful Auto-Detection:** If `.gripm/config.json` omits `release`, Playbook tooling auto-detects `backlog/releases.json`, `docs/RELEASE_NOTES.md`, `RELEASE_NOTES.md`, `CHANGELOG.md`, or `docs/releases/vX.Y.Z.md`, and skips unconfigured optional hooks (`syncCommand`, `backlogSyncCommand`, `reconcileCommand`) without failing.
 
 ---
 
 ## Non-Negotiable Release Invariants
 
-1. **Anti-State-Lie Invariant (Real Deploy Mandatory):** No task, issue, or release record is marked `done` / released without a confirmed, successful production deployment. A build passing locally or in staging never justifies `done`.
-2. **Production ⊆ `done` Invariant (Tracked Mode):** In repositories using `backlog/tasks/`, no feature, fix, or code artifact exists in production without its corresponding backlog item holding `status: done`.
-3. **Prohibition of Version Bumping in Daily Tasks:** Version numbers in `package.json`, release manifests, or documentation are **never bumped during daily development tasks or feature commits**. Version calculation is strictly decoupled and executed exclusively during the formal release cycle (Phases 2 and 4).
-4. **Decoupled Sprints and Releases:** Sprints and releases have **no 1:1 coupling**. Releases are packaged strictly by **delivered value** (verified commits/PRs in Standalone Mode, or certified `ready` items in Tracked Mode), with or without an active sprint.
+1. **Anti-State-Lie Invariant (Real Deploy Mandatory):** No task, issue, or release record is marked `done` / released without a confirmed, successful production deployment. A local or staging build never justifies `done`.
+2. **Production ⊆ `done` Invariant (Tracked Mode):** No feature, fix, or code artifact exists in production without its corresponding backlog item holding `status: done` and `releasedAt: "vX.Y.Z"`. Verified mechanically after every release with `npx -y @gripm/playbook release audit`.
+3. **Prohibition of Version Bumping in Daily Tasks:** Version numbers in `package.json`, release manifests, or documentation are **never bumped during daily development tasks or feature commits**. Version calculation occurs exclusively during Stage 1 (Pre-Deploy).
+4. **Decoupled Sprints and Releases:** Sprints and releases have **no 1:1 coupling**. Releases are packaged strictly by **delivered value**, with or without an active sprint.
 5. **Anti-Dev-Production-Deploy Invariant:** Production deployments must originate physically and mechanically from the canonical trunk `main`, never from `dev` or feature branches.
-6. **Anti-Em-Dash / Anti-AI Cliché Rule:** Never use unicode em-dash or en-dash in release titles, release notes, changelogs, UI copy, or documentation. Always use the standard hyphen with spaces (` - `).
-7. **100% User-Facing Communication:** Public release notes describe user outcomes, improvements, and customer value. Internal tracking tokens (such as `DEV-XXX`, `PLAY-XXX`, `SPEC-XXX`) are prohibited from public headlines and release titles.
-8. **Explicit Human Authorization for Git Operations:** Commits and pushes during the release workflow require explicit verbal confirmation from the user for each action.
-9. **Pure Release Commit Invariant:** A `release(vX.Y.Z): ...` commit may touch only version manifests (`package.json`, `package-lock.json`), release notes/changelogs (`CHANGELOG.md`, `backlog/releases.json`, `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable. Application or business logic changes are strictly forbidden in release commits so features/fixes and version cuts remain independently revertible. Legacy `chore(release): ...` remains supported for backwards compatibility.
-10. **Pre-Cut Go / No-Go Brief & Point of No Return:** Before Phase 4, the release manager must present a Go / No-Go Brief declaring a Rollback Plan (frontend/package rollback and DB/local schema migration backward compatibility) and an explicit Point of No Return prior to irreversible steps.
+6. **Anti-Em-Dash / Anti-AI Cliché Rule:** Never use unicode em-dash or en-dash in release titles, release notes, changelogs, UI copy, or documentation. Always use the standard hyphen with spaces (` - `). Enforced mechanically by `playbook extract-notes --check` and `playbook release audit` (`REL-004`).
+7. **100% User-Facing Communication:** Public release notes describe user outcomes, improvements, and customer value. Internal tracking tokens (`DEV-XXX`, `PLAY-XXX`, `SPEC-XXX`) are prohibited from public release titles (enforced mechanically by `REL-005`) and discouraged in public bodies (`REL-006`).
+8. **Explicit Human Authorization for Git Operations:** Commits, tags, and pushes require explicit verbal confirmation from the user for each action.
+9. **Pure Release Commit Invariant & Post-Deploy Reconciliation Split:**
+   - **Pre-Deploy Release Commit (`release(vX.Y.Z): prepare vX.Y.Z`):** Touches only version manifests (`package.json`, `package-lock.json`), the canonical release notes source + derived artifacts, and release SQL if applicable. Application/business logic changes and premature `done` transitions are forbidden. Legacy `chore(release): ...` remains supported for backwards compatibility.
+   - **Post-Deploy Reconciliation Commit (`docs(backlog): reconcile vX.Y.Z` or `chore(release): reconcile vX.Y.Z`):** Executed strictly **after** physical production verification to move shipped items `ready -> done` with `releasedAt: "vX.Y.Z"` and run any configured `release.backlogSyncCommand`.
+10. **Pre-Cut Go / No-Go Brief & Point of No Return:** Before creating the release commit or mutating `main`, present a concise Go / No-Go Brief declaring a Rollback Plan (frontend/package rollback + DB/local schema migration backward compatibility) and an explicit Point of No Return prior to irreversible steps.
 
 ---
 
-## The Universal 6-Phase Release Protocol
+## Two-Stage Operational Release Flow
 
 ```
-[ Phase 0: Pre-Cut Audit ]
-         │ (clean working tree, git log main..dev, diffstat)
-         ▼
-[ Phase 1: Quality Gate ]
-         │ (full Verification Pyramid passing green on dev)
-         ▼
-[ Phase 2: SemVer 2.0 Calculation ]
-         │ (Major, Minor, or Patch based on delivered value)
-         ▼
-[ Phase 3: User-Facing Notes Consolidation ]
-         │ (Anti-Em-Dash, zero internal IDs, outcome-focused)
-         ▼
-[ Pre-Cut Gate: Go / No-Go Brief ]
-         │ (Rollback Plan, DB/local migration compatibility, Point of No Return)
-         ▼
-[ Phase 4: Canonical Git Flow ]
-         │ (dev ➔ release(vX.Y.Z) commit ➔ merge to main ➔ git tag ➔ dev)
-         ▼
-[ Phase 5: Project Deploy Hook ]
-         │ (npm publish, cloud deploy, or container rollout)
-         ▼
-[ Phase 6: Post-Deploy Backlog Reconciliation ]
-           (ready ➔ done with releasedAt: vX.Y.Z)
+═══════════════════════════════════════════════════════════════════════
+ STAGE 1: PRE-DEPLOY (dev -> main)
+═══════════════════════════════════════════════════════════════════════
+  1. Hygiene & Scope Audit   (clean tree, git log main..dev, diffstat)
+  2. Quality & Editorial Gate (Verification Pyramid + extract-notes --check)
+  3. SemVer 2.0 + Single-Source Notes (+ optional release.syncCommand)
+  4. Go / No-Go Brief        (Rollback Plan + Point of No Return)
+  5. Pure Release Commit     (release(vX.Y.Z) -> ff merge main -> tag/push)
+═══════════════════════════════════════════════════════════════════════
+                         [ PHYSICAL DEPLOY BOUNDARY ]
+═══════════════════════════════════════════════════════════════════════
+ STAGE 2: POST-DEPLOY (after confirming production)
+═══════════════════════════════════════════════════════════════════════
+  6. Physical Deploy Verification (npm publish, deploy:prod, or CI/CD)
+  7. GitHub Release (Optional)    (Local gh adapter or CI tag workflow)
+  8. Backlog Reconciliation       (ready -> done + releasedAt -> commit)
+  9. Mechanical Drift Audit       (playbook release audit -> green)
+═══════════════════════════════════════════════════════════════════════
 ```
 
 ---
 
-### Phase 0: Pre-Cut Audit (Branch & Tree Hygiene)
+## Stage 1: Pre-Deploy (`dev` -> `main`)
 
-Before initiating a release cut, perform a comprehensive inspection of the git working tree and branch delta:
+### 1. Branch & Tree Hygiene
 
-1. **Switch to Development Branch and Update:**
-   ```bash
-   git checkout dev
-   git pull origin dev
-   ```
-2. **Verify Clean Working Tree:**
-   ```bash
-   git status --porcelain
-   ```
-   *Requirement:* The output must be completely empty. No unstaged edits, untracked files, or in-flight peer leases.
-3. **Inspect Release Candidate Range:**
-   ```bash
-   git log main..dev --oneline
-   git diff main..dev --stat
-   ```
-   *Requirement:* Review all commits and file diffs since the last release on `main`. Confirm that every change corresponds to a certified item in `status: ready`.
+```bash
+git checkout dev
+git pull origin dev
+git status --porcelain        # Must be empty
+git log main..dev --oneline
+git diff main..dev --stat
+```
 
----
+Confirm every change in `main..dev` corresponds to verified work (and in Tracked Mode, certified `status: ready` tasks).
 
-### Phase 1: Quality Gate (Verification Pyramid on `dev`)
+### 2. Quality & Editorial Gate (Verification Pyramid on `dev`)
 
-A release cut is prohibited if any verification layer fails. Execute the Verification Pyramid in strict order on `dev`:
+A release cut is prohibited if any verification layer fails. Execute in order on `dev`:
 
-1. **Unified Standalone Diff/Pyramid Gate (when `@gripm/playbook` is available):**
-   ```bash
-   npx -y @gripm/playbook verify --base main --strict
-   # or: npx -y @gripm/playbook gate --diff --base main --strict
-   ```
-2. **Strict Typecheck & Consistency:**
-   ```bash
-   npm run validate
-   # and/or npx tsc --noEmit (0 errors)
-   ```
-3. **Headless Unit and Integration Tests:**
-   ```bash
-   npm test
-   # Must exit with code 0 across the entire test suite
-   ```
-4. **Spec & Backlog Consistency (Tracked Mode only, when `backlog/tasks/` exists):**
-   ```bash
-   npm run check:all
-   # Or project backlog check scripts (e.g. npm run backlog:check)
-   ```
-5. **File Budget & Modularity:**
-   ```bash
-   npx -y @gripm/playbook check-loc
-   # Confirm all files respect the 1000 LOC ceiling
-   ```
-6. **Static UX Audit:**
-   ```bash
-   npx -y @gripm/playbook audit --strict
-   # Confirm zero critical UX regressions, accessibility flaws, or em-dash violations
-   ```
-7. **Production Build:**
-   ```bash
-   npm run build
-   # Bundle and build artifacts compile cleanly without warnings or errors
-   ```
+```bash
+npx -y @gripm/playbook verify --base main --strict
+npm run validate              # or npx tsc --noEmit (0 errors)
+npm test                      # exit 0 across full suite
+npx -y @gripm/playbook check-loc
+npx -y @gripm/playbook audit --strict
+npm run build
+```
 
-*Abort Condition:* If any step fails, the release process is immediately halted. Defective items must be identified and returned to engineering with actionable reports.
+*Abort Condition:* If any step fails, halt the release immediately and return actionable reports to engineering.
 
----
+### 3. Objective SemVer 2.0 & Single-Source Release Notes
 
-### Phase 2: Objective SemVer 2.0 Determination
-
-Determine the target version `vX.Y.Z` by objectively assessing the highest change severity among the packaged `ready` items:
+Determine the target version `vX.Y.Z` objectively from delivered user value:
 
 | Change Severity | SemVer Increment | Trigger Criteria |
 | :--- | :--- | :--- |
-| **Major** | `X.0.0` (bump `X`, reset `Y` & `Z` to 0) | Breaking API changes, backward-incompatible schema migrations, removed deprecated endpoints, or foundational architectural shifts. |
-| **Minor** | `X.Y.0` (bump `Y`, reset `Z` to 0) | New features, backward-compatible enhancements, additive API capabilities, new UI views or major capabilities. |
-| **Patch** | `X.Y.Z` (bump `Z`) | Bug fixes, security patches, performance optimizations, internal refactoring, copy edits, or documentation updates. |
+| **Major** | `X.0.0` | Breaking API changes, backward-incompatible schema migrations, removed deprecated endpoints, or foundational architectural shifts. |
+| **Minor** | `X.Y.0` | New features, backward-compatible enhancements, additive API capabilities, or new UI views. |
+| **Patch** | `X.Y.Z` | Bug fixes, security patches, performance optimizations, internal refactoring, copy edits, or documentation updates. |
 
-*Rule:* Daily tasks never increment the version. Version calculation occurs exclusively here based on actual delivered capability.
+Update **only** the project's canonical `release.notesSource` (e.g. `docs/RELEASE_NOTES.md`, `CHANGELOG.md`, `docs/releases/vX.Y.Z.md`, or `backlog/releases.json`):
+- Lead with customer outcomes and benefits.
+- Prohibited in public release titles: `v1.2.0 - Fix DEV-123 and PLAY-045`.
+- Required standard: `v1.2.0 - Offline Sync Resilience and Filter Navigation`.
+- Use standard hyphens with spaces (` - `), never em-dash or en-dash.
+- If `release.syncCommand` is configured in `.gripm/config.json`, run it to regenerate derived artifacts.
+- Validate editorial hygiene mechanically before committing:
+  ```bash
+  npx -y @gripm/playbook extract-notes vX.Y.Z --check
+  ```
 
----
-
-### Phase 3: User-Facing Notes Consolidation
-
-Consolidate release notes that speak to users, stakeholders, and consumers rather than internal engineering ticket trackers.
-
-1. **Customer-Centric Value Summaries:**
-   - Lead with the outcome: what can the user do now that they could not do before?
-   - Focus on benefits, ergonomics, speed improvements, and reliability.
-2. **Eradicate Internal Tracking IDs:**
-   - Prohibited in public release titles: `v1.2.0 - Fix DEV-123 and PLAY-045`.
-   - Required standard: `v1.2.0 - Offline Sync Resilience and Filter Navigation`.
-   - Internal IDs belong exclusively to git commit trailers (`Refs: DEV-123`) or internal backlog mappings, never customer-facing release notes.
-3. **Enforce the Anti-Em-Dash Rule:**
-   - Validate that release titles, summary bullet points, and section dividers use the standard hyphen with spaces (` - `), never unicode em-dash or en-dash.
-4. **Extraction Tools:**
-   - When using Playbook extraction utilities, invoke:
-     ```bash
-     node scripts/extract-release-notes.mjs [version]
-     ```
-   - This writes normalized `release-title.txt` and `release-notes.txt` ready for GitHub Releases or distribution channels.
-
----
-
-### Pre-Cut Go / No-Go Brief (Mandatory Gate Before Phase 4)
+### 4. Pre-Cut Go / No-Go Brief (Mandatory Gate)
 
 Before creating the release commit or mutating `main`, present a concise **Go / No-Go Brief** to the human PO and obtain explicit Go confirmation:
 
 1. **Rollback Plan:**
-   - **Frontend / Package Rollback:** State the exact rollback procedure if production degrades (e.g. instant deployment rollback to previous build, `git revert` on the release/feature commit, or `npm deprecate` / `npm dist-tag` recovery).
-   - **DB / Local Schema Migration Backward Compatibility:** Confirm that any database or local schema migrations included in `main..dev` are additive and backward-compatible with the previous `N-1` version, or document the exact down-migration / fallback safeguard.
+   - **Frontend / Package Rollback:** Exact recovery procedure if production degrades (instant deployment rollback, `git revert`, or `npm deprecate` / `npm dist-tag`).
+   - **DB / Local Schema Migration Backward Compatibility:** Confirm migrations in `main..dev` are additive and backward-compatible with `N-1`, or document the exact down-migration / fallback safeguard.
 2. **Explicit Point of No Return:**
-   - Declare the exact irreversible boundary for this release (such as destructive DDL, `npm publish` registry immutability, or `git push origin main --tags`), and confirm all reversible checks are green before crossing it.
+   - Declare the exact irreversible boundary (destructive DDL, `npm publish` registry immutability, or `git push origin main --tags`) and confirm all reversible checks are green before crossing it.
 
----
+### 5. Canonical Git Flow (`dev` -> `main`)
 
-### Phase 4: Canonical Git Protocol (`dev` ➔ `main` ➔ `dev`)
-
-Follow the strict, non-destructive release branch workflow:
-
-1. **Stage Version Updates on `dev` (Pure Release Commit):**
-   - Update `package.json` (and `package-lock.json` if applicable) with the calculated version `X.Y.Z`.
-   - Update release records (`CHANGELOG.md`, `backlog/releases.json`, or `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable.
-   - **Pure Release Commit Invariant:** Do not include any application or business logic changes in this commit.
-2. **Request Explicit User Authorization:**
-   - Ask the human PO for verbal confirmation to create the release commit and push tags.
-3. **Create Release Commit on `dev`:**
+1. Bump `package.json` (and `package-lock.json` if applicable) and stage only version manifests, canonical notes + derived artifacts, and release SQL if applicable (**do not** mark backlog tasks `done` yet).
+2. Obtain **explicit verbal authorization** from the human PO for commit and push.
+3. Create the pure release commit on `dev` and fast-forward into `main`:
    ```bash
-   git add package.json package-lock.json CHANGELOG.md
+   git add package.json package-lock.json <canonical-notes-and-derived-files>
    git commit -m "release(vX.Y.Z): prepare vX.Y.Z"
-   ```
-   *(Note: `release(vX.Y.Z): ...` is the canonical first-class release commit format; legacy `chore(release): ...` remains accepted for backwards compatibility.)*
-4. **Switch to Main Trunk and Fast-Forward Merge:**
-   ```bash
    git checkout main
    git pull origin main
    git merge --ff-only dev
    ```
-5. **Tag the Release on `main`:**
-   ```bash
-   git tag -a vX.Y.Z -m "vX.Y.Z - Release title"
-   ```
-6. **Push to Canonical Remote (with user confirmation):**
-   ```bash
-   git push origin main --tags
-   ```
-7. **Reconcile Development Branch:**
-   ```bash
-   git checkout dev
-   git merge --ff-only main
-   git push origin dev
-   ```
+4. **Tag & Push:**
+   - **Automated CI Release Pipelines:** Push `main` (`git push origin main`) and let CI run tests, publish, and atomically create the tag and GitHub Release (Anti-Premature-Tagging Rule).
+   - **Manual / CLI-Driven Pipelines:** Execute the deploy from `main`, then create and push the annotated tag:
+     ```bash
+     git tag -a vX.Y.Z -m "vX.Y.Z - Release title"
+     git push origin main --tags
+     ```
 
 ---
 
-### Phase 5: Invocation of Project Deploy Hook
+## Stage 2: Post-Deploy (After Confirming Production)
 
-Execute the project-specific production deployment command from the canonical `main` trunk:
+### 6. Physical Verification of Production Deployment
+
+Execute the project deploy hook from `main` (or monitor the CI/CD pipeline triggered by `main`):
 
 ```bash
-# Example project deployment hooks (project-configured):
-npm publish               # For published libraries or CLI tools
-npm run deploy:prod       # For web hosting, SaaS platforms, or production instances
-# Or automated CI/CD pipeline triggered by git push origin main --tags
+# Examples (project-specific):
+npm publish               # Published libraries or CLI tools
+npm run deploy:prod       # Web hosting, SaaS platforms, or production instances
 ```
 
 > [!CAUTION]
-> **Physical Verification of Deployment:** The release manager must verify that the deployment hook exited successfully and that production is healthy before proceeding to Phase 6. If the deploy fails or is aborted, the items remain in `ready` until the deployment succeeds.
+> **Physical Verification Mandatory:** Confirm the deploy exited `0` and production responds healthy (live URL / npm registry version) before proceeding to Step 7 or Step 8. If deployment fails, items remain `ready`.
+
+### 7. Optional GitHub Release Adapters
+
+Choose the adapter that fits the repository (skip if GitHub Releases are not used):
+
+- **Adapter A - Local CLI (`gh`, zero temporary files):**
+  ```bash
+  TITLE="$(npx -y @gripm/playbook extract-notes vX.Y.Z --title-only)"
+  npx -y @gripm/playbook extract-notes vX.Y.Z --stdout | \
+    gh release create vX.Y.Z --title "$TITLE" --notes-file - --latest
+  ```
+- **Adapter B - Automated CI (GitHub Actions on tag `v*`):**
+  Trigger a workflow on `push: tags: ['v*']` that runs `npx -y @gripm/playbook extract-notes "${GITHUB_REF_NAME}" --stdout` (or reads the canonical `notesSource` directly) and publishes via `gh release create`.
+- **Optional Post-Publish Check:** Confirm the GitHub Release exists for `vX.Y.Z` (`gh release view vX.Y.Z`) and contains no internal IDs in its title.
+
+### 8. Post-Deploy Backlog Reconciliation (Tracked Mode)
+
+Once production is physically verified:
+
+1. Return to `dev` and fast-forward from `main`:
+   ```bash
+   git checkout dev
+   git merge --ff-only main
+   ```
+2. Move all packaged tasks from `status: ready` to `status: done` with `releasedAt: "vX.Y.Z"` (or run configured `release.reconcileCommand`).
+3. If `release.backlogSyncCommand` is configured in `.gripm/config.json`, run it (skip cleanly if absent).
+4. Commit and push the canonical post-deploy reconciliation commit (with explicit user authorization):
+   ```bash
+   git commit -m "docs(backlog): reconcile vX.Y.Z"
+   # (chore(release): reconcile vX.Y.Z is also accepted)
+   git push origin dev
+   ```
+   *(In Standalone Mode, close or label linked external issues/PRs in GitHub Issues, Linear, or Jira with `vX.Y.Z`.)*
+
+### 9. Mechanical Drift Audit (Mandatory Closing Gate)
+
+Run the mechanical release auditor to prove `Production ⊆ done`, `Anti-State-Lie`, version parity, and editorial hygiene:
+
+```bash
+npx -y @gripm/playbook release audit
+```
+
+The audit verifies:
+- `REL-001`: `package.json` version, latest semver tag on `main`, and latest entry in `notesSource` match.
+- `REL-002`: Every `status: done` task declares `releasedAt` (and no non-`done` task declares `releasedAt`).
+- `REL-003`: Zero tasks referenced in commits tagged on `main` remain in `ready` / `doing` / `review` (and flags older `ready` tasks as warnings or errors under `--strict`).
+- `REL-004` / `REL-005` / `REL-006`: Zero unicode em/en-dashes and zero internal tracking IDs in public release titles.
 
 ---
 
-### Phase 6: Post-Deploy Reconciliation
+## Operational Release Checklist
 
-Once deployment to production is physically verified:
+### Pre-Deploy (`dev` -> `main`)
+- [ ] Working tree clean, `dev` synced, and `main..dev` range audited
+- [ ] Verification Pyramid green on `dev` (`verify`, `validate`, `test`, `check-loc`, `audit --strict`, `build`)
+- [ ] SemVer 2.0 version calculated and canonical `notesSource` updated (plus `release.syncCommand` if configured)
+- [ ] Editorial check green (`npx -y @gripm/playbook extract-notes vX.Y.Z --check`)
+- [ ] Pre-Cut Go / No-Go Brief presented (Rollback Plan + migration compatibility + Point of No Return)
+- [ ] Pure `release(vX.Y.Z)` commit created (no app logic, no premature `done`), merged `--ff-only` into `main`, and pushed/tagged with explicit PO confirmation
 
-- **Standalone Mode (Default):**
-  1. Publish GitHub Release notes (e.g. from `release-notes.txt`) and link the `vX.Y.Z` tag.
-  2. Close or label linked external issues/PRs (GitHub Issues, Linear, Jira) with the deployed version `vX.Y.Z`.
-- **Tracked Mode (when `backlog/tasks/` or `.gripm/` is present):**
-  1. **Promote Backlog Items to `done`:** Move all items packaged in this release from `status: ready` to `status: done`, recording `releasedAt: "vX.Y.Z"`.
-  2. **Synchronize Backlog Records:**
-     ```bash
-     npm run backlog:sync
-     ```
-  3. **Verify State Invariant:** Confirm every item deployed to production is `status: done` and no un-deployed item is `status: done`.
-
----
-
-## Release Checklist
-
-- [ ] Working tree clean and `dev` synchronized with remote (`Phase 0`)
-- [ ] Verification Pyramid green on `dev` (`Phase 1`)
-- [ ] SemVer 2.0 version objectively calculated (`Phase 2`)
-- [ ] Release notes user-facing, anti-em-dash compliant, zero internal IDs (`Phase 3`)
-- [ ] Pre-Cut Go / No-Go Brief presented declaring Rollback Plan (frontend/package + DB/local migration backward compatibility) and explicit Point of No Return (`Before Phase 4`)
-- [ ] Pure `release(vX.Y.Z)` commit contains only version manifests, release notes/changelogs, backlog reconciliation, and release SQL (`Phase 4`)
-- [ ] Explicit verbal confirmation received from human PO (`Phase 4`)
-- [ ] Fast-forward merge `dev` ➔ `main` and annotated tag created (`Phase 4`)
-- [ ] Project deploy hook executed successfully from `main` (`Phase 5`)
-- [ ] Post-deploy reconciliation completed: release/issues updated (Standalone Mode) or packaged tasks moved `ready` to `done` (Tracked Mode) (`Phase 6`)
+### Post-Deploy (after confirming production)
+- [ ] Production deployment physically verified healthy from `main`
+- [ ] GitHub Release published via Local (`gh`) or CI adapter (if applicable)
+- [ ] Backlog reconciled (`ready -> done` + `releasedAt: "vX.Y.Z"` + optional `release.backlogSyncCommand`) and committed as `docs(backlog): reconcile vX.Y.Z`
+- [ ] `npx -y @gripm/playbook release audit` exits `0` (proves `Production ⊆ done`)

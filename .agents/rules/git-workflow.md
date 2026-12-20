@@ -92,15 +92,14 @@ git worktree prune                # clean references to manually deleted worktre
 ### Canonical Release Deployment Flow
 
 When all items for a release are verified and certified in `ready`:
-1. **Verification on `dev`:** Ensure `npm test` and `npm run validate` pass with 0 errors on `dev`.
-2. **Promote certified items to `done`:** Update task files from `ready` to `done` on disk and regenerate `BACKLOG.md`.
-3. **Pure Release Commit on `dev`:** Create the release commit (`release(vX.Y.Z): prepare vX.Y.Z`; legacy `chore(release): ...` remains accepted for backwards compatibility). **Pure Release Commit Invariant:** `release(vX.Y.Z)` commits may touch only version manifests (`package.json`, `package-lock.json`), release notes/changelogs (`CHANGELOG.md`, `backlog/releases.json`, `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable - strictly forbidding application or business logic changes.
-4. **Fast-forward merge into `main`:**
+1. **Verification on `dev`:** Ensure `npm test`, `npm run validate`, and `npx -y @gripm/playbook extract-notes vX.Y.Z --check` pass with 0 errors on `dev`.
+2. **Pure Release Commit on `dev` (Pre-Deploy):** Create the release commit (`release(vX.Y.Z): prepare vX.Y.Z`; legacy `chore(release): ...` remains accepted for backwards compatibility). **Pure Release Commit Invariant:** `release(vX.Y.Z)` commits may touch only version manifests (`package.json`, `package-lock.json`), the canonical release notes source + derived artifacts, and release SQL if applicable - strictly forbidding application/business logic changes and premature `done` transitions before deploy.
+3. **Fast-forward merge into `main`:**
    ```bash
    git checkout main
    git merge dev --ff-only
    ```
-5. **Execute production deploy from `main`:**
+4. **Execute production deploy from `main`:**
    - **For Automated CI/CD Pipelines (e.g. GitHub Actions `ci.yml`):**
      Push directly to trunk `main`. Automated CI takes over: runs test matrix, publishes to registry with provenance, and atomically generates the annotated tag and GitHub Release upon success.
      ```bash
@@ -115,9 +114,13 @@ When all items for a release are verified and certified in `ready`:
      git tag -a vX.Y.Z -m "Release vX.Y.Z"
      git push origin vX.Y.Z
      ```
-6. **Return primary worktree to `dev`:**
+5. **Post-Deploy Reconciliation on `dev` (After Confirming Production):**
+   Return primary worktree to `dev`, fast-forward from `main`, transition shipped tasks `ready -> done` with `releasedAt: "vX.Y.Z"`, commit as `docs(backlog): reconcile vX.Y.Z` (or `chore(release): reconcile vX.Y.Z`), and verify with `npx -y @gripm/playbook release audit`:
    ```bash
    git checkout dev
+   git merge --ff-only main
+   # reconcile tasks ready -> done with releasedAt: "vX.Y.Z"
+   npx -y @gripm/playbook release audit
    ```
 
 ---

@@ -277,5 +277,68 @@ Legacy release notes.
 
       fs.rmSync(sandbox, { recursive: true, force: true });
     });
+
+    test('CLI --stdout and --title-only stream output without creating temp files', () => {
+      const sandbox = createTempDir('sandbox-cli-stdout-');
+      fs.mkdirSync(path.join(sandbox, '.gripm'), { recursive: true });
+      fs.mkdirSync(path.join(sandbox, 'docs', 'releases'), { recursive: true });
+      fs.writeFileSync(
+        path.join(sandbox, '.gripm', 'config.json'),
+        JSON.stringify({ release: { notesSource: 'docs/releases/vX.Y.Z.md' } }),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(sandbox, 'docs', 'releases', 'v2.4.0.md'),
+        '# v2.4.0 - Smooth Checkout\n\n### Highlights\n- Faster payment confirmation.\n',
+        'utf8'
+      );
+
+      const titleProc = spawnSync(process.execPath, [SCRIPT_PATH, '2.4.0', '--repo', sandbox, '--title-only'], {
+        encoding: 'utf8',
+      });
+      assert.equal(titleProc.status, 0, titleProc.stderr);
+      assert.equal(titleProc.stdout.trim(), 'v2.4.0 - Smooth Checkout');
+
+      const bodyProc = spawnSync(process.execPath, [SCRIPT_PATH, '2.4.0', '--repo', sandbox, '--stdout'], {
+        encoding: 'utf8',
+      });
+      assert.equal(bodyProc.status, 0, bodyProc.stderr);
+      assert.ok(bodyProc.stdout.includes('Faster payment confirmation.'));
+
+      assert.equal(fs.existsSync(path.join(sandbox, 'release-title.txt')), false);
+      assert.equal(fs.existsSync(path.join(sandbox, 'release-notes.txt')), false);
+
+      fs.rmSync(sandbox, { recursive: true, force: true });
+    });
+
+    test('CLI --check rejects em-dash and internal IDs in release title without writing files', () => {
+      const sandbox = createTempDir('sandbox-cli-check-');
+      fs.writeFileSync(
+        path.join(sandbox, 'RELEASE_NOTES.md'),
+        '## [1.2.0] - Fix DEV-999 \u2014 Checkout\n\n- Fixed checkout flow.\n',
+        'utf8'
+      );
+
+      const failProc = spawnSync(process.execPath, [SCRIPT_PATH, '1.2.0', '--repo', sandbox, '--check'], {
+        encoding: 'utf8',
+      });
+      assert.equal(failProc.status, 1);
+      assert.ok(failProc.stderr.includes('REL-004'));
+      assert.ok(failProc.stderr.includes('REL-005'));
+      assert.equal(fs.existsSync(path.join(sandbox, 'release-title.txt')), false);
+
+      fs.writeFileSync(
+        path.join(sandbox, 'RELEASE_NOTES.md'),
+        '## [1.2.0] - Reliable Checkout\n\n- Fixed checkout flow.\n',
+        'utf8'
+      );
+      const passProc = spawnSync(process.execPath, [SCRIPT_PATH, '1.2.0', '--repo', sandbox, '--check'], {
+        encoding: 'utf8',
+      });
+      assert.equal(passProc.status, 0, passProc.stderr);
+      assert.ok(passProc.stdout.includes('Editorial check passed'));
+
+      fs.rmSync(sandbox, { recursive: true, force: true });
+    });
   });
 });

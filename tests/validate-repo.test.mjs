@@ -222,7 +222,10 @@ describe('gate-review-items (CI entry point)', () => {
         const file = path.join(tasks, name);
         fs.writeFileSync(
           file,
-          fs.readFileSync(file, 'utf8').replace(/^status:\s*.+$/m, 'status: review'),
+          fs
+            .readFileSync(file, 'utf8')
+            .replace(/^status:\s*.+$/m, 'status: review')
+            .replace(/^releasedAt:\s*.+\r?\n/im, ''),
         );
       }
     });
