@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDirectEntrypoint } from './lib/cli-router.mjs';
+import { detectSpecToCodeDrift } from './lib/drift-detector.mjs';
+import { buildAuditSarif } from './lib/error-catalog.mjs';
 import {
   parseIgnoreFile,
   parseIgnoreLines,
@@ -206,10 +208,11 @@ export function computeHealthScore(params = {}) {
 function createEmptyReport(maxLines = DEFAULT_MAX_LINES, warnLines = DEFAULT_WARN_LINES, rules = {}) {
   return {
     score: 100, stack: [],
-    summary: { totalFilesScanned: 0, locViolationsCount: 0, suppressionsCount: 0, todosCount: 0, testFramework: null, verifyCommand: null, stack: null },
+    summary: { totalFilesScanned: 0, locViolationsCount: 0, suppressionsCount: 0, todosCount: 0, driftCount: 0, testFramework: null, verifyCommand: null, stack: null },
     rules,
     loc: { maxLines, warnLines, violations: [] },
     quality: { suppressions: [] },
+    drift: { scannedDocs: 0, driftCount: 0, diagnostics: [] },
     todos: [],
     tests: { detected: false, framework: null, verifyCommand: null, hasTests: false }
   };
@@ -237,7 +240,8 @@ export async function scanCodebase(targetPath, options = {}) {
     suppressions: options.rules?.suppressions ?? auditConfig.rules?.suppressions ?? true,
     debtMarkers: options.rules?.debtMarkers ?? auditConfig.rules?.debtMarkers ?? true,
     consoleLog: options.rules?.consoleLog ?? auditConfig.rules?.consoleLog ?? options.includeConsoleLog ?? auditConfig.includeConsoleLog ?? false,
-    testRunner: options.rules?.testRunner ?? auditConfig.rules?.testRunner ?? true
+    testRunner: options.rules?.testRunner ?? auditConfig.rules?.testRunner ?? true,
+    drift: options.rules?.drift ?? auditConfig.rules?.drift ?? true
   };
 
   const maxLines = Number(options.thresholds?.maxLines ?? options.maxLines ?? options.max ?? auditConfig.thresholds?.maxLines ?? auditConfig.maxLines ?? DEFAULT_MAX_LINES);
@@ -333,6 +337,9 @@ export async function scanCodebase(targetPath, options = {}) {
     ? detectTests(targetDir)
     : { detected: false, framework: null, verifyCommand: null, hasTests: false };
   const stack = detectStack(targetDir);
+  const drift = rules.drift !== false
+    ? detectSpecToCodeDrift(targetDir)
+    : { scannedDocs: 0, driftCount: 0, diagnostics: [], passed: true };
   const score = computeHealthScore({ totalFilesScanned, locViolations, suppressions, todos, tests, rules });
 
   return {
@@ -342,6 +349,7 @@ export async function scanCodebase(targetPath, options = {}) {
       locViolationsCount: locViolations.length,
       suppressionsCount: suppressions.length,
       todosCount: todos.length,
+      driftCount: drift.driftCount,
       testFramework: tests.framework,
       verifyCommand: tests.verifyCommand,
       stack: stack.join(', ') || null
@@ -349,38 +357,27 @@ export async function scanCodebase(targetPath, options = {}) {
     rules,
     loc: { maxLines, warnLines, violations: locViolations },
     quality: { suppressions },
+    drift: { scannedDocs: drift.scannedDocs, driftCount: drift.driftCount, diagnostics: drift.diagnostics },
     todos, tests
   };
 }
 
 // --- CLI Runner --------------------------------------------------------------
 
-const isColorSupported =
-  !('NO_COLOR' in process.env) &&
-  (process.env.FORCE_COLOR === '1' || (process.stdout?.isTTY && process.env.TERM !== 'dumb'));
-
+const isColorSupported = !('NO_COLOR' in process.env) && (process.env.FORCE_COLOR === '1' || (process.stdout?.isTTY && process.env.TERM !== 'dumb'));
 const c = {
-  bold: (s) => (isColorSupported ? `\x1b[1m${s}\x1b[22m` : s),
-  dim: (s) => (isColorSupported ? `\x1b[2m${s}\x1b[22m` : s),
-  green: (s) => (isColorSupported ? `\x1b[32m${s}\x1b[39m` : s),
-  yellow: (s) => (isColorSupported ? `\x1b[33m${s}\x1b[39m` : s),
-  red: (s) => (isColorSupported ? `\x1b[31m${s}\x1b[39m` : s),
-  cyan: (s) => (isColorSupported ? `\x1b[36m${s}\x1b[39m` : s)
+  bold: (s) => (isColorSupported ? `\x1b[1m${s}\x1b[22m` : s), dim: (s) => (isColorSupported ? `\x1b[2m${s}\x1b[22m` : s),
+  green: (s) => (isColorSupported ? `\x1b[32m${s}\x1b[39m` : s), yellow: (s) => (isColorSupported ? `\x1b[33m${s}\x1b[39m` : s),
+  red: (s) => (isColorSupported ? `\x1b[31m${s}\x1b[39m` : s), cyan: (s) => (isColorSupported ? `\x1b[36m${s}\x1b[39m` : s)
 };
-
-function stripAnsi(str) { return String(str).replace(/\x1b\[[0-9;]*m/g, ''); }
-
-function makeBoxLine(label, value = '', width = 68) {
-  const innerWidth = width - 4;
-  const spaces = Math.max(1, innerWidth - (stripAnsi(label).length + stripAnsi(value).length));
-  return `  │ ${label}${' '.repeat(spaces)}${value} │`;
-}
+const stripAnsi = (str) => String(str).replace(/\x1b\[[0-9;]*m/g, '');
+const makeBoxLine = (label, value = '', width = 68) => `  │ ${label}${' '.repeat(Math.max(1, width - 4 - (stripAnsi(label).length + stripAnsi(value).length)))}${value} │`;
 
 export async function runCli(argv = process.argv.slice(2)) {
   if (Array.isArray(argv) && argv[0] === 'audit') argv = argv.slice(1);
 
   let targetPath = null, maxLines = null, warnLines = null;
-  let formatJson = false, isStrict = false, isQuiet = false;
+  let format = 'text', isStrict = false, isQuiet = false;
   const excludes = [];
   const rules = {};
 
@@ -395,12 +392,15 @@ export async function runCli(argv = process.argv.slice(2)) {
     else if (arg === '--no-suppressions' || arg === '--no-slop') rules.suppressions = false;
     else if (arg === '--no-todos' || arg === '--no-debt') rules.debtMarkers = false;
     else if (arg === '--no-tests') rules.testRunner = false;
+    else if (arg === '--no-drift') rules.drift = false;
     else if (arg === '--console-log') rules.consoleLog = true;
-    else if (arg === '--json' || arg === '--format=json' || (arg === '--format' && argv[++i] === 'json')) formatJson = true;
+    else if (arg === '--json' || arg === '--format=json') format = 'json';
+    else if (arg === '--sarif' || arg === '--format=sarif') format = 'sarif';
+    else if (arg === '--format' && argv[i + 1]) format = argv[++i].toLowerCase();
     else if (arg === '--strict') isStrict = true;
     else if (arg === '--quiet' || arg === '-q') isQuiet = true;
     else if (arg === '--help' || arg === '-h') {
-      console.log(`\nUsage: gripm audit [options] [path]\n       node scripts/audit-engine.mjs [options] [path]\n\nOptions:\n  --format json, --json    Output results strictly as structured JSON\n  --strict                 Exit code 1 if critical violations (>= 1000 LOC or suppressions) exist\n  --quiet, -q              Minimal one-line summary output\n  --repo, -r <dir>         Directory to scan (default: current directory)\n  --max, --max-lines <n>   Ceiling lines limit (default: ${DEFAULT_MAX_LINES})\n  --warn, --warn-lines <n> Soft warning threshold (default: ${DEFAULT_WARN_LINES})\n  --exclude <pattern>      Exclude pattern (repeatable)\n  --no-loc                 Disable LOC modularity budget checks\n  --no-suppressions        Disable anti-slop suppression checks\n  --no-todos               Disable TODO and hidden debt checks\n  --no-tests               Disable test runner check\n  --console-log            Enable console.log suppression check\n  --help, -h               Show this help message\n`);
+      console.log(`\nUsage: gripm audit [options] [path]\n       node scripts/audit-engine.mjs [options] [path]\n\nOptions:\n  --format json, --json      Output results strictly as structured JSON\n  --format sarif, --sarif    Output results in SARIF v2.1.0 format\n  --strict                   Exit code 1 if critical violations (>= 1000 LOC or suppressions) exist\n  --quiet, -q                Minimal one-line summary output\n  --repo, -r <dir>           Directory to scan (default: current directory)\n  --max, --max-lines <n>     Ceiling lines limit (default: ${DEFAULT_MAX_LINES})\n  --warn, --warn-lines <n>   Soft warning threshold (default: ${DEFAULT_WARN_LINES})\n  --exclude <pattern>        Exclude pattern (repeatable)\n  --no-loc                   Disable LOC modularity budget checks\n  --no-suppressions          Disable anti-slop suppression checks\n  --no-todos                 Disable TODO and hidden debt checks\n  --no-tests                 Disable test runner check\n  --no-drift                 Disable Spec-to-Code Drift checks\n  --console-log              Enable console.log suppression check\n  --help, -h                 Show this help message\n`);
       process.exit(0);
     } else if (!arg.startsWith('-')) targetPath = arg;
   }
@@ -416,11 +416,14 @@ export async function runCli(argv = process.argv.slice(2)) {
   const criticalSuppressions = report.quality.suppressions;
   const hasCriticalViolations = criticalLocViolations.length > 0 || criticalSuppressions.length > 0;
 
-  if (formatJson) {
+  if (format === 'sarif') {
+    console.log(JSON.stringify(buildAuditSarif(report, resolvedMax), null, 2));
+    process.exit(isStrict && hasCriticalViolations ? 1 : 0);
+  }
+  if (format === 'json') {
     console.log(JSON.stringify(report, null, 2));
     process.exit(isStrict && hasCriticalViolations ? 1 : 0);
   }
-
   if (isQuiet) {
     const statusTag = hasCriticalViolations ? 'FAIL' : 'PASS';
     console.log(`gripm audit: Health Score ${report.score}/100 - ${report.summary.totalFilesScanned} files - ${report.summary.locViolationsCount} LOC issues (${criticalLocViolations.length} critical) - ${criticalSuppressions.length} suppressions - ${report.summary.todosCount} TODOs [${statusTag}]`);
@@ -431,50 +434,49 @@ export async function runCli(argv = process.argv.slice(2)) {
   const runnerText = report.summary.testFramework ? `${report.summary.testFramework} (verify: ${report.summary.verifyCommand || 'npm test'})` : c.dim('None detected');
   const locDetail = `${report.summary.locViolationsCount} (${criticalLocViolations.length} critical >= ${resolvedMax} LOC)`;
   const stackText = report.summary.stack ? report.summary.stack : c.dim('Not detected');
+  const disabledRules = [
+    report.rules?.loc === false && 'loc: off',
+    report.rules?.suppressions === false && 'suppressions: off',
+    report.rules?.debtMarkers === false && 'todos: off',
+    report.rules?.testRunner === false && 'tests: off',
+    report.rules?.consoleLog && 'console.log: on',
+  ].filter(Boolean);
 
-  console.log('\n  ┌──────────────────────────────────────────────────────────────────┐');
-  console.log(makeBoxLine(`${c.bold('gripm')} ${c.dim('·')} Static Codebase Health Audit`, ''));
-  console.log('  ├──────────────────────────────────────────────────────────────────┤');
-  console.log(makeBoxLine('Health Score:', scoreText));
-  console.log(makeBoxLine('Files Scanned:', `${report.summary.totalFilesScanned} files`));
-  console.log(makeBoxLine('Stack:', stackText));
-  console.log(makeBoxLine('Test Runner:', runnerText));
-  console.log(makeBoxLine('LOC Issues:', locDetail));
-  console.log(makeBoxLine('Suppressions:', String(criticalSuppressions.length)));
-  console.log(makeBoxLine('TODO / Debt:', `${report.summary.todosCount} markers`));
-
-  const disabledRuleNames = [];
-  if (report.rules?.loc === false) disabledRuleNames.push('loc: off');
-  if (report.rules?.suppressions === false) disabledRuleNames.push('suppressions: off');
-  if (report.rules?.debtMarkers === false) disabledRuleNames.push('todos: off');
-  if (report.rules?.testRunner === false) disabledRuleNames.push('tests: off');
-  if (report.rules?.consoleLog) disabledRuleNames.push('console.log: on');
-  const rulesDisplay = disabledRuleNames.length > 0 ? disabledRuleNames.join(', ') : 'Standard (all active)';
-  console.log(makeBoxLine('Active Rules:', rulesDisplay));
-  console.log('  └──────────────────────────────────────────────────────────────────┘\n');
+  console.log([
+    '\n  ┌──────────────────────────────────────────────────────────────────┐',
+    makeBoxLine(`${c.bold('gripm')} ${c.dim('·')} Static Codebase Health Audit`, ''),
+    '  ├──────────────────────────────────────────────────────────────────┤',
+    makeBoxLine('Health Score:', scoreText),
+    makeBoxLine('Files Scanned:', `${report.summary.totalFilesScanned} files`),
+    makeBoxLine('Stack:', stackText),
+    makeBoxLine('Test Runner:', runnerText),
+    makeBoxLine('LOC Issues:', locDetail),
+    makeBoxLine('Suppressions:', String(criticalSuppressions.length)),
+    makeBoxLine('Spec Drift:', `${report.drift?.driftCount ?? 0} issue(s) across ${report.drift?.scannedDocs ?? 0} doc(s)`),
+    makeBoxLine('TODO / Debt:', `${report.summary.todosCount} markers`),
+    makeBoxLine('Active Rules:', disabledRules.length ? disabledRules.join(', ') : 'Standard (all active)'),
+    '  └──────────────────────────────────────────────────────────────────┘\n',
+  ].join('\n'));
 
   if (report.loc.violations.length > 0) {
     console.log(`  ${c.yellow('▲ LOC Violations & Warnings:')}`);
-    for (const v of report.loc.violations) {
-      const color = v.status === 'error' ? c.red : c.yellow;
-      console.log(`    ${color(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c.bold(v.lines)} LOC`);
-    }
+    for (const v of report.loc.violations) console.log(`    ${(v.status === 'error' ? c.red : c.yellow)(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c.bold(v.lines)} LOC`);
     console.log('');
   }
-
   if (report.quality.suppressions.length > 0) {
     console.log(`  ${c.yellow('▲ Quality Suppressions:')}`);
-    for (const s of report.quality.suppressions) {
-      console.log(`    ${c.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c.dim(s.snippet)}`);
-    }
+    for (const s of report.quality.suppressions) console.log(`    ${c.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c.dim(s.snippet)}`);
     console.log('');
   }
-
+  if (report.drift?.diagnostics?.length > 0) {
+    console.log(`  ${c.yellow('▲ Spec-to-Code Drift:')}`);
+    for (const d of report.drift.diagnostics.slice(0, 15)) console.log(`    ${c.yellow(d.code.padEnd(10))} ${d.file}${d.line ? `:${d.line}` : ''} - ${d.message}`);
+    if (report.drift.diagnostics.length > 15) console.log(`    ${c.dim(`... and ${report.drift.diagnostics.length - 15} more`)}`);
+    console.log('');
+  }
   if (report.todos.length > 0) {
     console.log(`  ${c.dim('ℹ Hidden Debt & Notes:')}`);
-    for (const t of report.todos.slice(0, 10)) {
-      console.log(`    ${c.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
-    }
+    for (const t of report.todos.slice(0, 10)) console.log(`    ${c.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
     if (report.todos.length > 10) console.log(`    ${c.dim(`... and ${report.todos.length - 10} more`)}`);
     console.log('');
   }

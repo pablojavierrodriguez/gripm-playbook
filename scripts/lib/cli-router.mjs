@@ -44,7 +44,9 @@ export function printCliHelp() {
     ${c.cyan('audit-repo')}         Static codebase health, anti-slop & modularity audit
     ${c.cyan('check-loc')}          Mechanical file line budget (< 1000 LOC) checker
     ${c.cyan('commit-msg')}         Validate Conventional Commits format and 100% English requirement
-    ${c.cyan('extract-notes')}      Extract user-facing release notes from releases.json or RELEASE_NOTES.md
+    ${c.cyan('release')} <action>   Release governance tools: audit (drift & parity), extract (notes)
+    ${c.cyan('extract-notes')}      Extract or validate user-facing release notes (--stdout, --title-only, --check)
+    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX)
     ${c.cyan('review')}             Audit all backlog tasks currently in review (supports --diff)
     ${c.cyan('help')}               Show this help message
 
@@ -55,6 +57,9 @@ export function printCliHelp() {
     npx -y @gripm/playbook verify
     npx -y @gripm/playbook gate --diff --base main
     npx -y @gripm/playbook review
+    npx -y @gripm/playbook release audit
+    npx -y @gripm/playbook explain GATE-002
+    npx -y @gripm/playbook extract-notes --stdout
     npx -y @gripm/playbook init --yes
     npx -y @gripm/playbook sync --stack react
 `);
@@ -148,9 +153,52 @@ export function routeCli(subcommand, rest, fallbackSync) {
       env: process.env,
     });
     process.exit(result.status ?? 0);
+  } else if (subcommand === 'release') {
+    const action = rest[0];
+    if (action === 'audit') {
+      const auditScript = path.join(SCRIPT_DIR, 'release-audit.mjs');
+      const result = spawnSync(process.execPath, [auditScript, ...rest.slice(1)], {
+        stdio: 'inherit',
+        env: process.env,
+      });
+      process.exit(result.status ?? 0);
+    } else if (action === 'extract' || action === 'notes') {
+      const extractScript = path.join(SCRIPT_DIR, 'extract-release-notes.mjs');
+      const result = spawnSync(process.execPath, [extractScript, ...rest.slice(1)], {
+        stdio: 'inherit',
+        env: process.env,
+      });
+      process.exit(result.status ?? 0);
+    } else if (!action || action === '--help' || action === '-h' || action === 'help') {
+      console.log(`
+  ${c.bold('gripm-playbook')} ${c.dim('· Release Governance')}
+
+  ${c.bold('Usage:')}
+    playbook release audit [options]     Audit version parity, Anti-State-Lie, Production ⊆ done drift, and editorial hygiene
+    playbook release extract [options]   Extract or validate release notes (--stdout, --title-only, --check)
+`);
+      process.exit(0);
+    } else {
+      console.error(`Unknown release subcommand: "${action}". Expected "audit" or "extract".`);
+      process.exit(2);
+    }
+  } else if (subcommand === 'release-audit') {
+    const auditScript = path.join(SCRIPT_DIR, 'release-audit.mjs');
+    const result = spawnSync(process.execPath, [auditScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
   } else if (subcommand === 'extract-notes' || subcommand === 'extract-release-notes') {
     const extractScript = path.join(SCRIPT_DIR, 'extract-release-notes.mjs');
     const result = spawnSync(process.execPath, [extractScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'explain') {
+    const explainScript = path.join(SCRIPT_DIR, 'explain.mjs');
+    const result = spawnSync(process.execPath, [explainScript, ...rest], {
       stdio: 'inherit',
       env: process.env,
     });

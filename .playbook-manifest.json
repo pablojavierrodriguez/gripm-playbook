@@ -54,7 +54,12 @@
     "scripts/lib/ux-jsx-parser.cjs",
     "scripts/lib/ux-profiles.cjs",
     "scripts/lib/physical-hit-test.mjs",
+    "scripts/lib/error-catalog.mjs",
+    "scripts/lib/drift-detector.mjs",
+    "scripts/lib/release-config.mjs",
+    "scripts/explain.mjs",
     "scripts/extract-release-notes.mjs",
+    "scripts/release-audit.mjs",
     "templates/ci-release-template.yml",
     "docs/sprints/SPRINT_SPEC_TEMPLATE.md",
     "docs/DOMAIN_TEMPLATE.md"

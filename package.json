@@ -12,7 +12,9 @@
     "audit-repo": "scripts/audit-engine.mjs",
     "check-loc": "scripts/check-loc.mjs",
     "validate-commit": "scripts/validate-commit-msg.mjs",
-    "extract-release-notes": "scripts/extract-release-notes.mjs"
+    "extract-release-notes": "scripts/extract-release-notes.mjs",
+    "release-audit": "scripts/release-audit.mjs",
+    "playbook-explain": "scripts/explain.mjs"
   },
   "exports": {
     ".": "./scripts/sync-playbook.mjs",
@@ -22,6 +24,10 @@
     "./gate": "./scripts/gate-qa.mjs",
     "./check-loc": "./scripts/check-loc.mjs",
     "./validate-commit": "./scripts/validate-commit-msg.mjs",
+    "./release-audit": "./scripts/release-audit.mjs",
+    "./explain": "./scripts/explain.mjs",
+    "./error-catalog": "./scripts/lib/error-catalog.mjs",
+    "./drift-detector": "./scripts/lib/drift-detector.mjs",
     "./init": "./scripts/init.mjs",
     "./package.json": "./package.json",
     "./scripts/*": "./scripts/*"
@@ -46,6 +52,8 @@
     "gate:qa": "node scripts/gate-qa.mjs",
     "gate:review": "node scripts/gate-review-items.mjs",
     "validate:commit": "node scripts/validate-commit-msg.mjs",
+    "release:audit": "node scripts/release-audit.mjs",
+    "explain": "node scripts/explain.mjs",
     "check:all": "npm run validate && npm run check:loc && npm test"
   },
   "keywords": [

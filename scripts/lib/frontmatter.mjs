@@ -55,6 +55,8 @@ export function readFrontmatter(content) {
   }
 
   data.dependencies = collectList(body, 'dependencies');
+  if (seen.has('files')) data.files = collectList(body, 'files');
+  if (seen.has('scope')) data.scope = collectList(body, 'scope');
   if (/^[\t ]+dependencies\s*:/im.test(body)) data.__nestedDependencies = true;
 
   return data;

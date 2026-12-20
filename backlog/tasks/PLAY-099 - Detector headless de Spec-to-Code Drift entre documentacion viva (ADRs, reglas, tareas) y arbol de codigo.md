@@ -1,9 +1,9 @@
 ---
 id: PLAY-099
 title: "Detector headless de Spec-to-Code Drift entre documentacion viva (ADRs, reglas, tareas) y arbol de codigo"
-status: ideas
+status: ready
 created_date: '2026-11-26'
-updated_date: '2026-11-26'
+updated_date: '2026-12-20'
 labels:
   - "audit-repo"
   - "drift"
@@ -34,10 +34,10 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 audit-engine.mjs (playbook audit-repo) detecta referencias rotas en documentacion viva (ADRs, ARCHITECTURE.md, .agents/rules/*.md, DOMAIN.md y tareas activas en doing/review) hacia rutas de archivos o scripts de package.json inexistentes, emitiendo diagnosticos tipificados sin requerir ningun DSL externo.
-- [ ] #2 Se soporta opcionalmente en el frontmatter de tareas declarar rutas esperadas (scope / files) para que gate-qa contraste de forma consultiva o estricta la deriva entre el alcance especificado y el git diff real.
-- [ ] #3 El diagnostico de drift se expone en formato legible y --format json para consumo directo desde gripm_get_repo_health en @gripm/board.
-- [ ] #4 Tests headless cubren enlaces rotos, scripts renombrados, falsos positivos en bloques de ejemplo y npm run check:all pasa con codigo 0.
+- [x] #1 audit-engine.mjs (playbook audit-repo) detecta referencias rotas en documentacion viva (ADRs, ARCHITECTURE.md, .agents/rules/*.md, DOMAIN.md y tareas activas en doing/review) hacia rutas de archivos o scripts de package.json inexistentes, emitiendo diagnosticos tipificados sin requerir ningun DSL externo.
+- [x] #2 Se soporta opcionalmente en el frontmatter de tareas declarar rutas esperadas (scope / files) para que gate-qa contraste de forma consultiva o estricta la deriva entre el alcance especificado y el git diff real.
+- [x] #3 El diagnostico de drift se expone en formato legible y --format json para consumo directo desde gripm_get_repo_health en @gripm/board.
+- [x] #4 Tests headless cubren enlaces rotos, scripts renombrados, falsos positivos en bloques de ejemplo y npm run check:all pasa con codigo 0.
 <!-- AC:END -->
 
 ## Implementation Plan

@@ -1,9 +1,9 @@
 ---
 id: PLAY-098
 title: "Codigos de error canonicos (GATE-XXX y SLOP-XXX), salida JSON y comando playbook explain"
-status: ideas
+status: ready
 created_date: '2026-11-26'
-updated_date: '2026-11-26'
+updated_date: '2026-12-20'
 labels:
   - "gates"
   - "cli"
@@ -35,10 +35,10 @@ Al auditar herramientas de compilacion de especificaciones para agentes (feedbac
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Todas las fallas de gate-qa.mjs, task-inspection.mjs y anti-slop.mjs emiten un codigo canonico estable e inmutable (ej. GATE-001..GATE-010, SLOP-001..SLOP-005) tanto en salida humana como en modo --format json.
-- [ ] #2 El CLI expone npx @gripm/playbook explain <CODE> (y --list-codes) devolviendo la regla violada, el invariante de STATE_MACHINE asociado y los pasos exactos de remediacion en menos de 20 lineas.
-- [ ] #3 validate-repo.mjs verifica mecanicamente que no existan codigos duplicados ni reglas huerfanas entre el catalogo de codigos y la documentacion de qa-auditor.
-- [ ] #4 La suite npm run check:all pasa con codigo 0 incluyendo tests unitarios para salida JSON y playbook explain.
+- [x] #1 Todas las fallas de gate-qa.mjs, task-inspection.mjs y anti-slop.mjs emiten un codigo canonico estable e inmutable (ej. GATE-001..GATE-010, SLOP-001..SLOP-005) tanto en salida humana como en modo --format json.
+- [x] #2 El CLI expone npx @gripm/playbook explain <CODE> (y --list-codes) devolviendo la regla violada, el invariante de STATE_MACHINE asociado y los pasos exactos de remediacion en menos de 20 lineas.
+- [x] #3 validate-repo.mjs verifica mecanicamente que no existan codigos duplicados ni reglas huerfanas entre el catalogo de codigos y la documentacion de qa-auditor.
+- [x] #4 La suite npm run check:all pasa con codigo 0 incluyendo tests unitarios para salida JSON y playbook explain.
 <!-- AC:END -->
 
 ## Implementation Plan

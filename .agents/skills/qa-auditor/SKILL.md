@@ -246,6 +246,32 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 
 ---
 
+## Canonical Diagnostic Codes (`playbook explain <CODE>`)
+
+Every mechanical failure in `gate-qa`, `verify`, `anti-slop`, and `audit-repo` emits a stable canonical code in human, `--format json`, and `--format sarif` outputs. Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for offline remediation steps:
+
+| Code | Category | Meaning |
+| :--- | :--- | :--- |
+| `GATE-001` | Gate | Invalid state for requested transition (T0/T1/T2) |
+| `GATE-002` | Gate | Anti-self-certification violation (`claimed_by` matches certifying actor) |
+| `GATE-003` | Gate | Unchecked or malformed acceptance criteria block |
+| `GATE-004` | Gate | Unresolved or missing task dependency |
+| `GATE-005` | Gate | Release (`done`/`releasedAt`) or terminal reason (`blocked`/`dismissed`) mismatch |
+| `GATE-006` | Gate | Malformed or ambiguous task frontmatter |
+| `GATE-007` | Gate | Duplicate task ID collision across `backlog/tasks/` |
+| `GATE-008` | Gate | Invalid task `priority` value (must be `high`, `medium`, or `low`) |
+| `GATE-009` | Gate | Task target file not found in `backlog/tasks/` |
+| `GATE-010` | Gate | Verification pyramid step failed or no verification steps ran |
+| `SLOP-001` | Anti-Slop | Type evasion via chained cast (`as unknown as` / `as any as`) |
+| `SLOP-002` | Anti-Slop | Quality suppression (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code |
+| `SLOP-003` | Anti-Slop | File line-count ceiling exceeded (`>= 1000 LOC`) |
+| `DRIFT-001` | Drift | Living documentation references a missing file or directory path |
+| `DRIFT-002` | Drift | Living documentation references a missing `npm run <script>` in `package.json` |
+| `DRIFT-003` | Drift | Task frontmatter `scope`/`files` lists paths untouched by `git diff` |
+| `DRIFT-004` | Drift | `git diff` modified code files outside the task's declared `scope`/`files` |
+
+---
+
 ## Deliverables
 
 Report in the `[QA MATRIX]` section of the sprint spec with:

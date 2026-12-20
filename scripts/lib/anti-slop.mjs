@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { createDiagnostic, formatDiagnosticText } from './error-catalog.mjs';
 
 const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
@@ -53,23 +54,31 @@ function parsePlusHeaderPath(line) {
   return undefined;
 }
 
-export function inspectDiffText(diffText) {
-  const failures = [];
-  if (!diffText || !diffText.trim()) return failures;
+export function inspectDiffStructured(diffText) {
+  const diagnostics = [];
+  if (!diffText || !diffText.trim()) return diagnostics;
 
   let currentFile = null;
+  let currentLine = 0;
   const lines = diffText.split('\n');
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/\r$/, '');
     if (line.startsWith('diff --git ')) {
       currentFile = parseDiffHeaderPath(line);
+      currentLine = 0;
       continue;
     }
 
     if (line.startsWith('+++ ')) {
       const parsed = parsePlusHeaderPath(line);
       if (parsed !== undefined) currentFile = parsed;
+      continue;
+    }
+
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) {
+      currentLine = Number(hunk[1]);
       continue;
     }
 
@@ -81,17 +90,29 @@ export function inspectDiffText(diffText) {
       const addedText = line.slice(1);
       const match = addedText.match(TYPE_EVASION_REGEX);
       if (match) {
-        failures.push(
-          `anti-slop: type evasion "${match[0]}" detected in ${currentFile}. Chained casts through unknown/any violate type safety invariants.`,
+        diagnostics.push(
+          createDiagnostic(
+            'SLOP-001',
+            `anti-slop: type evasion "${match[0]}" detected in ${currentFile}. Chained casts through unknown/any violate type safety invariants.`,
+            { file: currentFile, line: currentLine > 0 ? currentLine : null },
+          ),
         );
       }
+      if (currentLine > 0) currentLine += 1;
+    } else if (line.startsWith(' ') && currentLine > 0) {
+      currentLine += 1;
     }
   }
-  return failures;
+  return diagnostics;
+}
+
+export function inspectDiffText(diffText) {
+  return inspectDiffStructured(diffText).map((d) => `[${d.code}] ${d.message}`);
 }
 
 export function checkDiffAntiSlop(projectRoot) {
   const failures = [];
+  const diagnostics = [];
   const warnings = [];
 
   try {
@@ -102,10 +123,12 @@ export function checkDiffAntiSlop(projectRoot) {
     });
 
     if (gitRes.error || gitRes.status !== 0) {
-      return { passed: true, failures, warnings };
+      return { passed: true, failures, diagnostics, warnings };
     }
 
-    failures.push(...inspectDiffText(gitRes.stdout || ''));
+    const found = inspectDiffStructured(gitRes.stdout || '');
+    diagnostics.push(...found);
+    failures.push(...found.map((d) => `[${d.code}] ${d.message}`));
   } catch (err) {
     warnings.push(`anti-slop: git diff inspection skipped (${err.message})`);
   }
@@ -113,6 +136,7 @@ export function checkDiffAntiSlop(projectRoot) {
   return {
     passed: failures.length === 0,
     failures,
+    diagnostics,
     warnings,
   };
 }
@@ -305,6 +329,7 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
 
   const locCount = blockingLocViolations.length;
   const suppCount = blockingSuppressions.length;
+  const diagnostics = [];
 
   if (locCount > 0 || suppCount > 0) {
     if (options.force) {
@@ -319,11 +344,19 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
           : baselineLines !== null && baselineLines >= maxLines
             ? `grew from ${baselineLines} to ${v.lines} LOC while exceeding the ${maxLines}-line hard ceiling`
             : `newly exceeds the ${maxLines}-line hard ceiling with ${v.lines} LOC`;
-        failures.push(`file budget: "${v.file}" ${reason}`);
+        const diag = createDiagnostic('SLOP-003', `file budget: "${v.file}" ${reason}`, { file: v.file });
+        diagnostics.push(diag);
+        failures.push(formatDiagnosticText({ ...diag, file: null }));
       }
       for (const s of blockingSuppressions) {
         const finding = strict ? 'detected' : 'introduced';
-        failures.push(`anti-slop: quality suppression "${s.type}" ${finding} in ${s.file}:${s.line}`);
+        const diag = createDiagnostic(
+          'SLOP-002',
+          `anti-slop: quality suppression "${s.type}" ${finding} in ${s.file}:${s.line}`,
+          { file: s.file, line: s.line },
+        );
+        diagnostics.push(diag);
+        failures.push(`[${diag.code}] ${diag.message}`);
       }
     }
   }
@@ -331,6 +364,7 @@ export async function checkStructuralHealth(projectRoot, options = {}) {
   return {
     passed: failures.length === 0,
     failures,
+    diagnostics,
     warnings,
   };
 }

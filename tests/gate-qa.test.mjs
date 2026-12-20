@@ -300,12 +300,12 @@ describe('unblock guard (PLAY-016 AC #4)', () => {
     const siblings = [['PLAY-001', { file: 'a.md', content: '', frontmatter: { status: 'done' } }]];
     // Assert the positive shape: the guard emits nothing. Asserting the absence
     // of a specific string is unfalsifiable once that string is renamed.
-    assert.deepEqual(inspectFile(file, siblings).filter((f) => f.startsWith('unblock refused')), []);
+    assert.deepEqual(inspectFile(file, siblings).filter((f) => f.includes('unblock refused')), []);
   });
 
   test('a dependency that does not exist blocks the unblock', () => {
     const { file } = makeTask({ status: 'blocked', extra: 'blocked_reason: "waiting"', dependencies: ['PLAY-999'] });
-    const blockers = inspectFile(file).filter((f) => f.startsWith('unblock refused'));
+    const blockers = inspectFile(file).filter((f) => f.includes('unblock refused'));
     assert.equal(blockers.length, 1, 'a dangling dependency is neither done nor unlinked');
     assert.match(blockers[0], /does not exist in backlog\/tasks\//);
   });
@@ -362,7 +362,7 @@ describe('id collision enforcement (PLAY-015)', () => {
     const dir = sandboxWithImpostor();
     const gatePath = path.join(dir, 'scripts', 'gate-qa.mjs');
     const src = fs.readFileSync(gatePath, 'utf8');
-    const loop = /\n\s*for \(const collision of collisions\) \{\n\s*failures\.push\(`task id[^`]*`\);\n\s*\}/;
+    const loop = /\n\s*for \(const collision of collisions\) \{[\s\S]*?\n\s*\}/;
     const mutated = src.replace(loop, '');
     assert.notEqual(mutated, src, 'the collision-enforcement loop must exist to be removed');
     fs.writeFileSync(gatePath, mutated, 'utf8');
@@ -490,7 +490,7 @@ describe('unblock command (PLAY-016 AC #4)', () => {
     const { file } = makeTask({ status: 'blocked', dependencies: ['PLAY-007'] });
     const siblings = [['PLAY-007', { file: 'c.md', content: '', frontmatter: { status: 'review' } }]];
     const failures = inspectFile(file, siblings);
-    const blockers = failures.filter((f) => f.startsWith('unblock refused'));
+    const blockers = failures.filter((f) => f.includes('unblock refused'));
     assert.equal(blockers.length, 1, 'the guard must be the thing that reports the blocker');
     assert.match(blockers[0], /must be "ready" or "done" or unlinked/);
   });
@@ -498,7 +498,7 @@ describe('unblock command (PLAY-016 AC #4)', () => {
   test('allows the unblock once the dependency is done', () => {
     const { file } = makeTask({ status: 'blocked', extra: 'blocked_reason: "waiting"', dependencies: ['PLAY-001'] });
     const siblings = [['PLAY-001', { file: 'a.md', content: '', frontmatter: { status: 'done' } }]];
-    const blockers = inspectFile(file, siblings).filter((f) => f.startsWith('unblock refused'));
+    const blockers = inspectFile(file, siblings).filter((f) => f.includes('unblock refused'));
     assert.deepEqual(blockers, []);
   });
 
@@ -511,7 +511,7 @@ describe('unblock command (PLAY-016 AC #4)', () => {
     const failures = inspectFile(file, siblings);
     assert.ok(failures.some((f) => /only certifies items in "review"/.test(f)));
     assert.ok(
-      failures.some((f) => f.startsWith('unblock refused')),
+      failures.some((f) => f.includes('unblock refused')),
       'the guard must be reported alongside, as a distinct signal',
     );
   });

@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkStructuralHealth, inspectDiffText, isInspectableCodePath } from './anti-slop.mjs';
+import { checkStructuralHealth, inspectDiffStructured, isInspectableCodePath } from './anti-slop.mjs';
+import { createDiagnostic, toSarifLog } from './error-catalog.mjs';
 import { executePyramid, readScripts, resolveStepTimeoutMs } from './pyramid.mjs';
 import { inspectBacklogReleaseIntegrity } from './task-inspection.mjs';
 import { c, printHeader } from './terminal.mjs';
@@ -33,6 +34,16 @@ function runGit(projectRoot, args) {
   }
 
   return { ok: true, stdout: result.stdout || '', stderr: result.stderr || '', error: null };
+}
+
+export function getOutputFormat(argv = []) {
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--json') return 'json';
+    if (argv[i] === '--sarif') return 'sarif';
+    if (argv[i] === '--format' && argv[i + 1]) return argv[i + 1].toLowerCase();
+    if (argv[i].startsWith('--format=')) return argv[i].slice('--format='.length).toLowerCase();
+  }
+  return 'text';
 }
 
 export function getBaseRef(argv = []) {
@@ -184,7 +195,7 @@ export function inspectUntrackedAntiSlop(projectRoot, untrackedFiles = []) {
     const match = content.match(TYPE_EVASION_REGEX);
     if (match) {
       failures.push(
-        `anti-slop: type evasion "${match[0]}" detected in ${relFile}. Chained casts through unknown/any violate type safety invariants.`,
+        `[SLOP-001] anti-slop: type evasion "${match[0]}" detected in ${relFile}. Chained casts through unknown/any violate type safety invariants.`,
       );
     }
   }
@@ -227,13 +238,20 @@ export function resolveTasklessSteps(steps, projectRoot, scripts = {}) {
 }
 
 export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
-  printHeader('QA Gate · diff (standalone)');
+  const format = getOutputFormat(argv);
+  const isMachine = format === 'json' || format === 'sarif';
+
+  if (!isMachine) printHeader('QA Gate · diff (standalone)');
 
   let timeoutMs;
   try {
     timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
   } catch (err) {
-    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    if (isMachine) {
+      console.log(JSON.stringify({ ok: false, error: err.message }, null, 2));
+    } else {
+      console.log(`  ${c.red('✖')} ${err.message}\n`);
+    }
     return 2;
   }
 
@@ -244,7 +262,11 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
 
   const diffCtx = collectDiffContext(projectRoot, { baseRef });
   if (diffCtx.error) {
-    console.log(`  ${c.red('✖')} ${diffCtx.error}\n`);
+    if (isMachine) {
+      console.log(JSON.stringify({ ok: false, error: diffCtx.error }, null, 2));
+    } else {
+      console.log(`  ${c.red('✖')} ${diffCtx.error}\n`);
+    }
     return 2;
   }
 
@@ -256,24 +278,32 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
         ? 'Working tree vs HEAD'
         : 'Staged & untracked (unborn HEAD)';
 
-  console.log(`  ${c.dim('➜')} Root:    ${projectRoot}`);
-  console.log(`    Scope:   ${scopeLabel}`);
-  console.log(`    Changed: ${diffCtx.changedFiles.length} file(s)\n`);
+  if (!isMachine) {
+    console.log(`  ${c.dim('➜')} Root:    ${projectRoot}`);
+    console.log(`    Scope:   ${scopeLabel}`);
+    console.log(`    Changed: ${diffCtx.changedFiles.length} file(s)\n`);
 
-  if (diffCtx.changedFiles.length > 0) {
-    const preview = diffCtx.changedFiles.slice(0, 15);
-    for (const file of preview) {
-      console.log(`    ${c.dim('•')} ${file}`);
+    if (diffCtx.changedFiles.length > 0) {
+      const preview = diffCtx.changedFiles.slice(0, 15);
+      for (const file of preview) {
+        console.log(`    ${c.dim('•')} ${file}`);
+      }
+      if (diffCtx.changedFiles.length > preview.length) {
+        console.log(`    ${c.dim(`... and ${diffCtx.changedFiles.length - preview.length} more`)}`);
+      }
+      console.log('');
     }
-    if (diffCtx.changedFiles.length > preview.length) {
-      console.log(`    ${c.dim(`... and ${diffCtx.changedFiles.length - preview.length} more`)}`);
-    }
-    console.log('');
   }
 
+  const diffDiagnostics = inspectDiffStructured(diffCtx.diffText);
+  const untrackedFailures = inspectUntrackedAntiSlop(projectRoot, diffCtx.untrackedFiles);
+  const diagnostics = [
+    ...diffDiagnostics,
+    ...untrackedFailures.map((msg) => createDiagnostic('SLOP-001', msg.replace(/^\[SLOP-001\]\s*/, ''))),
+  ];
   const failures = [
-    ...inspectDiffText(diffCtx.diffText),
-    ...inspectUntrackedAntiSlop(projectRoot, diffCtx.untrackedFiles),
+    ...diffDiagnostics.map((d) => `[${d.code}] ${d.message}`),
+    ...untrackedFailures,
   ];
 
   const health = await checkStructuralHealth(projectRoot, {
@@ -282,6 +312,7 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     baseRef,
   });
   failures.push(...health.failures);
+  diagnostics.push(...(health.diagnostics || []));
 
   const warnings = [...diffCtx.warnings, ...health.warnings];
 
@@ -291,22 +322,28 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
       strict: isStrict,
     });
     failures.push(...releaseIntegrity.failures);
+    for (const msg of releaseIntegrity.failures) {
+      diagnostics.push(createDiagnostic('GATE-005', msg.replace(/^\[GATE-\d+\]\s*/, '')));
+    }
     warnings.push(...releaseIntegrity.warnings);
   }
 
-  console.log(`  ${c.bold('Diff & structural inspection:')}`);
-  for (const w of warnings) {
-    console.log(`    ${c.yellow('▲')} ${w}`);
+  if (!isMachine) {
+    console.log(`  ${c.bold('Diff & structural inspection:')}`);
+    for (const w of warnings) {
+      console.log(`    ${c.yellow('▲')} ${w}`);
+    }
+    if (failures.length) {
+      for (const failure of failures) console.log(`    ${c.red('✖')} ${failure}`);
+    } else {
+      console.log(`    ${c.green('✔')} diff anti-slop and structural health checks passed`);
+    }
+    console.log('');
   }
-  if (failures.length) {
-    for (const failure of failures) console.log(`    ${c.red('✖')} ${failure}`);
-  } else {
-    console.log(`    ${c.green('✔')} diff anti-slop and structural health checks passed`);
-  }
-  console.log('');
 
   let pyramidFailed = false;
   let pyramidRan = 0;
+  let pyramidOutcomes = [];
 
   if (runPyramid) {
     const presetIdx = argv.indexOf('--preset');
@@ -318,25 +355,60 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     });
     const steps = resolveTasklessSteps(baseSteps, projectRoot, readScripts(projectRoot));
 
-    console.log(`  ${c.bold('Verification pyramid:')}`);
+    if (!isMachine) console.log(`  ${c.bold('Verification pyramid:')}`);
     const execResult = executePyramid(steps, projectRoot, { timeout: timeoutMs });
     pyramidFailed = execResult.pyramidFailed;
     pyramidRan = execResult.pyramidRan;
+    pyramidOutcomes = execResult.outcomes.map(({ step, outcome }) => ({
+      id: step.id,
+      label: step.label,
+      state: outcome.state,
+      detail: outcome.detail || null,
+    }));
     for (const { step, outcome } of execResult.outcomes) {
-      if (outcome.state === 'skipped') {
-        console.log(`    ${c.dim('•')} ${step.label}: SKIPPED (${outcome.detail})`);
-      } else if (outcome.state === 'passed') {
-        console.log(`    ${c.green('✔')} ${step.label}`);
-      } else {
-        console.log(`    ${c.red('✖')} ${step.label}: ${outcome.detail}`);
+      if (outcome.state === 'failed') {
+        diagnostics.push(createDiagnostic('GATE-010', `${step.label}: ${outcome.detail}`));
+      }
+      if (!isMachine) {
+        if (outcome.state === 'skipped') {
+          console.log(`    ${c.dim('•')} ${step.label}: SKIPPED (${outcome.detail})`);
+        } else if (outcome.state === 'passed') {
+          console.log(`    ${c.green('✔')} ${step.label}`);
+        } else {
+          console.log(`    ${c.red('✖')} ${step.label}: ${outcome.detail}`);
+        }
       }
     }
-    if (!pyramidRan) console.log(`    ${c.dim('•')} nothing to run: no verification steps were applicable.`);
-    console.log('');
+    if (!pyramidRan && !isMachine) console.log(`    ${c.dim('•')} nothing to run: no verification steps were applicable.`);
+    if (!isMachine) console.log('');
   }
 
   const nothingVerified = runPyramid && pyramidRan === 0;
+  if (nothingVerified) {
+    diagnostics.push(createDiagnostic('GATE-010', 'No verification step could run, so verification cannot pass.'));
+  }
   const ok = failures.length === 0 && !pyramidFailed && !nothingVerified;
+  const exitCode = ok ? (runPyramid ? 0 : 2) : 1;
+
+  if (format === 'sarif') {
+    console.log(JSON.stringify(toSarifLog('@gripm/playbook verify', diagnostics), null, 2));
+    return exitCode;
+  }
+
+  if (format === 'json') {
+    console.log(JSON.stringify({
+      mode: 'diff',
+      ok: exitCode === 0,
+      exitCode,
+      root: projectRoot,
+      scope: scopeLabel,
+      changedFiles: diffCtx.changedFiles,
+      diagnostics,
+      warnings,
+      pyramid: pyramidOutcomes,
+    }, null, 2));
+    return exitCode;
+  }
 
   if (ok && !runPyramid) {
     console.log(`  ${c.yellow('▲')} DIFF INSPECTION PASSED - standalone checks passed.`);

@@ -19,11 +19,14 @@ import { readFrontmatter, readACs, mutateTaskFrontmatter } from './lib/frontmatt
 import { c, printHeader } from './lib/terminal.mjs';
 import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot, resolveStepTimeoutMs } from './lib/pyramid.mjs';
 import { checkStructuralHealth } from './lib/anti-slop.mjs';
-import { runDiffGate } from './lib/diff-verify.mjs';
+import { runDiffGate, getOutputFormat } from './lib/diff-verify.mjs';
+import { createDiagnostic, emitGateMachineOutput } from './lib/error-catalog.mjs';
+import { checkTaskScopeDrift } from './lib/drift-detector.mjs';
 import {
   loadTasks as loadTasksFromDir,
   resolveTaskPath as resolveTaskPathFromDir,
   inspectTask,
+  inspectTaskStructured,
   classifyCollisions,
   resolveActor,
   isSameActor,
@@ -143,7 +146,7 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
 function getPositionalTarget(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--by' || arg === '--as' || arg === '--to' || arg === '--root' || arg === '--cwd' || arg === '--base' || arg === '--timeout' || arg === '--preset') {
+    if (arg === '--by' || arg === '--as' || arg === '--to' || arg === '--root' || arg === '--cwd' || arg === '--base' || arg === '--timeout' || arg === '--preset' || arg === '--format') {
       i += 1;
       continue;
     }
@@ -154,24 +157,23 @@ function getPositionalTarget(argv) {
 
 function printGateUsage() {
   printHeader('QA Gate');
-  console.log('usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id> | --by=<provider:id>] [--timeout <seconds>]');
-  console.log('       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--strict] [--timeout <seconds>]\n');
-  console.log('  default     runs the pyramid and certifies (exit 0 = may promote)');
-  console.log('  --diff      taskless standalone diff & pyramid verification (no TASK-ID required)');
-  console.log('  --base      compare git diff and structural delta (LOC + suppressions) against <ref>');
-  console.log('  --no-run    inspection only, exits 2: never certifies');
-  console.log('  --timeout   per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n');
+  console.log([
+    'usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>] [--format text|json|sarif] [--strict] [--strict-scope] [--timeout <seconds>]',
+    '       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--format text|json|sarif] [--strict] [--timeout <seconds>]\n',
+    '  default         runs the pyramid and certifies (exit 0 = may promote)',
+    '  --diff          taskless standalone diff & pyramid verification (no TASK-ID required)',
+    '  --base          compare git diff and structural delta (LOC + suppressions) against <ref>',
+    '  --format        output format: text (default), json, or sarif (--json / --sarif aliases)',
+    '  --strict-scope  fail certification if git diff drifts from frontmatter scope/files',
+    '  --no-run        inspection only, exits 2: never certifies',
+    '  --timeout       per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n',
+  ].join('\n'));
 }
 
 export async function diffMain(argv = []) {
-  if (argv.includes('--help') || argv.includes('-h')) {
-    printGateUsage();
-    process.exit(0);
-  }
-  const explicitRoot = getExplicitRoot(argv);
-  const projectRoot = resolveProjectRoot(explicitRoot, null);
-  const code = await runDiffGate(argv, { projectRoot, resolvePyramid });
-  process.exit(code);
+  if (argv.includes('--help') || argv.includes('-h')) { printGateUsage(); process.exit(0); }
+  const projectRoot = resolveProjectRoot(getExplicitRoot(argv), null);
+  process.exit(await runDiffGate(argv, { projectRoot, resolvePyramid }));
 }
 
 export function unblockMain(argv) {
@@ -215,7 +217,7 @@ export function unblockMain(argv) {
 
   const { tasks, collisions, warnings: colWarnings = [] } = loadTasks(tasksDir, { targetFrontmatter: frontmatter, projectRoot, strict: argv.includes('--strict'), scoped: true });
   for (const w of colWarnings) console.log(`    ${c.yellow('▲')} ${w}`);
-  const blockers = inspectTask({ content, frontmatter }, tasks).filter((f) => f.startsWith('unblock refused'));
+  const blockers = inspectTask({ content, frontmatter }, tasks).filter((f) => f.includes('unblock refused'));
   for (const collision of collisions) blockers.push(`task id "${collision.id}" is declared by two files: ${collision.files.join(' and ')}`);
   if (blockers.length) {
     console.log(`  ${c.bold('T_unblock guard:')}`);
@@ -355,114 +357,123 @@ export async function submitMain(argv) {
 }
 
 export async function main(argv) {
-  if (argv.includes('--help') || argv.includes('-h')) {
-    printGateUsage();
-    process.exit(0);
-  }
-  if (argv.includes('--diff')) {
-    return await diffMain(argv);
-  }
-
-  const target = getPositionalTarget(argv);
-  if (!target) {
-    printGateUsage();
-    process.exit(2);
-  }
-
+  if (argv.includes('--help') || argv.includes('-h')) { printGateUsage(); process.exit(0); }
+  if (argv.includes('--diff')) return await diffMain(argv);
+  const target = getPositionalTarget(argv), format = getOutputFormat(argv), isMachine = format === 'json' || format === 'sarif';
+  if (!target) { if (!emitGateMachineOutput(format, { ok: false, error: 'Missing required TASK-ID or task path.' })) printGateUsage(); process.exit(2); }
   const runPyramid = !argv.includes('--no-run');
   const hasExplicitActor = argv.some((a) => a === '--by' || a === '--as' || a.startsWith('--by=') || a.startsWith('--as='));
   const certifier = runPyramid || hasExplicitActor ? resolveActor(argv) : undefined;
+  if (!isMachine) printHeader('QA Gate');
 
-  printHeader('QA Gate');
-
-  const explicitRoot = getExplicitRoot(argv);
-  const projectRoot = resolveProjectRoot(explicitRoot, target);
+  const projectRoot = resolveProjectRoot(getExplicitRoot(argv), target);
   let timeoutMs;
   try {
     timeoutMs = resolveStepTimeoutMs(argv, projectRoot);
   } catch (err) {
-    console.log(`  ${c.red('✖')} ${err.message}\n`);
+    if (!emitGateMachineOutput(format, { ok: false, error: err.message })) console.log(`  ${c.red('✖')} ${err.message}\n`);
     process.exit(2);
   }
   const tasksDir = path.join(projectRoot, 'backlog', 'tasks');
   const taskPath = resolveTaskPath(target, tasksDir);
   if (!taskPath) {
-    console.log(`  ${c.red('✖')} no task found for "${target}" in backlog/tasks/\n`);
+    const diag = createDiagnostic('GATE-009', `no task found for "${target}" in backlog/tasks/`);
+    if (!emitGateMachineOutput(format, { ok: false, exitCode: 1, target, diagnostics: [diag], warnings: [], pyramid: [] })) {
+      console.log(`  ${c.red('✖')} [${diag.code}] ${diag.message}\n`);
+    }
     process.exit(1);
   }
 
+  const relTaskPath = path.relative(projectRoot, taskPath).replace(/\\/g, '/');
   const content = fs.readFileSync(taskPath, 'utf8');
   const frontmatter = readFrontmatter(content);
-  console.log(`  ${c.dim('➜')} Task:    ${path.relative(projectRoot, taskPath)}\n    ID:      ${c.bold(frontmatter?.id ?? '(unreadable)')}\n    Status:  ${frontmatter?.status ?? '(missing)'}\n`);
+  if (!isMachine) {
+    console.log(`  ${c.dim('➜')} Task:    ${relTaskPath}\n    ID:      ${c.bold(frontmatter?.id ?? '(unreadable)')}\n    Status:  ${frontmatter?.status ?? '(missing)'}\n`);
+  }
 
-  const { tasks, collisions, warnings: colWarnings = [] } = loadTasks(tasksDir, { targetFrontmatter: frontmatter, projectRoot, strict: argv.includes('--strict'), scoped: true });
-  const failures = inspectTask({ content, frontmatter }, tasks, { certifier, projectRoot });
+  const isStrict = argv.includes('--strict');
+  const strictScope = isStrict || argv.includes('--strict-scope');
+  const { tasks, collisions, warnings: colWarnings = [] } = loadTasks(tasksDir, { targetFrontmatter: frontmatter, projectRoot, strict: isStrict, scoped: true });
+  const diagnostics = inspectTaskStructured({ content, frontmatter, file: path.basename(taskPath) }, tasks, { certifier, projectRoot, taskFile: relTaskPath });
+  const failures = diagnostics.map((d) => `[${d.code}] ${d.message}`);
 
   for (const collision of collisions) {
-    failures.push(`task id "${collision.id}" is declared by two files: ${collision.files.join(' and ')}. Task identity must be unique`);
+    const diag = createDiagnostic('GATE-007', `task id "${collision.id}" is declared by two files: ${collision.files.join(' and ')}. Task identity must be unique`, { file: relTaskPath });
+    diagnostics.push(diag);
+    failures.push(`[${diag.code}] ${diag.message}`);
   }
 
-  const isForced = argv.includes('--force');
-  const health = await checkStructuralHealth(projectRoot, { force: isForced, strict: argv.includes('--strict') });
+  const health = await checkStructuralHealth(projectRoot, { force: argv.includes('--force'), strict: isStrict });
   failures.push(...health.failures);
+  diagnostics.push(...(health.diagnostics || []));
 
-  console.log(`  ${c.bold('Task inspection:')}`);
-  for (const w of [...colWarnings, ...health.warnings]) {
-    console.log(`    ${c.yellow('▲')} ${w}`);
-  }
-  if (failures.length) {
-    for (const failure of failures) console.log(`    ${c.red('✖')} ${failure}`);
-  } else {
-    console.log(`    ${c.green('✔')} acceptance criteria complete, status and dependencies are valid`);
-  }
-  console.log('');
-
-  let pyramidFailed = false;
-  let pyramidRan = 0;
-
-  if (runPyramid) {
-    const workRoot = projectRoot;
-    const steps = resolvePyramid(workRoot, {
-      autonomous: argv.includes('--autonomous'),
-      strict: argv.includes('--strict'),
-    });
-    console.log(`  ${c.bold('Verification pyramid:')}`);
-    const execResult = executePyramid(steps, workRoot, { timeout: timeoutMs });
-    pyramidFailed = execResult.pyramidFailed;
-    pyramidRan = execResult.pyramidRan;
-    for (const { step, outcome } of execResult.outcomes) {
-      if (outcome.state === 'skipped') {
-        console.log(`    ${c.dim('•')} ${step.label}: SKIPPED (${outcome.detail})`);
-      } else if (outcome.state === 'passed') {
-        console.log(`    ${c.green('✔')} ${step.label}`);
-      } else {
-        console.log(`    ${c.red('✖')} ${step.label}: ${outcome.detail}`);
-      }
+  const scopeDrift = checkTaskScopeDrift(projectRoot, frontmatter, { strict: strictScope, taskFile: relTaskPath });
+  const scopeWarnings = [];
+  if (scopeDrift.configured && scopeDrift.diagnostics.length > 0) {
+    if (strictScope) {
+      diagnostics.push(...scopeDrift.diagnostics);
+      failures.push(...scopeDrift.warnings);
+    } else {
+      scopeWarnings.push(...scopeDrift.warnings);
     }
-    if (!pyramidRan) console.log(`    ${c.dim('•')} nothing to run: the project defines no verification scripts.`);
+  }
+
+  const allWarnings = [...colWarnings, ...health.warnings, ...scopeWarnings];
+  if (!isMachine) {
+    console.log(`  ${c.bold('Task inspection:')}`);
+    for (const w of allWarnings) console.log(`    ${c.yellow('▲')} ${w}`);
+    if (failures.length) for (const failure of failures) console.log(`    ${c.red('✖')} ${failure}`);
+    else console.log(`    ${c.green('✔')} acceptance criteria complete, status and dependencies are valid`);
     console.log('');
   }
 
-  const nothingVerified = runPyramid && pyramidRan === 0;
-  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified;
-
-  if (ok && !runPyramid) {
-    console.log(`  ${c.yellow('▲')} TASK INSPECTION PASSED - ${frontmatter.id} satisfies the task checks.`);
-    console.log(`    ${c.dim('NOT a certification: the pyramid did not run. Re-run without --no-run.')}\n`);
-    process.exit(2);
+  let pyramidFailed = false, pyramidRan = 0, pyramidOutcomes = [];
+  if (runPyramid) {
+    const steps = resolvePyramid(projectRoot, { autonomous: argv.includes('--autonomous'), strict: isStrict });
+    if (!isMachine) console.log(`  ${c.bold('Verification pyramid:')}`);
+    const execResult = executePyramid(steps, projectRoot, { timeout: timeoutMs });
+    pyramidFailed = execResult.pyramidFailed;
+    pyramidRan = execResult.pyramidRan;
+    pyramidOutcomes = execResult.outcomes.map(({ step, outcome }) => ({ id: step.id, label: step.label, state: outcome.state, detail: outcome.detail || null }));
+    for (const { step, outcome } of execResult.outcomes) {
+      if (outcome.state === 'failed') diagnostics.push(createDiagnostic('GATE-010', `${step.label}: ${outcome.detail}`, { file: relTaskPath }));
+      if (!isMachine) {
+        if (outcome.state === 'skipped') console.log(`    ${c.dim('•')} ${step.label}: SKIPPED (${outcome.detail})`);
+        else if (outcome.state === 'passed') console.log(`    ${c.green('✔')} ${step.label}`);
+        else console.log(`    ${c.red('✖')} ${step.label}: ${outcome.detail}`);
+      }
+    }
+    if (!pyramidRan && !isMachine) console.log(`    ${c.dim('•')} nothing to run: the project defines no verification scripts.`);
+    if (!isMachine) console.log('');
   }
 
-  if (ok) {
+  const nothingVerified = runPyramid && pyramidRan === 0;
+  if (nothingVerified) diagnostics.push(createDiagnostic('GATE-010', 'No verification step could run, so the gate cannot certify anything.', { file: relTaskPath }));
+  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified;
+  const exitCode = ok ? (runPyramid ? 0 : 2) : 1;
+
+  if (ok && runPyramid) {
     fs.writeFileSync(taskPath, mutateTaskFrontmatter(content, { status: 'ready' }), 'utf8');
     syncConsolidatedBacklog(projectRoot);
+  }
+
+  if (emitGateMachineOutput(format, {
+    mode: 'task', ok: exitCode === 0, promoted: exitCode === 0, exitCode,
+    task: { id: frontmatter?.id ?? null, file: relTaskPath, status: exitCode === 0 ? 'ready' : (frontmatter?.status ?? null) },
+    diagnostics, warnings: allWarnings, pyramid: pyramidOutcomes,
+    extraSarifDiagnostics: strictScope ? [] : scopeDrift.diagnostics,
+  })) process.exit(exitCode);
+
+  if (ok && !runPyramid) {
+    console.log(`  ${c.yellow('▲')} TASK INSPECTION PASSED - ${frontmatter.id} satisfies the task checks.\n    ${c.dim('NOT a certification: the pyramid did not run. Re-run without --no-run.')}\n`);
+    process.exit(2);
+  }
+  if (ok) {
     console.log(`  ${c.green('✔')} GATE PASSED - ${frontmatter.id} promoted review → ready (may be promoted).\n`);
     process.exit(0);
   }
-
   console.log(`  ${c.red('✖')} GATE FAILED - promotion to "ready" has no effect.`);
-  if (nothingVerified) {
-    console.log(`    ${c.dim('No verification step could run, so the gate cannot certify anything.')}`);
-  }
+  if (nothingVerified) console.log(`    ${c.dim('No verification step could run, so the gate cannot certify anything.')}`);
   console.log('');
   process.exit(1);
 }

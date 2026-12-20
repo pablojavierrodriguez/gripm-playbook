@@ -32,6 +32,7 @@ import {
 import { checkRootSkillsParity } from './lib/root-skills.mjs';
 import { validateSlashCommandsAndPlugin } from './lib/commands-plugin.mjs';
 import { validateAntigravityPlugin } from './lib/antigravity-plugin.mjs';
+import { ERROR_CATALOG } from './lib/error-catalog.mjs';
 import * as syncClassifier from './lib/sync-classifier.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -403,6 +404,33 @@ export function checkLocalCatalog(root = ROOT) {
   return validateLocalCatalog(root, ROOT, fail);
 }
 
+export function checkErrorCatalogParity(root = ROOT, report = fail) {
+  const seen = new Set();
+  for (const entry of ERROR_CATALOG) {
+    if (seen.has(entry.code)) {
+      report('error-catalog', `duplicate canonical code in scripts/lib/error-catalog.mjs: ${entry.code}`);
+    }
+    seen.add(entry.code);
+  }
+
+  const qaSkillPath = path.join(root, '.agents', 'skills', 'qa-auditor', 'SKILL.md');
+  if (!fs.existsSync(qaSkillPath)) return;
+  const qaText = fs.readFileSync(qaSkillPath, 'utf8');
+
+  for (const entry of ERROR_CATALOG) {
+    if (!qaText.includes(`\`${entry.code}\``)) {
+      report('error-catalog', `code "${entry.code}" exists in scripts/lib/error-catalog.mjs but is missing from .agents/skills/qa-auditor/SKILL.md`);
+    }
+  }
+
+  const docCodes = new Set([...qaText.matchAll(/`((?:GATE|SLOP|DRIFT)-\d{3})`/g)].map((m) => m[1]));
+  for (const code of docCodes) {
+    if (!seen.has(code)) {
+      report('error-catalog', `code "${code}" is documented in .agents/skills/qa-auditor/SKILL.md but missing from scripts/lib/error-catalog.mjs`);
+    }
+  }
+}
+
 export function checkSkillsMirror(root = ROOT) {
   return checkRootSkillsParity(root, root === ROOT ? fail : null);
 }
@@ -410,6 +438,7 @@ export function checkSkillsMirror(root = ROOT) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const manifest = checkManifest();
   checkRuleParity();
+  checkErrorCatalogParity();
   checkCorePurity();
   checkLlmsTxt(ROOT, fail);
   checkReadmeHygiene(ROOT, fail);

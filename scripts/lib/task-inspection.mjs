@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readFrontmatter, readACs } from './frontmatter.mjs';
-import { checkDiffAntiSlop, inspectDiffText } from './anti-slop.mjs';
+import { checkDiffAntiSlop, inspectDiffStructured } from './anti-slop.mjs';
+import { createDiagnostic } from './error-catalog.mjs';
 
 const GATEABLE_STATUS = 'review';
 const HISTORICAL_STATUSES = new Set(['done', 'dismissed']);
@@ -21,23 +22,28 @@ export function getReleasedAt(frontmatter) {
   return snake;
 }
 
-export function checkDoneReleaseConsistency(task, options = {}) {
-  const failures = [];
+export function checkDoneReleaseConsistencyStructured(task, options = {}) {
+  const diagnostics = [];
   const warnings = [];
   const frontmatter = task?.frontmatter;
-  if (!frontmatter) return { failures, warnings };
+  if (!frontmatter) return { diagnostics, warnings };
 
   const status = String(frontmatter.status || '').trim().toLowerCase();
   const releasedAt = getReleasedAt(frontmatter);
+  const file = task.file ? `backlog/tasks/${task.file}` : null;
   const label = frontmatter.id
     ? `${frontmatter.id}${task.file ? ` (${task.file})` : ''}`
     : (task.file || '(unknown task)');
 
   if (status !== 'done' && releasedAt) {
-    failures.push(
-      `${label}: releasedAt ("${releasedAt}") is declared but status is "${frontmatter.status ?? '(missing)'}" (only "done" items may declare releasedAt)`,
+    diagnostics.push(
+      createDiagnostic(
+        'GATE-005',
+        `${label}: releasedAt ("${releasedAt}") is declared but status is "${frontmatter.status ?? '(missing)'}" (only "done" items may declare releasedAt)`,
+        { file },
+      ),
     );
-    return { failures, warnings };
+    return { diagnostics, warnings };
   }
 
   if (status === 'done' && !releasedAt) {
@@ -54,8 +60,12 @@ export function checkDoneReleaseConsistency(task, options = {}) {
       if (inActiveSprint) reasons.push(`active sprint "${sprintId}"`);
       if (inDiff) reasons.push('modified/added in current git diff');
       if (strict && !inActiveSprint && !inDiff) reasons.push('--strict');
-      failures.push(
-        `${label}: status is "done" without releasedAt/released_at (${reasons.join(', ')})`,
+      diagnostics.push(
+        createDiagnostic(
+          'GATE-005',
+          `${label}: status is "done" without releasedAt/released_at (${reasons.join(', ')})`,
+          { file },
+        ),
       );
     } else {
       warnings.push(
@@ -64,7 +74,16 @@ export function checkDoneReleaseConsistency(task, options = {}) {
     }
   }
 
-  return { failures, warnings };
+  return { diagnostics, warnings };
+}
+
+export function checkDoneReleaseConsistency(task, options = {}) {
+  const res = checkDoneReleaseConsistencyStructured(task, options);
+  return {
+    failures: res.diagnostics.map((d) => `[${d.code}] ${d.message}`),
+    diagnostics: res.diagnostics,
+    warnings: res.warnings,
+  };
 }
 
 export function inspectBacklogReleaseIntegrity(projectRoot, options = {}) {
@@ -300,87 +319,93 @@ export function resolveTaskPath(target, tasksDir) {
   return path.resolve(target);
 }
 
-export function inspectTask(task, tasks = new Map(), options = {}) {
-  const failures = [];
+export function inspectTaskStructured(task, tasks = new Map(), options = {}) {
+  const diagnostics = [];
   const { frontmatter, content } = task;
   const certifier = options?.certifier ?? null;
+  const file = task?.file ? `backlog/tasks/${task.file}` : (options?.taskFile || null);
+  const add = (code, message, extra = {}) => diagnostics.push(createDiagnostic(code, message, { file, ...extra }));
 
   if (!frontmatter) {
-    failures.push('the file has no closed YAML frontmatter');
-    return failures;
+    add('GATE-006', 'the file has no closed YAML frontmatter');
+    return diagnostics;
   }
 
   if (frontmatter.__duplicateKeys) {
-    failures.push(
+    add(
+      'GATE-006',
       `duplicate frontmatter key(s): ${[...new Set(frontmatter.__duplicateKeys)].join(', ')}. An ambiguous document cannot be certified`,
     );
   }
   if (frontmatter.__nestedDependencies) {
-    failures.push('"dependencies" is nested under another key; it must be a top-level entry. An ambiguous document cannot be certified');
+    add('GATE-006', '"dependencies" is nested under another key; it must be a top-level entry. An ambiguous document cannot be certified');
   }
 
   if (frontmatter.status !== GATEABLE_STATUS) {
-    failures.push(
+    add(
+      'GATE-001',
       `status is "${frontmatter.status ?? '(missing)'}" but the T2 gate only certifies items in "${GATEABLE_STATUS}"`,
     );
   }
 
   if (!frontmatter.id || !frontmatter.id.trim()) {
-    failures.push('the frontmatter declares no "id"; an unidentifiable item cannot be certified');
+    add('GATE-006', 'the frontmatter declares no "id"; an unidentifiable item cannot be certified');
   }
 
   if (certifier && frontmatter.claimed_by && isSameActor(certifier, frontmatter.claimed_by)) {
-    failures.push(
+    add(
+      'GATE-002',
       `anti-self-certification: certifying actor "${certifier.trim()}" matches claimed_by ("${frontmatter.claimed_by.trim()}"). T2 certification requires an independent clean-context QA subagent or peer.`,
     );
   }
 
   const acs = readACs(content);
   if (acs === null) {
-    failures.push('no <!-- AC:BEGIN --> / <!-- AC:END --> block, so acceptance criteria are unreadable');
+    add('GATE-003', 'no <!-- AC:BEGIN --> / <!-- AC:END --> block, so acceptance criteria are unreadable');
   } else if (acs.length === 0) {
-    failures.push('the acceptance criteria block is empty');
+    add('GATE-003', 'the acceptance criteria block is empty');
   } else {
     const open = acs.filter((line) => !line.startsWith('- [x]'));
     if (open.length) {
-      failures.push(`${open.length} of ${acs.length} acceptance criteria are still unchecked:\n      ${open.join('\n      ')}`);
+      add('GATE-003', `${open.length} of ${acs.length} acceptance criteria are still unchecked:\n      ${open.join('\n      ')}`);
     }
   }
 
   if (frontmatter.status === 'blocked') {
     if (!frontmatter.blocked_reason || !frontmatter.blocked_reason.trim()) {
-      failures.push('status is "blocked" but blocked_reason is missing or empty');
+      add('GATE-005', 'status is "blocked" but blocked_reason is missing or empty');
     }
   } else if (frontmatter.blocked_reason) {
-    failures.push('blocked_reason is set but status is not "blocked"');
+    add('GATE-005', 'blocked_reason is set but status is not "blocked"');
   }
 
   if (frontmatter.status === 'dismissed') {
     if (!frontmatter.dismissed_reason || !frontmatter.dismissed_reason.trim()) {
-      failures.push('status is "dismissed" but dismissed_reason is missing or empty');
+      add('GATE-005', 'status is "dismissed" but dismissed_reason is missing or empty');
     }
   } else if (frontmatter.dismissed_reason) {
-    failures.push('dismissed_reason is set but status is not "dismissed"');
+    add('GATE-005', 'dismissed_reason is set but status is not "dismissed"');
   }
 
-  const releaseCheck = checkDoneReleaseConsistency(task, options);
-  failures.push(...releaseCheck.failures);
+  const releaseCheck = checkDoneReleaseConsistencyStructured(task, options);
+  diagnostics.push(...releaseCheck.diagnostics);
   if (Array.isArray(options?.warnings)) {
     options.warnings.push(...releaseCheck.warnings);
   }
 
   if (frontmatter.priority && !['high', 'medium', 'low'].includes(frontmatter.priority)) {
-    failures.push(`invalid priority "${frontmatter.priority}"; allowed values are high, medium, low`);
+    add('GATE-008', `invalid priority "${frontmatter.priority}"; allowed values are high, medium, low`);
   }
 
   for (const dep of frontmatter.dependencies || []) {
     const resolved = tasks.get(dep);
     if (!resolved) {
-      failures.push(`dependency "${dep}" does not exist in backlog/tasks/`);
+      add('GATE-004', `dependency "${dep}" does not exist in backlog/tasks/`);
       continue;
     }
     if (resolved.frontmatter.status !== 'done' && resolved.frontmatter.status !== 'ready') {
-      failures.push(
+      add(
+        'GATE-004',
         `dependency "${dep}" is "${resolved.frontmatter.status ?? '(missing)'}" (${resolved.file}) but must be "ready" or "done"`,
       );
     }
@@ -390,14 +415,16 @@ export function inspectTask(task, tasks = new Map(), options = {}) {
     for (const dep of frontmatter.dependencies || []) {
       const resolved = tasks.get(dep);
       if (!resolved) {
-        failures.push(
+        add(
+          'GATE-004',
           `unblock refused: dependency "${dep}" does not exist in backlog/tasks/; remove it from the array to unlink it`,
         );
         continue;
       }
       const depStatus = resolved.frontmatter.status;
       if (depStatus !== 'done' && depStatus !== 'ready') {
-        failures.push(
+        add(
+          'GATE-004',
           `unblock refused: dependency "${dep}" is "${depStatus ?? '(missing)'}"; it must be "ready" or "done" or unlinked`,
         );
       }
@@ -405,13 +432,17 @@ export function inspectTask(task, tasks = new Map(), options = {}) {
   }
 
   if (options?.diffText) {
-    for (const f of inspectDiffText(options.diffText)) failures.push(f);
+    diagnostics.push(...inspectDiffStructured(options.diffText));
   } else if (options?.projectRoot && options?.checkAntiSlop !== false) {
     const antiSlop = checkDiffAntiSlop(options.projectRoot);
-    for (const f of antiSlop.failures) failures.push(f);
+    diagnostics.push(...(antiSlop.diagnostics || []));
   }
 
-  return failures;
+  return diagnostics;
+}
+
+export function inspectTask(task, tasks = new Map(), options = {}) {
+  return inspectTaskStructured(task, tasks, options).map((d) => `[${d.code}] ${d.message}`);
 }
 
 export function syncConsolidatedBacklog(projectRoot) {
