@@ -209,16 +209,28 @@ describe('release-config and release-audit (PLAY-108)', () => {
     }
   });
 
-  test('CLI router dispatches "playbook release audit --json" and exits 0 on gripm-playbook', () => {
-    const proc = spawnSync(process.execPath, [PLAYBOOK_BIN, 'release', 'audit', '--json'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    });
-    assert.equal(proc.status, 0, `Expected exit 0, got ${proc.status}: ${proc.stderr}\n${proc.stdout}`);
-    const parsed = JSON.parse(proc.stdout);
-    assert.equal(parsed.ok, true);
-    assert.equal(parsed.summary.errors, 0);
-    assert.equal(parsed.tag, 'v3.0.0');
+  test('CLI router dispatches "playbook release audit --json" and exits 0 on reconciled repo', () => {
+    const { dir, git } = makeTempGitRepo();
+    try {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'router-demo', version: '1.0.0' }, null, 2), 'utf8');
+      fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [1.0.0] - 2026-12-20 - Clean Launch\n\n- Improved onboarding.\n', 'utf8');
+      writeTask(dir, 'DEMO-001', { status: 'done', releasedAt: '"v1.0.0"' });
+      git('add', '.');
+      git('commit', '-m', 'feat(DEMO-001): initial release');
+      git('tag', '-a', 'v1.0.0', '-m', 'v1.0.0');
+
+      const proc = spawnSync(process.execPath, [PLAYBOOK_BIN, 'release', 'audit', '--repo', dir, '--json'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
+      assert.equal(proc.status, 0, `Expected exit 0, got ${proc.status}: ${proc.stderr}\n${proc.stdout}`);
+      const parsed = JSON.parse(proc.stdout);
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.summary.errors, 0);
+      assert.equal(parsed.tag, 'v1.0.0');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('direct release-audit CLI exits 0 on --help', () => {
