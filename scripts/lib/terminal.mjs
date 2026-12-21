@@ -51,23 +51,51 @@ export function printSyncSummary({
   }
 }
 
+let stdinBuffer = '';
+
 /** Reads one line from stdin. Resolves `null` on EOF. */
 function readLine() {
+  const newlineIndex = stdinBuffer.indexOf('\n');
+  if (newlineIndex !== -1) {
+    const line = stdinBuffer.slice(0, newlineIndex).replace(/\r$/, '').trim();
+    stdinBuffer = stdinBuffer.slice(newlineIndex + 1);
+    return Promise.resolve(line);
+  }
+  if (process.stdin.readableEnded) {
+    if (stdinBuffer.length > 0) {
+      const line = stdinBuffer.trim();
+      stdinBuffer = '';
+      return Promise.resolve(line);
+    }
+    return Promise.resolve(null);
+  }
+
   return new Promise((resolve) => {
     const onData = (chunk) => {
+      stdinBuffer += chunk.toString('utf8');
+      const idx = stdinBuffer.indexOf('\n');
+      if (idx === -1) return;
+      const line = stdinBuffer.slice(0, idx).replace(/\r$/, '').trim();
+      stdinBuffer = stdinBuffer.slice(idx + 1);
       cleanup();
-      resolve(chunk.toString().split(/\r?\n/)[0].trim());
+      resolve(line);
     };
     const onEnd = () => {
+      const line = stdinBuffer.length > 0 ? stdinBuffer.trim() : null;
+      stdinBuffer = '';
       cleanup();
-      resolve(null);
+      resolve(line);
     };
     const cleanup = () => {
       process.stdin.off('data', onData);
       process.stdin.off('end', onEnd);
+      process.stdin.pause();
+      process.stdin.unref?.();
     };
+    process.stdin.ref?.();
     process.stdin.on('data', onData);
     process.stdin.on('end', onEnd);
+    process.stdin.resume();
   });
 }
 

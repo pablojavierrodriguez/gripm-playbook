@@ -1,7 +1,7 @@
 ---
 id: PLAY-109
 title: "Fix interactive CLI hang after prompts in terminal.mjs (unpaused process.stdin)"
-status: draft
+status: ready
 created_date: '2026-12-21'
 updated_date: '2026-12-21'
 labels:
@@ -12,6 +12,7 @@ labels:
 dependencies: []
 priority: high
 type: bug
+claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 ---
 
 ## Description
@@ -39,8 +40,8 @@ In `scripts/lib/terminal.mjs` (`readLine()`, lines 55-72):
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `readLine()` in `scripts/lib/terminal.mjs` pauses `process.stdin` in `cleanup()` after resolving data or EOF so no open stdin handle keeps the event loop alive.
-- [ ] #2 Sequential interactive prompts (2+ consecutive calls to `promptConfirm` / `promptText` / `promptSelect`) still read all answers reliably without dropping buffered lines or hanging.
-- [ ] #3 Running `node scripts/sync-playbook.mjs` interactively with prompts exits cleanly with the expected exit code (`0` or `1`) immediately after printing the summary.
-- [ ] #4 Automated regression test added covering clean process exit after interactive prompts, and full `npm test` + `npm run validate` pass with 0 errors.
+- [x] #1 `readLine()` in `scripts/lib/terminal.mjs` pauses `process.stdin` in `cleanup()` after resolving data or EOF so no open stdin handle keeps the event loop alive.
+- [x] #2 Sequential interactive prompts (2+ consecutive calls to `promptConfirm` / `promptText` / `promptSelect`) still read all answers reliably without dropping buffered lines or hanging.
+- [x] #3 Running `node scripts/sync-playbook.mjs` interactively with prompts exits cleanly with the expected exit code (`0` or `1`) immediately after printing the summary.
+- [x] #4 Automated regression test added covering clean process exit after interactive prompts, and full `npm test` + `npm run validate` pass with 0 errors.
 <!-- AC:END -->
