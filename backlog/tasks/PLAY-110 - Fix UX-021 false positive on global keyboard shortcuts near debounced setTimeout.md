@@ -1,7 +1,7 @@
 ---
 id: PLAY-110
 title: "Fix UX-021 false positive on global keyboard shortcuts near debounced setTimeout"
-status: draft
+status: ready
 created_date: '2026-12-21'
 updated_date: '2026-12-21'
 labels:
@@ -11,6 +11,7 @@ labels:
 dependencies: []
 priority: medium
 type: bug
+claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 ---
 
 ## Description
@@ -48,8 +49,8 @@ Because bare `setTimeout` / `clearTimeout` are in `nearby` with equal weight to 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `UX-021` no longer fires on components combining an unrelated `setTimeout`/`clearTimeout` debounce with a global `keydown` shortcut (`Cmd+K`, `Ctrl+K`, `Escape`, `/`), including `@gripm/board`'s `src/components/FilterBar.tsx`.
-- [ ] #2 `UX-021` continues to catch genuine global idle/inactivity/auto-lock timers missing `touchstart` and `scroll` listeners.
-- [ ] #3 Regression tests added in `tests/` for both the true positive (idle timer) and the false positive (`FilterBar`-style debounce + shortcut) cases.
-- [ ] #4 Full `npm test`, `npm run validate`, and `npm run audit:repo:strict` pass with 0 errors.
+- [x] #1 `UX-021` no longer fires on components combining an unrelated `setTimeout`/`clearTimeout` debounce with a global `keydown` shortcut (`Cmd+K`, `Ctrl+K`, `Escape`, `/`), including `@gripm/board`'s `src/components/FilterBar.tsx`.
+- [x] #2 `UX-021` continues to catch genuine global idle/inactivity/auto-lock timers missing `touchstart` and `scroll` listeners.
+- [x] #3 Regression tests added in `tests/` for both the true positive (idle timer) and the false positive (`FilterBar`-style debounce + shortcut) cases.
+- [x] #4 Full `npm test`, `npm run validate`, and `npm run audit:repo:strict` pass with 0 errors.
 <!-- AC:END -->

@@ -502,16 +502,17 @@
           "(?:window|document)\\.addEventListener\\s*\\(\\s*['\"](?:pointerdown|mousedown|mousemove|keydown)['\"]"
         ],
         "nearby": [
-          "setTimeout",
-          "clearTimeout",
           "resetTimer",
+          "resetIdle",
           "idle",
           "Idle",
           "inactivity",
           "Inactivity",
           "autoLock",
           "AutoLock",
-          "lastActivity"
+          "lastActivity",
+          "sessionTimeout",
+          "SessionTimeout"
         ],
         "unlessNearby": [
           "'touchstart'",

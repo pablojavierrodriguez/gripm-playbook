@@ -1890,4 +1890,49 @@ describe('UX-021: mobile idle/activity listeners missing touchstart and scroll (
     const findings = auditSnippet(nonIdle);
     assert.deepEqual(findings, [], 'UX-021 must not false-positive on non-idle global listeners');
   });
+
+  test('UX-021 stays silent on debounced setTimeout/clearTimeout near a global keydown shortcut (PLAY-110)', () => {
+    const filterBarStyle = [
+      'export function FilterBar({ search, onChange }) {',
+      '  const searchInputRef = useRef<HTMLInputElement>(null);',
+      '  useEffect(() => {',
+      '    const handler = setTimeout(() => onChange(search), 150);',
+      '    return () => clearTimeout(handler);',
+      '  }, [search, onChange]);',
+      '  useEffect(() => {',
+      '    const handleKeyDown = (e: KeyboardEvent) => {',
+      '      if ((e.metaKey || e.ctrlKey) && e.key === "k") {',
+      '        e.preventDefault();',
+      '        searchInputRef.current?.focus();',
+      '      }',
+      '    };',
+      '    window.addEventListener("keydown", handleKeyDown);',
+      '    return () => window.removeEventListener("keydown", handleKeyDown);',
+      '  }, []);',
+      '}',
+    ].join('\n') + '\n';
+
+    const findings = auditSnippet(filterBarStyle);
+    assert.deepEqual(
+      findings,
+      [],
+      `UX-021 must not false-positive on debounced setTimeout near a global keydown shortcut: ${JSON.stringify(findings)}`,
+    );
+  });
+
+  test('UX-021 fires on inactivity/idle listener using mousemove/keydown without touchstart/scroll (PLAY-110)', () => {
+    const inactivityTimer = [
+      'export function useInactivityGuard(onExpire: () => void) {',
+      '  const markActivity = () => {',
+      '    const lastActivity = Date.now();',
+      '    return lastActivity;',
+      '  };',
+      '  window.addEventListener("mousemove", markActivity);',
+      '  window.addEventListener("keydown", markActivity);',
+      '}',
+    ].join('\n') + '\n';
+
+    const findings = auditSnippet(inactivityTimer);
+    assert.ok(findings.length >= 1, 'UX-021 must still catch genuine inactivity listeners missing touchstart/scroll');
+  });
 });
