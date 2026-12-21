@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.1.1] - 2026-12-21 - Interactive CLI Clean Exit and UX-021 Precision Fix
+
+### Fixed
+
+- **Interactive CLI Hang After Prompts (`playbook sync` & `playbook init`):** Fixed an unpaused and referenced `process.stdin` handle in `scripts/lib/terminal.mjs` that caused interactive CLI sessions to hang indefinitely after completing prompts instead of returning control to the shell. Also added line buffering so consecutive or pasted multi-line answers are never dropped.
+- **Static UX Auditor `UX-021` False Positive on Debounced Shortcuts:** Removed generic `setTimeout` and `clearTimeout` tokens from the `UX-021` nearby matcher in `scripts/ux-rules.json` so components combining debounced inputs with global keyboard shortcuts (`Cmd+K`, `Ctrl+K`, `/`, `Escape`) are no longer misclassified as mobile-unfriendly idle timers, while continuing to flag genuine global inactivity and auto-lock listeners missing `touchstart` and `scroll`.
+
+---
+
 ## [3.1.0] - 2026-12-20 - Release Governance v2, Canonical Diagnostics with SARIF, and Spec-to-Code Drift Detection
 
 ### Added
