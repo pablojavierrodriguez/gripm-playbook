@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.1.0] - 2026-12-20 - Release Governance v2, Canonical Diagnostics with SARIF, and Spec-to-Code Drift Detection
+
+### Added
+
+- **Two-Stage Release Governance & Mechanical Release Audit (`playbook release audit`):** Split release delivery into explicit Pre-Deploy (`dev -> main`) and Post-Deploy (after confirming production) stages, with a zero-network release auditor verifying version parity, bidirectional `done` / `releasedAt` integrity, `Production ⊆ done` drift, and editorial hygiene (`REL-001`..`REL-006`).
+- **Config-Driven Release Notes Extraction (`playbook extract-notes`):** Added optional `.gripm/config.json` `release` hooks (`notesSource`, `syncCommand`, `backlogSyncCommand`, `reconcileCommand`, `baseBranch`), per-version Markdown release notes (`docs/releases/vX.Y.Z.md`), and streaming/validation flags (`--stdout`, `--title-only`, `--check`, `--strict`) with zero temporary files.
+- **Canonical Diagnostic Codes, JSON/SARIF v2.1.0, and Offline Explainer (`playbook explain`):** Every failure across `gate-qa`, `verify`, `anti-slop`, and `audit-repo` now emits a stable canonical code (`GATE-001`..`GATE-010`, `SLOP-001`..`SLOP-003`, `DRIFT-001`..`DRIFT-004`) in terminal, `--format json`, and `--format sarif` outputs. Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for concise offline remediation steps.
+- **Zero-DSL Spec-to-Code Drift Detector (`audit-repo` & `gate-qa`):** Automatically scans living documentation (`docs/ARCHITECTURE.md`, `DOMAIN.md`, active ADRs, `.agents/rules/*.md`, and active tasks) for broken file paths and missing `package.json` scripts without requiring any external DSL, while ignoring code examples and superseded ADRs. Also supports optional `files` / `scope` frontmatter contrast against `git diff` during QA gating.
+
+### Improved
+
+- **Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates:** Hardened core engineering, UX, and QA skills to enforce cross-cutting contract propagation, Radix/Dialog portal overlay testing, and secondary sub-project verification gates in monorepos and hybrid stacks.
+- **Modular Core Scripts Strictly Under 500 LOC:** Kept `scripts/gate-qa.mjs` and `scripts/audit-engine.mjs` strictly below 500 lines of code with zero `check:loc` warnings across the entire repository.
+
+---
+
 ## [3.0.0] - 2026-12-02 - Open Skills, Standalone Core, Progressive Governance, and Multi-Harness Support
 
 `PLAY-062` · `PLAY-074` · `PLAY-075` · `PLAY-076` · `PLAY-077` · `PLAY-078` · `PLAY-079` · `PLAY-080` · `PLAY-081` · `PLAY-082` · `PLAY-083` · `PLAY-087` · `PLAY-088` · `PLAY-089` · `PLAY-090` · `PLAY-091` · `PLAY-092` · `PLAY-093` · `PLAY-094` · `PLAY-095` · `PLAY-096` · `PLAY-097` · `PLAY-100` · `PLAY-101` · `PLAY-102` · `PLAY-103` · `PLAY-104` · `PLAY-105` · `PLAY-106`
