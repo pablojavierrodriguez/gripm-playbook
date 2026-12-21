@@ -6,7 +6,7 @@
 ### 💡 Ideas / Discovery (3)
 
 #### [PLAY-084] Especificacion canonica de agentes y compilador multi-harness (.agents/agents/)
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Currently `@gripm/playbook` hardcodes 4 static role definitions exclusively for Claude Code (`.claude/agents/*.md` in `scripts/lib/harness-templates.mjs`), while Cursor (`.cursor/agents/`), GitHub Copilot (`.github/agents/*.agent.md`), and OpenCode (`.opencode/agents/`) do not receive native agent profiles. Furthermore, agent definitions are not modeled as composable units referencing Skills, Stack Packs, permissions, and isolation boundaries.
@@ -27,7 +27,7 @@ Currently `@gripm/playbook` hardcodes 4 static role definitions exclusively for 
 ---
 
 #### [PLAY-085] Catalogo modular de agentes especialistas listos para instanciar (playbook agent add)
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Teams adopting `@gripm/playbook` need ready-to-use specialist agents tailored to common engineering boundaries (security auditing, database/migrations, test engineering, UX review) without suffering the "all-or-nothing" bureaucratic bloat of frameworks like BMAD.
@@ -47,7 +47,7 @@ Teams adopting `@gripm/playbook` need ready-to-use specialist agents tailored to
 ---
 
 #### [PLAY-086] Scaffolding y validacion de agentes custom por proyecto (playbook agent create)
-- **Prioridad**: `low` | **Tipo**: `feature`
+- **Prioridad**: `p3` | **Tipo**: `feature`
 
 ### Problem Statement
 Real-world projects require domain-specific custom agents (e.g., billing reviewer, regulatory compliance checker, legacy module migrator) tied to their own `DOMAIN.md` and local rules. Today there is no scaffold CLI, schema validator, or cross-harness compilation path for user-authored agents.
@@ -66,10 +66,82 @@ Real-world projects require domain-specific custom agents (e.g., billing reviewe
 
 ---
 
+### 📋 Backlog / Draft (2)
+
+#### [PLAY-109] Fix interactive CLI hang after prompts in terminal.mjs (unpaused process.stdin)
+- **Prioridad**: `p1` | **Tipo**: `bug`
+
+### Bug Summary
+When running `playbook sync` (`scripts/sync-playbook.mjs`) interactively in a TTY (for example, `npm run playbook:sync` in `@gripm/board` when prompted to overwrite locally modified files), the script completes all file writes, updates `.gripm/playbook-lock.json`, and prints the final summary, but the Node.js process **never exits** and hangs indefinitely until manually killed (`SIGINT`/`SIGTERM`).
+
+### Root Cause
+In `scripts/lib/terminal.mjs` (`readLine()`, lines 55-72):
+- Attaching `process.stdin.on('data', onData)` implicitly switches `process.stdin` into flowing mode (`resume()`), which keeps an active referenced TTY handle in the Node.js event loop.
+- When `cleanup()` runs after receiving input or EOF, it only removes the listeners (`process.stdin.off('data', onData)` and `process.stdin.off('end', onEnd)`) without calling `process.stdin.pause()`.
+- Because `sync-playbook.mjs` (and any other interactive CLI flow using `promptConfirm`, `promptText`, `promptSelect`, or `promptMultiSelect`) sets `process.exitCode` and lets Node exit naturally instead of forcing `process.exit()`, the lingering resumed `stdin` handle prevents process termination.
+
+### Reproduction Steps
+1. In any consumer repo with at least one locally modified framework file (e.g., `/home/pabrodriguez/dev/gripm`), run `npm run playbook:sync` in a PTY/TTY.
+2. Answer all `Overwrite locally modified ...? [y/N]` prompts.
+3. Observe that the `Summary` block and `Files with local changes` notice print completely, yet the process remains alive indefinitely instead of returning to the shell (blocking chained commands like `npm run playbook:sync && npm run backlog:check`).
+
+### Expected Fix
+- Explicitly call `process.stdin.resume()` before attaching listeners in `readLine()` (if needed) and call `process.stdin.pause()` inside `cleanup()` in `scripts/lib/terminal.mjs`.
+- Verify all interactive prompt helpers (`promptText`, `promptConfirm`, `promptSelect`, `promptMultiSelect`) work sequentially across multiple prompts in the same process and allow the Node.js event loop to drain cleanly once the final prompt resolves.
+- Add a regression test verifying that a child process running interactive prompts exits cleanly without hanging after the final answer.
+
+**Criterios de Aceptación:**
+- [ ] #1 `readLine()` in `scripts/lib/terminal.mjs` pauses `process.stdin` in `cleanup()` after resolving data or EOF so no open stdin handle keeps the event loop alive.
+- [ ] #2 Sequential interactive prompts (2+ consecutive calls to `promptConfirm` / `promptText` / `promptSelect`) still read all answers reliably without dropping buffered lines or hanging.
+- [ ] #3 Running `node scripts/sync-playbook.mjs` interactively with prompts exits cleanly with the expected exit code (`0` or `1`) immediately after printing the summary.
+- [ ] #4 Automated regression test added covering clean process exit after interactive prompts, and full `npm test` + `npm run validate` pass with 0 errors.
+
+---
+
+#### [PLAY-110] Fix UX-021 false positive on global keyboard shortcuts near debounced setTimeout
+- **Prioridad**: `p2` | **Tipo**: `bug`
+
+### Bug Summary
+When upgrading `@gripm/board` to `@gripm/playbook@3.1.0`, `audit-ux-code.cjs` (`rules v2`) flags a false positive `UX-021` warning on `src/components/FilterBar.tsx:367`:
+```
+[UX-021] [canonical] src/components/FilterBar.tsx:367
+Global idle/inactivity listener misses mobile touchstart/scroll events.
+```
+`FilterBar.tsx` does **not** implement an idle or inactivity timer. It has two unrelated `useEffect` hooks near each other:
+1. A 150ms debounced search effect (`setTimeout` / `clearTimeout`, lines 375-382).
+2. A global keyboard shortcut listener (`window.addEventListener('keydown', ...)` for `Cmd+K` / `Ctrl+K` / `/` to focus the search input, lines 385+).
+
+### Root Cause
+In `scripts/ux-rules.json` (lines 480-520), rule `UX-021` matches any file where:
+- `lineRegex` matches `(window|document).addEventListener('keydown'|'pointerdown'|'mousedown'|'mousemove', ...)`, AND
+- `nearby` matches **any** single token from `["setTimeout", "clearTimeout", "resetTimer", "idle", "Idle", "inactivity", "Inactivity", "autoLock", "AutoLock", "lastActivity"]`, AND
+- `unlessNearby` does not contain `'touchstart'` or `'scroll'`.
+
+Because bare `setTimeout` / `clearTimeout` are in `nearby` with equal weight to `idle`/`inactivity`/`resetTimer`, any React component that has a debounced input or toast timeout within the nearby window of a global `keydown` shortcut (`Cmd+K`, `Escape`, arrow navigation) is misclassified as a mobile-unfriendly idle/inactivity listener.
+
+### Reproduction Steps
+1. Run `node scripts/audit-ux-code.cjs --profile all` against `@gripm/board` (`src/components/FilterBar.tsx`) or any component containing a debounced `setTimeout`/`clearTimeout` `useEffect` followed by a `window.addEventListener('keydown', ...)` shortcut handler.
+2. Observe `UX-021` reported on the `keydown` shortcut despite zero idle/inactivity semantics.
+
+### Expected Fix
+- Tighten `UX-021` in `scripts/ux-rules.json` (and/or its matcher in `scripts/audit-ux-code.cjs` if needed) so it still catches genuine global idle/inactivity/auto-lock timers (e.g., `idle`/`inactivity`/`autoLock`/`lastActivity`/`resetTimer` semantics, or multi-event pointer/mouse/keyboard activity arrays resetting a timer) without false-positiving on standalone global keyboard shortcuts (`keydown` checking `metaKey`/`ctrlKey`/`key`) near an unrelated `setTimeout` debounce.
+- Add unit tests in `tests/audit-ux.test.mjs` covering:
+  - True positive: genuine idle/inactivity timer with `pointerdown`/`mousemove`/`keydown` + `resetTimer`/`idle`/`inactivity` without `touchstart`/`scroll` still triggers `UX-021`.
+  - True negative: component with debounced `setTimeout`/`clearTimeout` + `window.addEventListener('keydown', ...)` shortcut (`Cmd+K` / `Escape`) does NOT trigger `UX-021`.
+- Once released in `@gripm/playbook`, remove the baselined false positive entry from `@gripm/board`'s `.gripm/audit-ux-baseline.json`.
+
+**Criterios de Aceptación:**
+- [ ] #1 `UX-021` no longer fires on components combining an unrelated `setTimeout`/`clearTimeout` debounce with a global `keydown` shortcut (`Cmd+K`, `Ctrl+K`, `Escape`, `/`), including `@gripm/board`'s `src/components/FilterBar.tsx`.
+- [ ] #2 `UX-021` continues to catch genuine global idle/inactivity/auto-lock timers missing `touchstart` and `scroll` listeners.
+- [ ] #3 Regression tests added in `tests/` for both the true positive (idle timer) and the false positive (`FilterBar`-style debounce + shortcut) cases.
+- [ ] #4 Full `npm test`, `npm run validate`, and `npm run audit:repo:strict` pass with 0 errors.
+
+---
+
 ### ✅ Done / Deployed (102)
 
 #### [PLAY-001] Anatomía de unidad en el motor de reglas: text, ownContent y scopeText
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Causa raíz de los defectos DEV-187 #1 y #2. `needsContent` se evaluaba contra `content`, el **archivo entero**, así que un solo `const Icon = () => null` en cualquier línea convertía a todos los botones del archivo en botones "icon-only". En `gripm` eso producía 127 hallazgos de UX-010 en 13 archivos, de los cuales ~101 son falsos positivos.
 
@@ -88,7 +160,7 @@ La causa no era el `lineMatches` sino `buildUnits`. El segmentador anterior cont
 ---
 
 #### [PLAY-002] UX-010: nombre visible como escape, y reporte de toda ocurrencia en vez de una por archivo
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Dos defectos reportados por el dev de `gripm` en el retro `2026-10-06-auditoria-real-code-level-ux-auditor`.
 
@@ -110,7 +182,7 @@ El defecto 2 era además la razón por la que el defecto 1 pasaba desapercibido 
 ---
 
 #### [PLAY-003] Baseline de observaciones aceptadas como capacidad genérica del auditor
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 El motor reportaba una ocurrencia por regla por archivo. Ese `break` era un parche para el ruido, y como parche era falso: ocultaba el 90% de las observaciones reales, y a la vez enmascaraba los falsos positivos porque cortaba el recorrido.
 
@@ -136,7 +208,7 @@ El baseline es genérico: cualquier proyecto con ruido cosmático acumulado lo n
 ---
 
 #### [PLAY-004] Retirar el bin agentic-team-playbook, residuo del renombre a gripm-playbook
-- **Prioridad**: `medium` | **Tipo**: `chore`
+- **Prioridad**: `p2` | **Tipo**: `chore`
 
 `DEV-179` renombró el proyecto a `gripm-playbook` y limpió README, `sync-playbook.mjs` y los badges. Se le olvidó `package.json`: el bin `agentic-team-playbook` siguió apuntando al sync, de modo que el nombre viejo seguía siendo invocable después de haber sido declarado muerto.
 
@@ -152,7 +224,7 @@ Es un residuo de bajo impacto pero con costo de mantenimiento real: mientras exi
 ---
 
 #### [PLAY-005] Punto de extensión del auditor: API pública, onlyFile y catálogo local por proyecto
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 El consumidor `gripm` bifurca `scripts/audit-ux-code.cjs` y su divergencia pasó de 302 a 779 líneas. La causa no es una decisión de `gripm`: **es que no hay forma de extender el auditor sin reescribirlo.**
 
@@ -184,7 +256,7 @@ Esto también products el problema de nombres que el consumidor ya sufrió: 5 de
 ---
 
 #### [PLAY-006] UX-010: el texto visible de un descendiente cuenta, y los custom controls entran en la firma
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Dos defectos residuales de `UX-010` reportados por el consumidor contra el tarball de `2.1.0` (`DEV-188`). Verificados y reproducidos acá antes de tocar nada.
 
@@ -213,7 +285,7 @@ se reportaba como botón icon-only sin nombre. Un control que le muestra "Guarda
 ---
 
 #### [PLAY-007] onlyFile debería enganchar el componente renderizado y no el nombre del archivo
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 `onlyFile` (PLAY-005) resuelve por **nombre de archivo**. Es lo que el consumidor necesitaba para expresar "`truncate` dentro de un diálogo", y funciona, pero la forma en que funciona es frágil:
 
@@ -238,7 +310,7 @@ La solución refinada y aprobada por el PO agrega la semántica declarativa `wit
 ---
 
 #### [PLAY-008] Exports map y verificacion del catalogo local en validate-repo
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 Dos huecos que aparecieron al publicar el punto de extension (PLAY-005).
 
@@ -265,7 +337,7 @@ Ademas, el error de colision actual dice "reserved canonical pattern" incluso cu
 ---
 
 #### [PLAY-009] La puerta de salida del motor debe separar findings canonicos de locales
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 `--strict` decide el codigo de salida sobre **todos** los hallazgos reportados. Con un catalogo local activo, un consumidor tiene tres clases de observacion mezcladas en un solo contador:
 
@@ -288,7 +360,7 @@ El baseline tiene el mismo problema, que es mas caro: la fingerprint es `regla|a
 ---
 
 #### [PLAY-010] Enviar una firma nueva exige un test que falle sin el fix
-- **Prioridad**: `high` | **Tipo**: `process`
+- **Prioridad**: `p1` | **Tipo**: `process`
 
 `PLAY-006` llegó al release con la capacidad rota, y la causa no fue una falta de revisión: **el test pasaba por la razón equivocada**.
 
@@ -314,7 +386,7 @@ La regla que sale de acá: **un caso de regresión para una capacidad nueva tien
 ---
 
 #### [PLAY-011] Sync local zero-network, smart orphan detection y State Machine canónica
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Mejorar el sincronizador `sync-playbook.mjs` y consolidar la taxonomía de la State Machine para permitir que cualquier proyecto consumidor (incluyendo repositorios hermanos en desarrollo local) sincronice sin fricción y sin falsos positivos:
 
@@ -332,7 +404,7 @@ Mejorar el sincronizador `sync-playbook.mjs` y consolidar la taxonomía de la St
 ---
 
 #### [PLAY-012] Aislamiento de agentes concurrentes mediante git worktree para prevenir colisiones de rama y working tree
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Cuando múltiples agentes de IA (o hilos paralelos) operan de forma concurrente sobre un mismo repositorio local en ramas distintas, el uso tradicional de `git checkout <branch>` dentro del mismo directorio de trabajo produce colisiones críticas:
 
@@ -362,7 +434,7 @@ Incorporar al Playbook (`.agents/rules/git-workflow.md`, `AGENTS.md` y `TEAM_PLA
 ---
 
 #### [PLAY-013] Reglas deterministas de linter anti-slop (Oxlint/AST) contra vicios de código y comentarios generados por IA
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Los agentes de IA tienden a incurrir en vicios repetitivos de codificación ("code slop") que degradan silenciosamente la integridad técnica de las aplicaciones TypeScript y JavaScript:
 
@@ -385,7 +457,7 @@ Inspirado en el enfoque determinista de `dmmulroy/anti-slop` y la higiene de `mi
 ---
 
 #### [PLAY-014] Filtro anti-slop en UI, copy y diseño: Purpose Test y erradicación de clichés estéticos de IA
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 El diseño y contenido generado por IA adolece de patrones cliché repetitivos ("UI slop") que le dan un aspecto genérico y carente de identidad propia:
 
@@ -407,7 +479,7 @@ Inspirado en los principios de filtro de `miqdadbadjuber/anti-slop`:
 ---
 
 #### [PLAY-015] Compuertas de certificación de QA ejecutables (gate runner) para erradicar la auto-certificación por simulación
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Uno de los mayores puntos de fricción y escepticismo en los marcos de trabajo para agentes de IA es la degradación de las reglas en "teatro cognitivo". Cuando un único agente asume la conversación:
 - La instrucción *"un desarrollador nunca se auto-certifica"* suele ser esquivada por el LLM simulando ser el "QA Auditor" en el mismo mensaje o turno de chat.
@@ -434,7 +506,7 @@ Sustituir la simulación de roles por **compuertas mecánicas ejecutables**:
 ---
 
 #### [PLAY-016] Estado 'blocked' con motivo obligatorio y gate de resolución de dependencias
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 En el flujo actual de entrega (`STATE_MACHINE.md`), cuando una tarea en desarrollo (`doing`) o planificada (`draft`) no puede avanzar debido a un impedimento externo (definición de producto pendiente, bloqueo de infraestructura, API de terceros rota o dependencia de otra tarea no liberada), no existe una forma normalizada de registrar el bloqueo:
 
@@ -467,7 +539,7 @@ En el flujo actual de entrega (`STATE_MACHINE.md`), cuando una tarea en desarrol
 ---
 
 #### [PLAY-017] Disciplina de ingeniería senior y diff mínimo (ponytail): erradicación de la sobre-ingeniería en Principal Engineer
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Los agentes de IA sufren de una tendencia compulsiva hacia la sobre-ingeniería especulativa ("code inflation"): cuando se les pide un cambio o corrección puntual, con frecuencia introducen adaptadores innecesarios, factories abstractas, helpers no solicitados e instalan dependencias de terceros para resolver operaciones que requieren apenas unas pocas líneas de código nativo. Esto incrementa el consumo de tokens, eleva los costos operativos y amplía el radio de impacto (*blast radius*) de posibles regresiones.
 
@@ -488,7 +560,7 @@ Inspirado en la filosofía de `DietrichGebert/ponytail` (*"The lazy senior dev: 
 ---
 
 #### [PLAY-018] Gate de refinamiento R1 interactivo (grill-me) y glosario ubicuo de dominio (DOMAIN.md) para especificaciones sin asunciones
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 El modo de fallo más crítico y destructivo al desarrollar con agentes de IA es la desalineación inicial: cuando el usuario plantea una necesidad, el agente con frecuencia asume silenciosamente requerimientos no especificados, proyecta soluciones sobre premisas falsas y comienza a programar código desconectado de la intención real del producto. Adicionalmente, la ausencia de un vocabulario formal compartido provoca que el agente responda con párrafos inflados y confusos donde un término preciso del negocio bastaría.
 
@@ -510,7 +582,7 @@ Inspirado en las skills de ingeniería de `mattpocock/skills` (Total TypeScript)
 ---
 
 #### [PLAY-019] Subagent-Driven Development (SDD): orquestación de subagentes en contexto fresco con TDD atómico paso a paso
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 Cuando un único hilo de conversación de IA intenta ejecutar un plan de implementación extenso, sufre inevitablemente de fatiga de contexto: olvida instrucciones tempranas, confunde estados, introduce regresiones silenciosas en tests que previamente pasaban y comienza a aplicar parches improvisados.
 
@@ -534,7 +606,7 @@ Inspirado en el modelo de *Subagent-Driven Development (SDD)* de `obra/superpowe
 ---
 
 #### [PLAY-020] El manifest y su fallback deben tener un unico origen de verdad
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 Al publicar `gate:qa` en 2.3.0, el gate se desarrollo y se documento en tres skills del nucleo, pero **no se registro en `.playbook-manifest.json`**. Como `planFiles()` arma el plan de instalacion desde `manifest.core`, un consumidor que corria `npx @gripm/playbook sync` recibia skills que le ordenaban correr `npm run gate:qa` en un repo donde ese comando no existia.
 
@@ -557,7 +629,7 @@ Corregido en 2.3.0 con dos checks nuevos (`checkDocsReferenceInstalledFiles` y `
 ---
 
 #### [PLAY-021] Purificacion del core agnostico a dominio y erradicacion de prefijos hardcodeados
-- **Prioridad**: `high` | **Tipo**: `tech_debt`
+- **Prioridad**: `p1` | **Tipo**: `tech_debt`
 
 Auditar y sanear exhaustivamente el framework `@gripm/playbook` para garantizar que sea 100% agnostico al producto, dominio de negocio y stack tecnologico del consumidor:
 1. Erradicar sesgos de dominio especificos (terminologia bancaria/financiera como balance negativo, pasivo, patrimonio, API de pagos o importes en ejemplos de invariantes y contratos).
@@ -573,7 +645,7 @@ Auditar y sanear exhaustivamente el framework `@gripm/playbook` para garantizar 
 ---
 
 #### [PLAY-022] Erradicacion de remanentes anti-em-dash y estandarizacion de guion simple
-- **Prioridad**: `medium` | **Tipo**: `tech_debt`
+- **Prioridad**: `p2` | **Tipo**: `tech_debt`
 
 Erradicacion integral de caracteres em-dash (—, U+2014) y en-dash (–, U+2013) en toda la documentacion, encabezados, plantillas, tablas y ejemplos de `@gripm/playbook`.
 El uso de guiones largos artificiales es un cliche de IA que degrada la artesanía del producto y rompe convenciones tipograficas sobrias en herramientas de ingenieria. Esta tarea estandariza el uso exclusivo del guion simple estandar `-` con espacios (` - `).
@@ -587,7 +659,7 @@ El uso de guiones largos artificiales es un cliche de IA que degrada la artesan�
 ---
 
 #### [PLAY-023] Protocolo de Peer Discovery dinamico y Handshake sincronico inter-agente
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Institucionalizar el Protocolo Autonomo de Coordinacion Inter-Agente (IACP) en `@gripm/playbook` para eliminar el riesgo de colisiones en el working tree compartido y evitar que el usuario deba actuar como intermediario o pasamanos de IDs de conversacion:
 1. **Single Source of Truth en Backlog:** El ítem de tarea es el unico lease del sistema. Al transicionar a `status: doing`, el agente estampa atómicamente en el frontmatter YAML `claimed_by: "<provider>:<session_or_agent_id>"` (ej. `antigravity:<id>`, `cursor:<id>`, `claude-code:<id>`, `human:<id>`) y `worktree: "main"` (o la ruta a su worktree).
@@ -606,7 +678,7 @@ Institucionalizar el Protocolo Autonomo de Coordinacion Inter-Agente (IACP) en `
 ---
 
 #### [PLAY-024] Modularizacion estricta, arquitectura previa y limite de 1000 lineas por archivo
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Establecer en el core agnóstico de `@gripm/playbook` las reglas universales de modularización y arquitectura previa para garantizar soluciones robustas, escalables y mantenibles, eliminando de raíz los archivos monolíticos gigantes (God Files / God Objects) que concentran múltiples responsabilidades y actúan como punto único de falla (SPoF) en las aplicaciones:
 
@@ -626,7 +698,7 @@ Establecer en el core agnóstico de `@gripm/playbook` las reglas universales de 
 ---
 
 #### [PLAY-025] Compuerta mecanica de presupuesto de archivo y visibilidad de limites modulares (check-loc)
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Materializar de forma ejecutable y automatizada la regla de modularidad introducida en PLAY-024 mediante un script de inspeccion de presupuesto de lineas de codigo (`scripts/check-loc.mjs`):
 
@@ -648,7 +720,7 @@ Materializar de forma ejecutable y automatizada la regla de modularidad introduc
 ---
 
 #### [PLAY-026] Refactorizacion modular de scripts del core bajo umbral preventivo de 500 LOC (scripts/lib)
-- **Prioridad**: `high` | **Tipo**: `refactor`
+- **Prioridad**: `p1` | **Tipo**: `refactor`
 
 Descomponer los tres scripts principales del repositorio (`scripts/gate-qa.mjs`, `scripts/sync-playbook.mjs` y `scripts/validate-repo.mjs`) que superaban el umbral de aviso preventivo (500 LOC) extrayendo submodulos de alta cohesion en `scripts/lib/` y garantizando 100% de compatibilidad hacia atras en el CLI y API programatica:
 
@@ -672,7 +744,7 @@ Descomponer los tres scripts principales del repositorio (`scripts/gate-qa.mjs`,
 ---
 
 #### [PLAY-027] Expansion del motor de auditoria UX con firmas canonicas UX-014 y UX-015
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Ampliar el catalogo canonico de reglas de auditoria estatica de UX (`scripts/ux-rules.json`) de 13 a 15 firmas y sincronizar la documentacion en `.agents/skills/code-level-ux-auditor/SKILL.md`:
 
@@ -688,7 +760,7 @@ Ampliar el catalogo canonico de reglas de auditoria estatica de UX (`scripts/ux-
 ---
 
 #### [PLAY-028] Compuerta mecanica anti-auto-certificacion y resolucion de actor en gate-qa
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Blindar mecanicamente la separacion de contextos entre desarrollo (`doing` -> `review`) y certificacion QA (`review` -> `ready`) en `scripts/gate-qa.mjs`:
 
@@ -705,7 +777,7 @@ Blindar mecanicamente la separacion de contextos entre desarrollo (`doing` -> `r
 ---
 
 #### [PLAY-029] Editorial Refactoring and Technical English Standardization for Core and Skills
-- **Prioridad**: `high` | **Tipo**: `refactor`
+- **Prioridad**: `p1` | **Tipo**: `refactor`
 
 Complete editorial refactoring of gripm-playbook core to eliminate language mixing (Spanglish), replace informal prompt-engineering buzzwords with industry-standard terminology, and clean unparametrized template leftovers.
 
@@ -720,7 +792,7 @@ Complete editorial refactoring of gripm-playbook core to eliminate language mixi
 ---
 
 #### [PLAY-030] Zero-Friction Onboarding CLI and Multi-Harness Adapters (Cursor, Claude Code, Antigravity)
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Implementar un onboarding sin friccion (`npx @gripm/playbook init`) con adaptadores nativos para los tres harnesses que el framework ya declara soportar (Antigravity, Cursor, Claude Code). Es el item que ejecuta los pasos 2 y 3 del plan original de "golden repo" y cierra el ultimo pendiente del paso 1.
 
@@ -739,7 +811,7 @@ Historial: creada el 2026-10-20 por una sesion que se interrumpio por cuota, sin
 ---
 
 #### [PLAY-031] Diagrama del loop de entrega en el primer fold del README (sin vhs)
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 El valor central del framework (dev tilda ACs -> QA ciego certifica -> item en `ready`) no es visible en un solo vistazo en el README: un lector tiene que leer varios documentos para entender el loop de entrega. Este item agrega un diagrama ASCII estático en el primer fold que muestra el ciclo de vida de un backlog item desde `draft` hasta `done`, destacando el gate ciego de QA como paso crítico entre `review` y `ready`. No depende de herramienta alguna (vhs/ffmpeg/gif no están disponibles en la máquina), solo diagramado ASCII.
 
@@ -755,7 +827,7 @@ El valor central del framework (dev tilda ACs -> QA ciego certifica -> item en `
 ---
 
 #### [PLAY-032] Mencion breve de gripm Board como complemento en el README
-- **Prioridad**: `medium` | **Tipo**: `improvement`
+- **Prioridad**: `p2` | **Tipo**: `improvement`
 
 El README no menciona `gripm` en ninguna linea. Quien aterriza aqui no tiene por que saber que existe un board visual que lee el mismo backlog. Se agrega **una sola linea** de mencion, como complemento opcional.
 
@@ -769,7 +841,7 @@ El README no menciona `gripm` en ninguna linea. Quien aterriza aqui no tiene por
 ---
 
 #### [PLAY-034] La instruccion `npm run gate:qa` falla para el consumidor (el alias npm no esta instalado)
-- **Prioridad**: `medium` | **Tipo**: `bug`
+- **Prioridad**: `p2` | **Tipo**: `bug`
 
 Los archivos de instrucciones que el consumidor recibe le ordenan correr `npm run gate:qa <ID>`, pero ese comando no existe en su repo. El alias npm `gate:qa` vive en `package.json`, y `package.json` **no esta en `manifest.core`**, por lo que `sync` nunca lo instala en el repo del consumidor.
 
@@ -798,7 +870,7 @@ Este defecto quedo fuera de PLAY-029 (alcance editorial) y de PLAY-030 (alcance 
 ---
 
 #### [PLAY-035] Higiene residual del CHANGELOG: entradas en espanol y referencia literal de em-dash
-- **Prioridad**: `low` | **Tipo**: `improvement`
+- **Prioridad**: `p3` | **Tipo**: `improvement`
 
 La revision de `dev` tras el commit `2b56029` ("eradicate em-dash from live files, english 2.6.0 entries") dejo dos residuos verificables en `CHANGELOG.md`, ambos fuera del alcance de ese commit pero inconsistentes con el estandar que el propio repo declara:
 
@@ -820,7 +892,7 @@ El file es la fuente de la que salen las notas de release publicadas (ver PLAY-0
 ---
 
 #### [PLAY-037] Portabilidad de paquete: CLI unificado, resolucion dinamica de raiz y desacople de piramide para proyectos consumidores
-- **Prioridad**: `high` | **Tipo**: `improvement`
+- **Prioridad**: `p1` | **Tipo**: `improvement`
 
 `@gripm/playbook` no puede utilizarse como paquete en proyectos consumidores por acoplamientos internos a rutas relativas fijas y llamadas de red forzadas:
 
@@ -845,7 +917,7 @@ Este item implementa el Modelo Hibrido: el consumidor puede optar por usar `@gri
 ---
 
 #### [PLAY-038] El trigger de aislamiento es demasiado estrecho: GIT_RULES no cubre un arbol sucio sin lease
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 `scripts/lib/adapters.mjs:39-47` define `GIT_RULES`, el set de cinco reglas de git que el init inyecta en todo consumidor. Dos de ellas forman un par incompleto:
 
@@ -872,7 +944,7 @@ La condicion actual tampoco detecta la situacion real de colision. `claimed_by` 
 ---
 
 #### [PLAY-040] El gate escribe la transicion de estado sin regenerar el consolidado y el commit siguiente se rechaza
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 `scripts/gate-qa.mjs` escribe `status` en disco en dos transiciones: T1 (`submit`, doing a review) y T2 (review a ready), ambas via `mutateTaskFrontmatter`. **Ninguna de las dos regenera `BACKLOG.md`.**
 
@@ -904,7 +976,7 @@ El punto ciego es estructural. El gate escribe un archivo y no conoce el consoli
 ---
 
 #### [PLAY-041] Zero-Clutter architecture: confinamiento de metadata en .gripm/, erradicacion de scripts/ en consumidor y auto-poda de huérfanos
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Hoy `@gripm/playbook` invade la raíz del repositorio consumidor y el directorio `scripts/`:
 1. **Contaminación de raíz:** Planta archivos sueltos como `.playbook-lock.json`, `.uxaudit.json`, `audit-ux-baseline.json`, `.locignore` y `.playbook-backups/`.
@@ -930,7 +1002,7 @@ Hoy `@gripm/playbook` invade la raíz del repositorio consumidor y el directorio
 ---
 
 #### [PLAY-042] Resolver contradicciones y bugs criticos en skills de stacks y auditoria
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Existen contradicciones directas entre los skills de stacks y las reglas deterministas del core, ademas de un script fantasma que causa fallos inmediatos:
 1. `mobile-ux-design/SKILL.md` prescribe `pb-20` / `pb-24` para contenedores desplazables con barras inferiores fijas, cuando la regla `UX-006` en `scripts/ux-rules.json` penaliza explicitamente `pb-20` y `pb-24` como WARNING y exige `pb-32` + `safe-area-inset-bottom`.
@@ -947,7 +1019,7 @@ Existen contradicciones directas entre los skills de stacks y las reglas determi
 ---
 
 #### [PLAY-043] Purga de project bleed y acoplamiento residual en stack packs de react y mobile
-- **Prioridad**: `high` | **Tipo**: `chore`
+- **Prioridad**: `p1` | **Tipo**: `chore`
 
 Los stack packs (`.agents/stacks/react`, `.agents/stacks/mobile`) presentan fuga de contexto y acoplamiento ("project bleed") procedente de una aplicacion SaaS anterior sin sanitizar:
 - `forms-rhf-zod/SKILL.md` hace referencia a una skill inexistente `i18next-namespaces`, asume rutas fijas `src/locales/es.json` e importa helpers (`formatThousandsInput`, `parseThousandsInput`) desde `@/lib/utils` sin proveer su definicion.
@@ -966,7 +1038,7 @@ Es necesario sanitizar estos skills para que provean patrones canonicos autocont
 ---
 
 #### [PLAY-044] Unificacion de formato de tareas y reduccion de duplicacion DRY en documentacion troncal
-- **Prioridad**: `medium` | **Tipo**: `refactor`
+- **Prioridad**: `p2` | **Tipo**: `refactor`
 
 Existen dos problemas de coherencia y sobrecarga de contexto en la documentacion troncal del framework:
 1. En `pm-orchestrator/SKILL.md` (lineas 33-37) y `STATE_MACHINE.md` (lineas 46-50), los ejemplos de refinamiento muestran un formato plano markdown (`### [BACKLOG-001] ... - **Status:** draft`), mientras que `gate-qa.mjs` y `BACKLOG.md` operan obligatoriamente con archivos individuales en `backlog/tasks/*.md` que llevan YAML frontmatter (`id`, `status`, `dependencies`, etc.) y bloques `<!-- AC:BEGIN -->`. Esto confunde a los modelos cuando generan nuevas tareas.
@@ -981,7 +1053,7 @@ Existen dos problemas de coherencia y sobrecarga de contexto en la documentacion
 ---
 
 #### [PLAY-045] Enforcement mecanico de presupuesto de archivo y reglas anti-slop en gate-qa
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 Las skills `principal-engineer` y `qa-auditor` declaran reglas estrictas que hoy descansan unicamente en la inspeccion humana o semantica del subagente, sin respaldo mecanico en `scripts/gate-qa.mjs`:
 1. `PYRAMID_STEPS` en `gate-qa.mjs` no incluye la ejecucion de `check-loc.mjs` ni define formalmente si el exceso de lineas (>= 1000 LOC) bloquea la certificacion o emite un aviso segun la soberania del PO.
@@ -998,7 +1070,7 @@ Integrar estas verificaciones mecanicas en el ciclo de promocion robustece la ga
 ---
 
 #### [PLAY-046] Protocolo de systematic debugging y root cause tracing en principal-engineer
-- **Prioridad**: `medium` | **Tipo**: `enhancement`
+- **Prioridad**: `p2` | **Tipo**: `enhancement`
 
 Actualmente, `principal-engineer/SKILL.md` define excelentes lineamientos de arquitectura, tipado e invariantes, pero carece de un protocolo sistematico de diagnostico y resolucion de defectos ("Systematic Debugging"). 
 Los modelos de lenguaje ante un bug complejo tienden a "adivinar", alterando componentes o envolviendo codigo en condicionales defensivos sin haber aislado la causa raiz, lo que degrada la base de codigo con parches de sintomas.
@@ -1017,7 +1089,7 @@ Inspirado en los estandares de la industria (como los protocolos de `obra/superp
 ---
 
 #### [PLAY-047] Regla de git commits en ingles y guardrail mecanico commit-msg
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 Para garantizar un historial de control de versiones estándar y exportable a escala internacional:
 1. Las directivas de Git en `.agents/rules/git-workflow.md` y `AGENTS.md` deben establecer explícitamente que los mensajes de commit, nombres de ramas (`feat/...`, `fix/...`), tags y PRs deben ser 100% en inglés imperativo bajo Conventional Commits. Aunque el ticket en el backlog o la interacción con el usuario sea en español, el agente tiene la obligación de traducir el título y descripción al commitear.
@@ -1033,7 +1105,7 @@ Para garantizar un historial de control de versiones estándar y exportable a es
 ---
 
 #### [PLAY-048] Invariante Anti-Dev-Production-Deploy y protocolo de Release Deployment
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Al auditar los deployments de Vercel en Gripm Board (dogfooding), se detectó que los despliegues históricos de Producción figuraban con `branch: dev`.
 La causa raíz es una contradicción metodológica no resuelta en el Playbook:
@@ -1057,7 +1129,7 @@ Alcance:
 ---
 
 #### [PLAY-049] Consolidación de pipeline de release y eliminación de workflow redundante
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Durante el ciclo de release de v2.7.0, se evidenció una colisión entre dos modelos de despliegue coexistentes en el repositorio:
 1. `.github/workflows/ci.yml` automatiza el release completo desde `main` (pruebas, npm publish con provenance, creación de tag anotado y GitHub Release oficial).
@@ -1082,7 +1154,7 @@ Alcance:
 ---
 
 #### [PLAY-050] Reestructuracion del README bajo piramide invertida y progressive disclosure
-- **Prioridad**: `high` | **Tipo**: `chore`
+- **Prioridad**: `p1` | **Tipo**: `chore`
 
 El README.md actual supera las 500 lineas y acumula cinco responsabilidades incompatibles en un unico archivo: pagina de aterrizaje, tutorial de inicio, especificacion profunda de arquitectura, catalogo de referencia de CLI/APIs y guia de contribucion interna del repositorio.
 
@@ -1106,7 +1178,7 @@ Alcance:
 ---
 
 #### [PLAY-051] Modularizacion de playbook init y sync: seleccion granular de roles, scripts y plantillas con presets rapidos
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Actualmente `playbook init` (`scripts/init.mjs`) y `playbook sync` (`scripts/sync-playbook.mjs`) operan bajo un modelo 'todo o nada':
 1. Inyectan silenciosamente 5 scripts en `package.json` del proyecto consumidor sin preguntar al usuario si los desea ni cuales prefiere.
@@ -1134,7 +1206,7 @@ Bajo la vision de Gripm Suite y el principio de '100% ofrecido, 0% impuesto', es
 ---
 
 #### [PLAY-052] Motor Canonico de Diagnostico de Codigo, Anti-Slop y Gobernanza de Salud de Repositorio
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Épica paraguas para establecer en @gripm/playbook el motor canónico de diagnóstico estático, anti-slop y gobernanza de salud de repositorios para desarrollo con agentes de IA.
 
@@ -1151,7 +1223,7 @@ Históricamente, Playbook distribuía reglas individuales como check-loc.mjs y a
 ---
 
 #### [PLAY-053] Motor estatico canonico audit-engine.mjs, tests de unidad e inclusion en manifiesto
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Establecer scripts/audit-engine.mjs en @gripm/playbook como la fuente canónica de análisis estático del framework.
 
@@ -1172,7 +1244,7 @@ El motor inspecciona el árbol de código sin dependencias externas (usando node
 ---
 
 #### [PLAY-054] Integracion de compuerta mecanica de salud en gate-qa.mjs y binarios
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 Integrar el motor de auditoría de código como guardrail mecánico dentro de scripts/gate-qa.mjs.
 
@@ -1190,7 +1262,7 @@ Actualmente gate-qa.mjs verifica tests, criterios de aceptación y frontmatter Y
 ---
 
 #### [PLAY-055] Protocolo de diagnostico inicial de repositorio en skills principal-engineer y pm-orchestrator
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 Actualizar las directivas de las skills de agentes en @gripm/playbook (.agents/skills/) para incorporar la cultura de diagnóstico estático preventivo.
 
@@ -1208,7 +1280,7 @@ Cualquier agente que adopte los roles del Playbook debe:
 ---
 
 #### [PLAY-056] Sinergia opcional con gripm board y exportacion modular en selection.mjs e init.mjs
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 Integrar el nuevo script audit:repo en el sistema modular de selección de scripts de @gripm/playbook (PLAY-051).
 
@@ -1226,7 +1298,7 @@ Garantizar:
 ---
 
 #### [PLAY-057] Erradicacion definitiva de copia de scripts en consumidores y comandos CLI agnosticos en skills
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 ### Problem Statement
 A pesar de la arquitectura Zero-Clutter introducida en `PLAY-041`, persiste un defecto estructural en `scripts/sync-playbook.mjs` al calcular `isConsumerPackage`: cuando un repositorio consumidor ejecuta `playbook sync` contra el repositorio remoto de GitHub o mediante `--source <dir>`, `shouldDefaultToLocalBundle` resulta `false` y el sincronizador **vuelve a copiar los 19 scripts internos del framework (`scripts/*.mjs`, `scripts/lib/*.mjs`, `scripts/audit-ux-code.cjs`, `scripts/ux-rules.json`) dentro de la carpeta `scripts/` del consumidor**, generando archivos duplicados y código muerto que no le pertenecen al proyecto.
@@ -1251,7 +1323,7 @@ Adicionalmente, las skills canónicas (`.agents/skills/*/SKILL.md`, `.agents/TEA
 ---
 
 #### [PLAY-058] Modularidad total en init y sync: gobernanza opcional, presets de rigor y modo manual
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 El flujo actual de `playbook init` y `playbook sync` (`PLAY-051`) permite elegir skills de `.agents/skills/` y plantillas de `docs/`, pero sigue imponiendo de forma rígida:
@@ -1279,7 +1351,7 @@ El flujo actual de `playbook init` y `playbook sync` (`PLAY-051`) permite elegir
 ---
 
 #### [PLAY-059] Descomposicion modular de scripts/audit-ux-code.cjs bajo el techo de 1000 LOC
-- **Prioridad**: `high` | **Tipo**: `refactor`
+- **Prioridad**: `p1` | **Tipo**: `refactor`
 
 ### Problem Statement
 El repositorio `@gripm/playbook` establece como regla innegociable que ningún archivo de código fuente debe alcanzar o superar las 1000 líneas de código (`check-loc.mjs`). Sin embargo, `scripts/audit-ux-code.cjs` cuenta actualmente con **1.441 líneas**, concentrando en un único archivo monolítico el CLI parser, el cargador de catálogos y baselines, el motor heurístico de unidades JSX/AST y el formateador de reportes.
@@ -1304,7 +1376,7 @@ Para predicar con el ejemplo y mantener un Health Score de **100/100** con `chec
 ---
 
 #### [PLAY-060] Evitar que gate-qa adopte .agents globales como raiz de proyecto
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 Al ejecutar `gate-qa` con una ruta de tarea temporal, la resolucion de raiz puede ascender hasta el perfil del usuario e interpretar su `.agents/` global como raiz del proyecto. `checkStructuralHealth` entonces inspecciona archivos ajenos al repositorio, supera el limite de salida de `spawnSync` (`ENOBUFS`) y hace fallar pruebas e2e.
 
@@ -1326,7 +1398,7 @@ Al ejecutar `gate-qa` con una ruta de tarea temporal, la resolucion de raiz pued
 ---
 
 #### [PLAY-061] Alinear el gate estructural con strict y los cambios de la tarea
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 ### Problem Statement
 El gate de QA bloquea la certificación de tareas por violaciones de LOC y supresiones preexistentes en cualquier parte del repositorio, incluso en modo normal y cuando esos hallazgos no guardan relación con el diff de la tarea. Esto contradice la pirámide, que define LOC como advertencia fuera de `--strict`, y hace que cambios sin regresiones queden atrapados por deuda heredada.
@@ -1355,7 +1427,7 @@ El gate de QA bloquea la certificación de tareas por violaciones de LOC y supre
 ---
 
 #### [PLAY-062] Add VS Code Copilot, OpenCode, and no-harness support to init
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1380,7 +1452,7 @@ Playbook init currently offers adapters only for Antigravity, Cursor, and Claude
 ---
 
 #### [PLAY-063] Skill canónica release-management y protocolo formal de entrega en Playbook
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 El flujo ágil de entrega en Playbook define formalmente: `draft` ➔ `doing` ➔ `review` ➔ `ready` ➔ `Release Management` ➔ `done`. Sin embargo, Playbook cuenta con skills para PM, UX, Dev y QA, pero carecía de una skill canónica para `release-management`. Esto provocó que proyectos consumidores (como DOM) crearan skills ad-hoc o que Gripm dispersara sus reglas en AGENTS.md.
@@ -1410,7 +1482,7 @@ El flujo ágil de entrega en Playbook define formalmente: `draft` ➔ `doing` �
 ---
 
 #### [PLAY-064] Utilidad agnóstica de extracción de release notes y plantilla CI de release idempotente
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Los workflows de CI/CD de proyectos que usan Playbook suelen sufrir de fragilidad en la fase de release: scripts inline de bash/node para extraer notas, acoplamiento donde un fallo en GitHub Release impide reintentos, y falta de marcadores `--latest`.
@@ -1439,7 +1511,7 @@ Los workflows de CI/CD de proyectos que usan Playbook suelen sufrir de fragilida
 ---
 
 #### [PLAY-065] Reglas estáticas UX-016 y UX-017 de diálogos bloqueantes y backdrop-blur en modales
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Los desarrolladores y agentes de IA introducen patrones problemáticos en interfaces web y móviles que degradan la experiencia de usuario o quiebran la composición de GPU:
@@ -1465,7 +1537,7 @@ Los desarrolladores y agentes de IA introducen patrones problemáticos en interf
 ---
 
 #### [PLAY-066] Compuerta preventiva de presupuesto de archivo LOC en gate-qa submit T1
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Actualmente, `scripts/gate-qa.mjs` en la transición T1 (`submit`, `doing` ➔ `review`) solo verifica frontmatter básico y ACs completos. Los archivos fuente monolíticos (>= 1.000 LOC) o que superan la zona de advertencia de modularidad solo se evalúan en la certificación final T2 (`gate-qa` review ➔ ready). Esto permite que el desarrollador o agente promueva código con deuda modular crítica a `review`, obligando a rechazarlo tardíamente en QA en lugar de frenarlo preventivamente en el submit.
@@ -1491,7 +1563,7 @@ Actualmente, `scripts/gate-qa.mjs` en la transición T1 (`submit`, `doing` ➔ `
 ---
 
 #### [PLAY-067] Ajustes conceptuales en skills foco virtual keyboard y empty array invariant
-- **Prioridad**: `medium` | **Tipo**: `enhancement`
+- **Prioridad**: `p2` | **Tipo**: `enhancement`
 
 ### Problem Statement
 Tres lecciones críticas aprendidas en producción real en arquitecturas móviles y offline-first requieren formalizarse en las skills canónicas del Playbook:
@@ -1518,7 +1590,7 @@ Tres lecciones críticas aprendidas en producción real en arquitecturas móvile
 ---
 
 #### [PLAY-068] Guia de adopcion anti-bloat y arquitectura de progressive disclosure en 4 capas
-- **Prioridad**: `medium` | **Tipo**: `enhancement`
+- **Prioridad**: `p2` | **Tipo**: `enhancement`
 
 ### Problem Statement
 Los proyectos que adoptan el Playbook tienden a engordar progresivamente su archivo raíz de instrucciones (`CLAUDE.md` / `AGENTS.md`) con decenas de micro-guardarraíles cada vez que surge un bug o post-mortem. Esto provoca context window bloat, degrada la atención de los modelos y diluye los invariantes principales.
@@ -1540,7 +1612,7 @@ Es necesario documentar formalmente la **Arquitectura en 4 Capas de Conocimiento
 ---
 
 #### [PLAY-069] Capa de integracion headless y guardarrail anti-hanging en qa-auditor
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Durante la ejecución de tareas por agentes autónomos y subagentes en entornos de terminal CLI o CI:
@@ -1577,7 +1649,7 @@ Durante la ejecución de tareas por agentes autónomos y subagentes en entornos 
 ---
 
 #### [PLAY-070] Reglas estaticas UX-018 UX-019 y UX-020 contra oclusion movil y trampas de stacking context
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v2.11.0
 
 ### Problem Statement
@@ -1606,7 +1678,7 @@ Auditorias reales de produccion en DOM movil detectaron tres puntos ciegos estru
 ---
 
 #### [PLAY-071] Verificador fisico de hit-testing movil assertPhysicallyClickable y foco seguro en Bottom Sheets
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v2.11.0
 
 ### Problem Statement
@@ -1634,7 +1706,7 @@ La auditoria de produccion en DOM movil revelo dos fallos que escapan tanto a li
 ---
 
 #### [PLAY-072] Matriz de alcanzabilidad de acciones criticas desde BottomNav en arquitectura de informacion movil
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v2.11.0
 
 ### Problem Statement
@@ -1660,7 +1732,7 @@ El playbook actual audita componentes aislados (tamano de toque, contraste, esta
 ---
 
 #### [PLAY-073] Unificacion de integridad de backlog y manejo acotado de IDs duplicados historicos en gate-qa
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v2.11.0
 
 ### Problem Statement
@@ -1688,7 +1760,7 @@ En auditorias reales de entrega se detecto una desalineacion critica entre los v
 ---
 
 #### [PLAY-074] Estructura raiz skills compatible con skills-sh y npx skills add
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1712,7 +1784,7 @@ Marketplaces and CLI package managers like `skills.sh` (`vercel-labs/skills`), `
 ---
 
 #### [PLAY-075] Desacople de skills core para ejecucion Standalone sin requerir backlog-tasks ni gripm-board
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1736,7 +1808,7 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
 ---
 
 #### [PLAY-076] Purga de sesgos de dogfooding personal y modularizacion de audit-ux en perfiles
-- **Prioridad**: `high` | **Tipo**: `refactor`
+- **Prioridad**: `p1` | **Tipo**: `refactor`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1760,7 +1832,7 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
 ---
 
 #### [PLAY-077] Expansion de Stack Packs de alta demanda en el mercado
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1787,7 +1859,7 @@ Currently, `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-desig
 ---
 
 #### [PLAY-078] Niveles de adopcion progresiva en init y AGENTS-md lite standard y strict
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1813,7 +1885,7 @@ First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harne
 ---
 
 #### [PLAY-079] Abstraccion agnostica de sub-agentes y adaptadores nativos multi-harness
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1835,7 +1907,7 @@ First-time users running `npx @gripm/playbook init` get an `AGENTS.md` and harne
 ---
 
 #### [PLAY-080] Suite de comandos slash accionables y manifiesto de Plugin para Claude Code
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1863,7 +1935,7 @@ Leading repositories like `phuryn/pm-skills` and `obra/superpowers` drive daily 
 ---
 
 #### [PLAY-081] Kits de Product Discovery y Arquitectura en pm-orchestrator y market-researcher
-- **Prioridad**: `medium` | **Tipo**: `enhancement`
+- **Prioridad**: `p2` | **Tipo**: `enhancement`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1884,7 +1956,7 @@ Compared to `phuryn/pm-skills`, our `pm-orchestrator` and `market-researcher` sk
 ---
 
 #### [PLAY-082] Empaquetado portable de audit-ux audit-repo y check-loc para ejecucion desde skills-sh
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1904,7 +1976,7 @@ Gripm Playbook's strongest differentiator over pure-prompt repositories (`gentle
 ---
 
 #### [PLAY-083] Publicacion de llms-txt y optimizacion de metadatos para skills-sh y LinklyAI
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -1927,7 +1999,7 @@ AI agent directories and ranking engines (`LinklyAI/best-skills` Worth-Installin
 ---
 
 #### [PLAY-087] Paridad de version entre package.json, manifiestos y lockfile de sincronizacion
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 ### Problem Statement
 When `@gripm/playbook@2.11.0` was released (commit `2f016b1`), `package.json` and `CHANGELOG.md` were bumped to `2.11.0` while `.playbook-manifest.json` remained at `"2.10.0"`. Because `writeLockFile()` in `scripts/lib/sync-classifier.mjs` persists `manifest.version`, consumer projects executing `sync` recorded `"version": "2.10.0"` in `.gripm/playbook-lock.json` despite running `@gripm/playbook@2.11.0`.
@@ -1954,7 +2026,7 @@ When `@gripm/playbook@2.11.0` was released (commit `2f016b1`), `package.json` an
 ---
 
 #### [PLAY-088] Eliminar falsos positivos en UX-016 (metodos .prompt) y UX-010 (expresiones miembro en hijos)
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 
 ### Problem Statement
 Two static UX audit false positives surfaced in real consumer usage of `@gripm/playbook@2.11.0`:
@@ -1985,7 +2057,7 @@ Two static UX audit false positives surfaced in real consumer usage of `@gripm/p
 ---
 
 #### [PLAY-089] Entidad propia de commit release(vX.Y.Z), Brief Go/No-Go con Rollback Plan y commit de release puro
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits instead of having their own first-class `release` commit entity. In addition, the release protocol in `.agents/skills/release-management/SKILL.md` does not require a pre-cut Go / No-Go Brief declaring a Rollback Plan and explicit Point of No Return, nor does it mechanically/canonically prohibit mixing application code into the release commit (which prevents cleanly reverting features/fixes independently from version/changelog cuts).
@@ -2016,7 +2088,7 @@ Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits inst
 ---
 
 #### [PLAY-090] Guardarraíl mecanico done <-> releasedAt en inspeccion de backlog y gates
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 `STATE_MACHINE.md` and `release-management` prohibit marking tasks `done` without an actual production release (`releasedAt`), yet `inspectTask()` in `scripts/lib/task-inspection.mjs`, `scripts/gate-review-items.mjs`, and `scripts/lib/diff-verify.mjs` do not mechanically enforce `done` <-> `releasedAt` consistency. As a result, agents can manually edit task frontmatter to `status: done` and skip `ready` and formal release reconciliation.
@@ -2047,7 +2119,7 @@ Releases currently rely on generic `chore(release): prepare vX.Y.Z` commits inst
 ---
 
 #### [PLAY-091] Blindaje de zonas criticas: updaters puros, StrictMode, upgrade path y regla de 2 strikes
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Real-world production regressions highlighted three critical engineering and QA blind spots missing from Playbook skills and stack packs:
@@ -2084,7 +2156,7 @@ Real-world production regressions highlighted three critical engineering and QA 
 ---
 
 #### [PLAY-092] Endurecer stack PWA (pwa-assets-audit): URL invariante de manifest, id, splash Android 12+ y maskable
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 `.agents/stacks/pwa/skills/pwa-assets-audit/SKILL.md` and `scripts/validate-manifest.mjs` currently perform only basic JSON/file existence checks and omit real-world Android WebAPK and Android 12+ splash-screen requirements: cache-busted manifest URLs (`?v=hash`) or missing `"id": "/"` break Android WebAPK updates, inconsistent `maskable` icon scale factors cause icon cropping/zoom jumps, transparent or mismatched `maskable` icon backgrounds break Android 12+ splash screens, and icon changes require circular-mask visual inspection before committing.
@@ -2118,7 +2190,7 @@ Real-world production regressions highlighted three critical engineering and QA 
 ---
 
 #### [PLAY-093] Configuracion global de timeout para gates y comandos con anti-hanging guardrail
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 `DEFAULT_STEP_TIMEOUT_MS` in `scripts/lib/pyramid.mjs` defaults to `120` seconds (`2 * 60 * 1000`). While `gate-qa.mjs` and `diff-verify.mjs` accept a `--timeout <seconds>` CLI flag, other entrypoints (such as `gate-review-items.mjs` and `playbook` CLI wrappers) do not expose or forward `--timeout`, and there is no persistent project-level or environment-level configuration so consumers with larger test/build suites must pass `--timeout` manually on every run or see gates fail at 120s.
@@ -2153,7 +2225,7 @@ Real-world production regressions highlighted three critical engineering and QA 
 ---
 
 #### [PLAY-094] Inner-loop targeted tests, single outer-loop gate, Coverage Ratchet e Inspect Setup First
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Real-world adoption of `@gripm/playbook` in a scaled repository (171 test files, 1,107 test cases) exposed three testing scalability and hygiene gaps across `qa-auditor` and `principal-engineer`:
@@ -2188,7 +2260,7 @@ Real-world adoption of `@gripm/playbook` in a scaled repository (171 test files,
 ---
 
 #### [PLAY-095] Agentes nativos de Antigravity (Main Agent y Custom Subagents) con limites mecanicos de herramientas
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.1.0
 
 ### Problem Statement
@@ -2231,7 +2303,7 @@ In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent
 ---
 
 #### [PLAY-096] Empaquetado y validacion del plugin nativo de Antigravity para @gripm/playbook (.antigravity-plugin)
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 - **Sprint / Milestone**: v3.1.0
 
 ### Problem Statement
@@ -2277,7 +2349,7 @@ In `scripts/lib/adapters.mjs`, Antigravity currently generates zero native agent
 ---
 
 #### [PLAY-097] Hooks de ciclo de vida cross-platform opt-in (hooks.json) y preparacion de Antigravity Marketplace
-- **Prioridad**: `low` | **Tipo**: `feature`
+- **Prioridad**: `p3` | **Tipo**: `feature`
 
 ### Problem Statement
 Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`), which can mechanically enforce safety gates (such as prompting `force_ask` before `git push` or `deploy:prod`). However, hooks execute synchronously in the agent loop and run via `cmd /c` on Windows (`sh -c` on Unix), so premature or heavy hooks risk latency, false positives in unrelated repos, and cross-platform breakage.
@@ -2307,7 +2379,7 @@ Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`
 ---
 
 #### [PLAY-098] Codigos de error canonicos (GATE-XXX y SLOP-XXX), salida JSON y comando playbook explain
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 Al auditar herramientas de compilacion de especificaciones para agentes (feedback de comunidad sobre SpecForge explain), destaca una ventaja ergonomica clara para LLMs: cuando una transicion o invariante falla, devolver un codigo determinista estable (ej. GATE-002) mas un comando de explicacion puntual consume muchos menos tokens y evita ambiguedades frente a mensajes libres en prosa. Hoy audit-ux ya cuenta con UX-001..UX-020, pero gate-qa.mjs, task-inspection.mjs y anti-slop.mjs aun devuelven strings descriptivos sin codigos canonicos ni salida JSON estructurada.
@@ -2332,7 +2404,7 @@ Al auditar herramientas de compilacion de especificaciones para agentes (feedbac
 ---
 
 #### [PLAY-099] Detector headless de Spec-to-Code Drift entre documentacion viva (ADRs, reglas, tareas) y arbol de codigo
-- **Prioridad**: `medium` | **Tipo**: `feature`
+- **Prioridad**: `p2` | **Tipo**: `feature`
 
 ### Problem Statement
 El dolor principal reportado por usuarios de agentes que migran a compiladores de especificaciones (como SpecForge Core) es el Spec-to-Code Drift: los archivos Markdown de arquitectura, ADRs, reglas de dominio y tareas citan rutas, scripts o modulos que luego se renombran o eliminan en el codigo sin que ningun chequeo avise. Incluso en Gripm exigimos en docs/adr/README.md que toda ruta o comportamiento citado siga siendo cierto en el codigo, pero hoy esa invariante depende de disciplina humana.
@@ -2356,7 +2428,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ---
 
 #### [PLAY-100] Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2404,7 +2476,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ---
 
 #### [PLAY-101] Corregir schema de agentes nativos Antigravity, validacion no circular y bypass en hook PreToolUse
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2430,7 +2502,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ---
 
 #### [PLAY-102] Corregir falsos verdes en gate diff --base, check-loc sobre archivos, actor --by= y rutas con espacios
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2456,7 +2528,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ---
 
 #### [PLAY-103] Estandarizar comandos zero-install npx -y @gripm/playbook y resolver enlaces rotos en skills mirror
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2479,7 +2551,7 @@ El dolor principal reportado por usuarios de agentes que migran a compiladores d
 ---
 
 #### [PLAY-104] Corregir parser JSX, excluidos glob y validacion de catalogo local en audit-ux
-- **Prioridad**: `high` | **Tipo**: `bug`
+- **Prioridad**: `p1` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2504,7 +2576,7 @@ Four pre-existing defects in production (`origin/main` v2.11.0) affect the stati
 ---
 
 #### [PLAY-105] Saneamiento de init, sync, templates CI, terminal y adaptadores multi-harness
-- **Prioridad**: `medium` | **Tipo**: `bug`
+- **Prioridad**: `p2` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2531,7 +2603,7 @@ Four pre-existing defects in production (`origin/main` v2.11.0) affect the stati
 ---
 
 #### [PLAY-106] Endurecimiento de CI, validate-repo, .locignore, CONTRIBUTING y cierre canonico de release v3.0.0
-- **Prioridad**: `medium` | **Tipo**: `chore`
+- **Prioridad**: `p2` | **Tipo**: `chore`
 - **Sprint / Milestone**: v3.0.0
 
 ### Problem Statement
@@ -2556,7 +2628,7 @@ Four pre-existing defects in production (`origin/main` v2.11.0) affect the stati
 ---
 
 #### [PLAY-107] Hardening Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Post-mortem / /learn retrospective across 7 rapid releases (v0.20.0 -> v0.24.2, 85 commits, 24 fixes) in a production PWA using @gripm/playbook@3.0.0 surfaced four recurring framework-level failure patterns not yet addressed in v3.0.0 (which already covers pure state updaters, StrictMode resilience, upgrade-path testing, 2-strikes rule, UX-018..020, release(vX.Y.Z), and PLAY-049 Anti-Premature-Tagging):
@@ -2583,7 +2655,7 @@ Framework-agnostic improvements only (zero project-specific symbols or domain ru
 ---
 
 #### [PLAY-108] Release Management v2 - Post-Deploy Reconciliation, Release Audit Gate & Config Hooks
-- **Prioridad**: `high` | **Tipo**: `feature`
+- **Prioridad**: `p1` | **Tipo**: `feature`
 
 ### Problem Statement
 Real-world adoption of `@gripm/playbook` v3.0.0 (including dogfooding in `gripm-playbook` itself, where 29 tasks shipped in `v3.0.0` remained in `status: ready`) exposed six friction points in `release-management`:
@@ -2614,7 +2686,7 @@ Real-world adoption of `@gripm/playbook` v3.0.0 (including dogfooding in `gripm-
 ### 📦 Archivadas / Descartadas (3)
 
 #### [PLAY-033] Localizacion formal en espanol (docs/es/)
-- **Prioridad**: `low` | **Tipo**: `feature`
+- **Prioridad**: `p3` | **Tipo**: `feature`
 
 PLAY-029 dejo todo el core en ingles tecnico, y el plan original de "golden repo" lo dejo explicito: si se quiere soporte en espanol, debe existir como localizacion formal en `docs/es/`, nunca mezclado en el mismo archivo. Eso no se hizo y tampoco se registro. Queda como item exploratorio porque es una decision de producto, no una tarea de implementacion.
 
@@ -2628,7 +2700,7 @@ Contexto que la vuelve real: el backlog de este repo y `docs/BACKLOG.md` se escr
 ---
 
 #### [PLAY-036] Resincronizar titulos y cuerpos de releases de GitHub con la norma de guion y el CHANGELOG en ingles
-- **Prioridad**: `low` | **Tipo**: `decision`
+- **Prioridad**: `p3` | **Tipo**: `decision`
 
 La revision de `dev` tras la v2.6.0 verifico que lo publicado en GitHub diverge del CHANGELOG ya corregido:
 
@@ -2647,7 +2719,7 @@ Los releases de GitHub son artefactos publicados e inmutables por convencion; co
 ---
 
 #### [PLAY-039] El adaptador de Cursor declara como canonico un archivo que no existe: .agents/rules/git-workflow.md
-- **Prioridad**: `medium` | **Tipo**: `bug`
+- **Prioridad**: `p2` | **Tipo**: `bug`
 
 `scripts/lib/adapters.mjs:118-130` define `renderCursorGitRule()`, que genera para el consumidor un archivo de reglas de Cursor con este cuerpo:
 
