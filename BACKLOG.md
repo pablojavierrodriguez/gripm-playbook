@@ -1,5 +1,5 @@
 # Backlog: @gripm/playbook
-> Consolidado generado el 2026-12-20 por gripm
+> Consolidado generado el 2026-12-21 por gripm
 
 ## Resumen de Estados
 
@@ -66,114 +66,7 @@ Real-world projects require domain-specific custom agents (e.g., billing reviewe
 
 ---
 
-### 🚀 Ready for Deploy (4)
-
-#### [PLAY-098] Codigos de error canonicos (GATE-XXX y SLOP-XXX), salida JSON y comando playbook explain
-- **Prioridad**: `medium` | **Tipo**: `feature`
-
-### Problem Statement
-Al auditar herramientas de compilacion de especificaciones para agentes (feedback de comunidad sobre SpecForge explain), destaca una ventaja ergonomica clara para LLMs: cuando una transicion o invariante falla, devolver un codigo determinista estable (ej. GATE-002) mas un comando de explicacion puntual consume muchos menos tokens y evita ambiguedades frente a mensajes libres en prosa. Hoy audit-ux ya cuenta con UX-001..UX-020, pero gate-qa.mjs, task-inspection.mjs y anti-slop.mjs aun devuelven strings descriptivos sin codigos canonicos ni salida JSON estructurada.
-
-### Exploratory Scope & Architecture Sketch
-- **Catalogo Canonico de Codigos:** Tipificar las violaciones de maquina de estados e higiene de diff:
-  - `GATE-001`: estado actual invalido para la transicion solicitada.
-  - `GATE-002`: violacion de anti-self-certification (`claimed_by` coincide con actor certificador).
-  - `GATE-003`: criterios de aceptacion sin tildar o bloque AC malformado.
-  - `GATE-004`: dependencias declaradas inexistentes o fuera de `ready`/`done`.
-  - `GATE-005`: inconsistencia `done` sin `releasedAt` o `blocked`/`dismissed` sin razon.
-  - `SLOP-001..N`: evasiones de tipos (`as unknown as`), supresiones de linter o violaciones de presupuesto LOC en modo estricto.
-- **Explicabilidad bajo Demanda (`playbook explain <CODE>`):** Comando liviano sin red que devuelve causa raiz, ejemplo de fallo y remediacion exacta para agentes y humanos, mas soporte `--format json` en `playbook gate` y `playbook verify`.
-- **Nota:** Registrado en `ideas` pendiente de refinamiento Gate R1 y alineacion con el gatekeeper de `gripm-mcp` en `@gripm/board`.
-
-**Criterios de Aceptación:**
-- [x] #1 Todas las fallas de gate-qa.mjs, task-inspection.mjs y anti-slop.mjs emiten un codigo canonico estable e inmutable (ej. GATE-001..GATE-010, SLOP-001..SLOP-005) tanto en salida humana como en modo --format json.
-- [x] #2 El CLI expone npx @gripm/playbook explain <CODE> (y --list-codes) devolviendo la regla violada, el invariante de STATE_MACHINE asociado y los pasos exactos de remediacion en menos de 20 lineas.
-- [x] #3 validate-repo.mjs verifica mecanicamente que no existan codigos duplicados ni reglas huerfanas entre el catalogo de codigos y la documentacion de qa-auditor.
-- [x] #4 La suite npm run check:all pasa con codigo 0 incluyendo tests unitarios para salida JSON y playbook explain.
-
----
-
-#### [PLAY-099] Detector headless de Spec-to-Code Drift entre documentacion viva (ADRs, reglas, tareas) y arbol de codigo
-- **Prioridad**: `medium` | **Tipo**: `feature`
-
-### Problem Statement
-El dolor principal reportado por usuarios de agentes que migran a compiladores de especificaciones (como SpecForge Core) es el Spec-to-Code Drift: los archivos Markdown de arquitectura, ADRs, reglas de dominio y tareas citan rutas, scripts o modulos que luego se renombran o eliminan en el codigo sin que ningun chequeo avise. Incluso en Gripm exigimos en docs/adr/README.md que toda ruta o comportamiento citado siga siendo cierto en el codigo, pero hoy esa invariante depende de disciplina humana.
-
-### Exploratory Scope & Architecture Sketch
-- **Detector Zero-DSL de Drift en `audit-engine.mjs` (`playbook audit-repo`):**
-  - Escanear documentos vivos del repositorio (`docs/adr/*.md` en estado vigente, `docs/ARCHITECTURE.md`, `.agents/rules/*.md`, `DOMAIN.md` y tareas activas en `doing` / `review`) y contrastarlos contra hechos reales extraidos del arbol de codigo:
-    1. Rutas relativas de archivos y directorios existentes en disco.
-    2. Scripts invocados (`npm run <script>`) contra `package.json`.
-    3. Exportaciones o simbolos principales opcionales cuando se referencian explicitamente.
-- **Contraste Opcional de Alcance en `gate-qa`:** Si una tarea declara `files` / `touches` en su frontmatter YAML, contrastar al certificar (`review -> ready`) si el `git diff` omitio los modulos declarados o toco zonas fuera de alcance sin actualizar la especificacion.
-- **Integracion Downstream con `@gripm/board`:** Al integrarse en `audit-engine.mjs`, `gripm_get_repo_health` hereda automaticamente la telemetria de drift para agentes y Cockpit Web.
-- **Nota:** Registrado en `ideas` pendiente de Gate R1 y articulado con la estrategia liviana de grafos de conocimiento en Gripm.
-
-**Criterios de Aceptación:**
-- [x] #1 audit-engine.mjs (playbook audit-repo) detecta referencias rotas en documentacion viva (ADRs, ARCHITECTURE.md, .agents/rules/*.md, DOMAIN.md y tareas activas en doing/review) hacia rutas de archivos o scripts de package.json inexistentes, emitiendo diagnosticos tipificados sin requerir ningun DSL externo.
-- [x] #2 Se soporta opcionalmente en el frontmatter de tareas declarar rutas esperadas (scope / files) para que gate-qa contraste de forma consultiva o estricta la deriva entre el alcance especificado y el git diff real.
-- [x] #3 El diagnostico de drift se expone en formato legible y --format json para consumo directo desde gripm_get_repo_health en @gripm/board.
-- [x] #4 Tests headless cubren enlaces rotos, scripts renombrados, falsos positivos en bloques de ejemplo y npm run check:all pasa con codigo 0.
-
----
-
-#### [PLAY-107] Hardening Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates
-- **Prioridad**: `high` | **Tipo**: `feature`
-
-### Problem Statement
-Post-mortem / /learn retrospective across 7 rapid releases (v0.20.0 -> v0.24.2, 85 commits, 24 fixes) in a production PWA using @gripm/playbook@3.0.0 surfaced four recurring framework-level failure patterns not yet addressed in v3.0.0 (which already covers pure state updaters, StrictMode resilience, upgrade-path testing, 2-strikes rule, UX-018..020, release(vX.Y.Z), and PLAY-049 Anti-Premature-Tagging):
-1. New calculation modes or visibility flags wired to primary screens but missed in secondary charts/reports ("feature leakage").
-2. Full-screen overlays blocked by Radix document.body { pointer-events: none } or lazy/Suspense mount gaps, and mobile inactivity timers missing touchstart/scroll listeners.
-3. Sub-project gates (e.g. typecheck:functions, typecheck:e2e, check:sql) skipped during primary app verification.
-4. New persisted fields silently dropped in export/backup/restore round-trips or missed on hard reset/purge.
-
-### Bounded Scope (v2 - aligned with PLAY-049)
-Framework-agnostic improvements only (zero project-specific symbols or domain rules):
-- Harden UX-018 and add UX-021 in scripts/ux-rules.json + .agents/skills/code-level-ux-auditor/SKILL.md (+ fixtures/tests and rule count updates in README.md, llms.txt, qa-auditor/SKILL.md).
-- Add Cross-Cutting Mode/Flag Propagation Checklist (Section 9.3) and Export / Backup / Purge Round-Trip Invariant (Sections 2 & 3) in .agents/skills/principal-engineer/SKILL.md.
-- Extend Verification Pyramid (Steps 1 & 2) for secondary package.json gates and Radix portal headless overlay test in .agents/skills/qa-auditor/SKILL.md.
-- Retain PLAY-049 Anti-Premature-Tagging Rule without modifying templates/ci-release-template.yml.
-- Sync root skills/ mirror and validate with full Verification Pyramid + clean-context QA audit.
-
-**Criterios de Aceptación:**
-- [x] #1 UX-018 in scripts/ux-rules.json and .agents/skills/code-level-ux-auditor/SKILL.md is hardened to document createPortal(..., document.body), pointer-events-auto against Radix document.body pointer-events: none, and synchronous import for full-screen lock/security overlays without breaking existing rule ID/title compatibility.
-- [x] #2 UX-021 (Mobile idle/activity listeners missing touchstart/scroll) is added to scripts/ux-rules.json (profile web-core, severity WARNING) and documented in .agents/skills/code-level-ux-auditor/SKILL.md, with updated rule counts (21 rules, UX-001..UX-021) across SKILL.md, qa-auditor/SKILL.md, README.md, and llms.txt, plus positive and false-positive regression tests in tests/audit-ux.test.mjs and tests/fixtures/react-app/.
-- [x] #3 .agents/skills/principal-engineer/SKILL.md documents the Cross-Cutting Mode/Flag Propagation Checklist in Section 9.3 and the Export / Backup / Purge Round-Trip Invariant in Sections 2 and 3.
-- [x] #4 .agents/skills/qa-auditor/SKILL.md extends the Verification Pyramid (Steps 1 & 2) to include secondary typecheck/schema gates defined in package.json when sub-project files are touched, and requires a Radix/Dialog portal headless test in Step 2 asserting document.body portal mounting and clickability while document.body.style.pointerEvents = 'none'.
-- [x] #5 Root skills/ mirror is synced via npm run skills:sync (100% parity), zero em/en-dashes introduced, and npm run check:all exits 0.
-
----
-
-#### [PLAY-108] Release Management v2 - Post-Deploy Reconciliation, Release Audit Gate & Config Hooks
-- **Prioridad**: `high` | **Tipo**: `feature`
-
-### Problem Statement
-Real-world adoption of `@gripm/playbook` v3.0.0 (including dogfooding in `gripm-playbook` itself, where 29 tasks shipped in `v3.0.0` remained in `status: ready`) exposed six friction points in `release-management`:
-1. Unresolved tension between `Pure Release Commit Invariant` and `Anti-State-Lie`: Phase 4 listed backlog reconciliation inside `release(vX.Y.Z)`, while Phase 6 prohibited marking `done` before physical deploy, leaving reconciliation as an orphaned post-deploy action with no canonical commit.
-2. No mechanical post-deploy audit (`playbook release audit`) to verify `Production ⊆ done`, `Anti-State-Lie` (`done` requires `releasedAt`), version parity (`package.json` vs latest tag vs release notes), and editorial hygiene.
-3. Multiple release notes files treated as equivalent without declaring a project-chosen Single Source of Truth.
-4. Hardcoded repository paths and commands (`backlog/releases.json`, `npm run backlog:sync`, `scripts/extract-release-notes.mjs`) instead of `.gripm/config.json` `release` hooks with graceful auto-detection.
-5. Vague GitHub Release instructions without concrete Local (`gh`) and CI adapters or stdout piping (`--stdout`, `--title-only`, `--check`) to avoid temporary files.
-6. Six coupled phases obscuring the physical Pre-Deploy vs Post-Deploy boundary.
-
-### Bounded Scope
-- Add `scripts/lib/release-config.mjs` to load optional `.gripm/config.json` `release` hooks, resolve the canonical `notesSource` (single file or per-version `docs/releases/vX.Y.Z.md`), and validate editorial hygiene (Anti-Em-Dash and internal tracking IDs).
-- Add `scripts/release-audit.mjs` wired to `playbook release audit` (`--repo`, `--tag`, `--base`, `--source`, `--strict`, `--json`) checking `REL-001` (version parity), `REL-002` (`done` without `releasedAt`), `REL-003` (`Production ⊆ done` drift via exact commit ID matching + timestamp warning), `REL-004` (em/en-dash), and `REL-005`/`REL-006` (internal IDs).
-- Enhance `scripts/extract-release-notes.mjs` with `.gripm/config.json` `release.notesSource` support, per-version directory/file resolution, `--repo`, `--stdout`, `--title-only`, and `--check`.
-- Wire `playbook release audit` and `playbook release extract` in `scripts/lib/cli-router.mjs`, update `.playbook-manifest.json`, `scripts/sync-playbook.mjs` (`FALLBACK_CORE_FILES`), and `package.json`.
-- Refactor `.agents/skills/release-management/SKILL.md` into a two-stage Pre-Deploy / Post-Deploy operational flow with canonical post-deploy reconciliation commit (`docs(backlog): reconcile vX.Y.Z`), Single Source of Truth guidance, `.gripm/config.json` hooks, and concrete Local/CI GitHub Release adapters; sync `skills/` mirror and Antigravity plugin.
-- Add unit and integration tests covering `release-audit` and enhanced `extract-release-notes`.
-
-**Criterios de Aceptación:**
-- [x] #1 `scripts/lib/release-config.mjs` loads optional `.gripm/config.json` `release` settings (`notesSource`, `syncCommand`, `backlogSyncCommand`, `reconcileCommand`, `baseBranch`, `internalIdPattern`), resolves single-file and per-version (`docs/releases/vX.Y.Z.md`) sources with graceful auto-detection, and provides editorial hygiene validation.
-- [x] #2 `scripts/release-audit.mjs` is wired as `playbook release audit` (and `release-audit` bin) supporting `--repo`, `--tag`, `--base`, `--source`, `--strict`, and `--json`, checking `REL-001` (version parity), `REL-002` (`done` without `releasedAt`), `REL-003` (`ready` tasks referenced in tagged commits on `main` as ERROR and older `ready` tasks as WARN / `--strict` ERROR), `REL-004` (em/en-dash), and `REL-005`/`REL-006` (internal tracking IDs).
-- [x] #3 `scripts/extract-release-notes.mjs` honors `.gripm/config.json` `release.notesSource` and per-version release files, and supports `--repo`, `--stdout`, `--title-only`, and `--check` without leaving temporary files on disk when streaming to stdout.
-- [x] #4 `.agents/skills/release-management/SKILL.md` is refactored into a clear two-stage Pre-Deploy (`dev -> main`) and Post-Deploy (after confirming production) flow with canonical post-deploy reconciliation commit (`docs(backlog): reconcile vX.Y.Z`), Single Source of Truth declaration, `.gripm/config.json` `release` hooks with auto-detection, and concrete Local (`gh`) + CI GitHub Release adapters; root `skills/` mirror and `.playbook-manifest.json` / `FALLBACK_CORE_FILES` are 100% synced.
-- [x] #5 Unit and integration tests in `tests/release-audit.test.mjs` and `tests/extract-release-notes.test.mjs` pass, `node scripts/release-audit.mjs` exits 0 on `gripm-playbook`, and `npm run check:all` exits 0 with zero em/en-dash violations.
-
----
-
-### ✅ Done / Deployed (98)
+### ✅ Done / Deployed (102)
 
 #### [PLAY-001] Anatomía de unidad en el motor de reglas: text, ownContent y scopeText
 - **Prioridad**: `high` | **Tipo**: `bug`
@@ -2413,6 +2306,55 @@ Antigravity plugins support synchronous lifecycle hooks via root `hooks.json` (`
 
 ---
 
+#### [PLAY-098] Codigos de error canonicos (GATE-XXX y SLOP-XXX), salida JSON y comando playbook explain
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Al auditar herramientas de compilacion de especificaciones para agentes (feedback de comunidad sobre SpecForge explain), destaca una ventaja ergonomica clara para LLMs: cuando una transicion o invariante falla, devolver un codigo determinista estable (ej. GATE-002) mas un comando de explicacion puntual consume muchos menos tokens y evita ambiguedades frente a mensajes libres en prosa. Hoy audit-ux ya cuenta con UX-001..UX-020, pero gate-qa.mjs, task-inspection.mjs y anti-slop.mjs aun devuelven strings descriptivos sin codigos canonicos ni salida JSON estructurada.
+
+### Exploratory Scope & Architecture Sketch
+- **Catalogo Canonico de Codigos:** Tipificar las violaciones de maquina de estados e higiene de diff:
+  - `GATE-001`: estado actual invalido para la transicion solicitada.
+  - `GATE-002`: violacion de anti-self-certification (`claimed_by` coincide con actor certificador).
+  - `GATE-003`: criterios de aceptacion sin tildar o bloque AC malformado.
+  - `GATE-004`: dependencias declaradas inexistentes o fuera de `ready`/`done`.
+  - `GATE-005`: inconsistencia `done` sin `releasedAt` o `blocked`/`dismissed` sin razon.
+  - `SLOP-001..N`: evasiones de tipos (`as unknown as`), supresiones de linter o violaciones de presupuesto LOC en modo estricto.
+- **Explicabilidad bajo Demanda (`playbook explain <CODE>`):** Comando liviano sin red que devuelve causa raiz, ejemplo de fallo y remediacion exacta para agentes y humanos, mas soporte `--format json` en `playbook gate` y `playbook verify`.
+- **Nota:** Registrado en `ideas` pendiente de refinamiento Gate R1 y alineacion con el gatekeeper de `gripm-mcp` en `@gripm/board`.
+
+**Criterios de Aceptación:**
+- [x] #1 Todas las fallas de gate-qa.mjs, task-inspection.mjs y anti-slop.mjs emiten un codigo canonico estable e inmutable (ej. GATE-001..GATE-010, SLOP-001..SLOP-005) tanto en salida humana como en modo --format json.
+- [x] #2 El CLI expone npx @gripm/playbook explain <CODE> (y --list-codes) devolviendo la regla violada, el invariante de STATE_MACHINE asociado y los pasos exactos de remediacion en menos de 20 lineas.
+- [x] #3 validate-repo.mjs verifica mecanicamente que no existan codigos duplicados ni reglas huerfanas entre el catalogo de codigos y la documentacion de qa-auditor.
+- [x] #4 La suite npm run check:all pasa con codigo 0 incluyendo tests unitarios para salida JSON y playbook explain.
+
+---
+
+#### [PLAY-099] Detector headless de Spec-to-Code Drift entre documentacion viva (ADRs, reglas, tareas) y arbol de codigo
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+El dolor principal reportado por usuarios de agentes que migran a compiladores de especificaciones (como SpecForge Core) es el Spec-to-Code Drift: los archivos Markdown de arquitectura, ADRs, reglas de dominio y tareas citan rutas, scripts o modulos que luego se renombran o eliminan en el codigo sin que ningun chequeo avise. Incluso en Gripm exigimos en docs/adr/README.md que toda ruta o comportamiento citado siga siendo cierto en el codigo, pero hoy esa invariante depende de disciplina humana.
+
+### Exploratory Scope & Architecture Sketch
+- **Detector Zero-DSL de Drift en `audit-engine.mjs` (`playbook audit-repo`):**
+  - Escanear documentos vivos del repositorio (`docs/adr/*.md` en estado vigente, `docs/ARCHITECTURE.md`, `.agents/rules/*.md`, `DOMAIN.md` y tareas activas en `doing` / `review`) y contrastarlos contra hechos reales extraidos del arbol de codigo:
+    1. Rutas relativas de archivos y directorios existentes en disco.
+    2. Scripts invocados (`npm run <script>`) contra `package.json`.
+    3. Exportaciones o simbolos principales opcionales cuando se referencian explicitamente.
+- **Contraste Opcional de Alcance en `gate-qa`:** Si una tarea declara `files` / `touches` en su frontmatter YAML, contrastar al certificar (`review -> ready`) si el `git diff` omitio los modulos declarados o toco zonas fuera de alcance sin actualizar la especificacion.
+- **Integracion Downstream con `@gripm/board`:** Al integrarse en `audit-engine.mjs`, `gripm_get_repo_health` hereda automaticamente la telemetria de drift para agentes y Cockpit Web.
+- **Nota:** Registrado en `ideas` pendiente de Gate R1 y articulado con la estrategia liviana de grafos de conocimiento en Gripm.
+
+**Criterios de Aceptación:**
+- [x] #1 audit-engine.mjs (playbook audit-repo) detecta referencias rotas en documentacion viva (ADRs, ARCHITECTURE.md, .agents/rules/*.md, DOMAIN.md y tareas activas en doing/review) hacia rutas de archivos o scripts de package.json inexistentes, emitiendo diagnosticos tipificados sin requerir ningun DSL externo.
+- [x] #2 Se soporta opcionalmente en el frontmatter de tareas declarar rutas esperadas (scope / files) para que gate-qa contraste de forma consultiva o estricta la deriva entre el alcance especificado y el git diff real.
+- [x] #3 El diagnostico de drift se expone en formato legible y --format json para consumo directo desde gripm_get_repo_health en @gripm/board.
+- [x] #4 Tests headless cubren enlaces rotos, scripts renombrados, falsos positivos en bloques de ejemplo y npm run check:all pasa con codigo 0.
+
+---
+
 #### [PLAY-100] Eliminar duplicacion de rules/AGENTS.md en plugin Antigravity y aislar cache npm en tests
 - **Prioridad**: `high` | **Tipo**: `bug`
 - **Sprint / Milestone**: v3.0.0
@@ -2610,6 +2552,62 @@ Four pre-existing defects in production (`origin/main` v2.11.0) affect the stati
 - [x] #3 `.github/workflows/ci.yml` runs `npm run check:loc:strict` and `npm run audit:repo:strict` in `quality`, and uses `node scripts/extract-release-notes.mjs` in `publish`.
 - [x] #4 `CONTRIBUTING.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, and `BACKLOG.md` are updated to reflect `v3.0.0`, `docs/adr/README.md`, and `PLAY-101..106` with zero em/en-dashes.
 - [x] #5 Full Verification Pyramid (`npm run check:all`, `npm run plugin:sync -- --check`, `npm run gate:review`, `npm run check:loc:strict`, `npm run audit:repo:strict`, `npm pack --dry-run`) exits 0.
+
+---
+
+#### [PLAY-107] Hardening Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Post-mortem / /learn retrospective across 7 rapid releases (v0.20.0 -> v0.24.2, 85 commits, 24 fixes) in a production PWA using @gripm/playbook@3.0.0 surfaced four recurring framework-level failure patterns not yet addressed in v3.0.0 (which already covers pure state updaters, StrictMode resilience, upgrade-path testing, 2-strikes rule, UX-018..020, release(vX.Y.Z), and PLAY-049 Anti-Premature-Tagging):
+1. New calculation modes or visibility flags wired to primary screens but missed in secondary charts/reports ("feature leakage").
+2. Full-screen overlays blocked by Radix document.body { pointer-events: none } or lazy/Suspense mount gaps, and mobile inactivity timers missing touchstart/scroll listeners.
+3. Sub-project gates (e.g. typecheck:functions, typecheck:e2e, check:sql) skipped during primary app verification.
+4. New persisted fields silently dropped in export/backup/restore round-trips or missed on hard reset/purge.
+
+### Bounded Scope (v2 - aligned with PLAY-049)
+Framework-agnostic improvements only (zero project-specific symbols or domain rules):
+- Harden UX-018 and add UX-021 in scripts/ux-rules.json + .agents/skills/code-level-ux-auditor/SKILL.md (+ fixtures/tests and rule count updates in README.md, llms.txt, qa-auditor/SKILL.md).
+- Add Cross-Cutting Mode/Flag Propagation Checklist (Section 9.3) and Export / Backup / Purge Round-Trip Invariant (Sections 2 & 3) in .agents/skills/principal-engineer/SKILL.md.
+- Extend Verification Pyramid (Steps 1 & 2) for secondary package.json gates and Radix portal headless overlay test in .agents/skills/qa-auditor/SKILL.md.
+- Retain PLAY-049 Anti-Premature-Tagging Rule without modifying templates/ci-release-template.yml.
+- Sync root skills/ mirror and validate with full Verification Pyramid + clean-context QA audit.
+
+**Criterios de Aceptación:**
+- [x] #1 UX-018 in scripts/ux-rules.json and .agents/skills/code-level-ux-auditor/SKILL.md is hardened to document createPortal(..., document.body), pointer-events-auto against Radix document.body pointer-events: none, and synchronous import for full-screen lock/security overlays without breaking existing rule ID/title compatibility.
+- [x] #2 UX-021 (Mobile idle/activity listeners missing touchstart/scroll) is added to scripts/ux-rules.json (profile web-core, severity WARNING) and documented in .agents/skills/code-level-ux-auditor/SKILL.md, with updated rule counts (21 rules, UX-001..UX-021) across SKILL.md, qa-auditor/SKILL.md, README.md, and llms.txt, plus positive and false-positive regression tests in tests/audit-ux.test.mjs and tests/fixtures/react-app/.
+- [x] #3 .agents/skills/principal-engineer/SKILL.md documents the Cross-Cutting Mode/Flag Propagation Checklist in Section 9.3 and the Export / Backup / Purge Round-Trip Invariant in Sections 2 and 3.
+- [x] #4 .agents/skills/qa-auditor/SKILL.md extends the Verification Pyramid (Steps 1 & 2) to include secondary typecheck/schema gates defined in package.json when sub-project files are touched, and requires a Radix/Dialog portal headless test in Step 2 asserting document.body portal mounting and clickability while document.body.style.pointerEvents = 'none'.
+- [x] #5 Root skills/ mirror is synced via npm run skills:sync (100% parity), zero em/en-dashes introduced, and npm run check:all exits 0.
+
+---
+
+#### [PLAY-108] Release Management v2 - Post-Deploy Reconciliation, Release Audit Gate & Config Hooks
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Real-world adoption of `@gripm/playbook` v3.0.0 (including dogfooding in `gripm-playbook` itself, where 29 tasks shipped in `v3.0.0` remained in `status: ready`) exposed six friction points in `release-management`:
+1. Unresolved tension between `Pure Release Commit Invariant` and `Anti-State-Lie`: Phase 4 listed backlog reconciliation inside `release(vX.Y.Z)`, while Phase 6 prohibited marking `done` before physical deploy, leaving reconciliation as an orphaned post-deploy action with no canonical commit.
+2. No mechanical post-deploy audit (`playbook release audit`) to verify `Production ⊆ done`, `Anti-State-Lie` (`done` requires `releasedAt`), version parity (`package.json` vs latest tag vs release notes), and editorial hygiene.
+3. Multiple release notes files treated as equivalent without declaring a project-chosen Single Source of Truth.
+4. Hardcoded repository paths and commands (`backlog/releases.json`, `npm run backlog:sync`, `scripts/extract-release-notes.mjs`) instead of `.gripm/config.json` `release` hooks with graceful auto-detection.
+5. Vague GitHub Release instructions without concrete Local (`gh`) and CI adapters or stdout piping (`--stdout`, `--title-only`, `--check`) to avoid temporary files.
+6. Six coupled phases obscuring the physical Pre-Deploy vs Post-Deploy boundary.
+
+### Bounded Scope
+- Add `scripts/lib/release-config.mjs` to load optional `.gripm/config.json` `release` hooks, resolve the canonical `notesSource` (single file or per-version `docs/releases/vX.Y.Z.md`), and validate editorial hygiene (Anti-Em-Dash and internal tracking IDs).
+- Add `scripts/release-audit.mjs` wired to `playbook release audit` (`--repo`, `--tag`, `--base`, `--source`, `--strict`, `--json`) checking `REL-001` (version parity), `REL-002` (`done` without `releasedAt`), `REL-003` (`Production ⊆ done` drift via exact commit ID matching + timestamp warning), `REL-004` (em/en-dash), and `REL-005`/`REL-006` (internal IDs).
+- Enhance `scripts/extract-release-notes.mjs` with `.gripm/config.json` `release.notesSource` support, per-version directory/file resolution, `--repo`, `--stdout`, `--title-only`, and `--check`.
+- Wire `playbook release audit` and `playbook release extract` in `scripts/lib/cli-router.mjs`, update `.playbook-manifest.json`, `scripts/sync-playbook.mjs` (`FALLBACK_CORE_FILES`), and `package.json`.
+- Refactor `.agents/skills/release-management/SKILL.md` into a two-stage Pre-Deploy / Post-Deploy operational flow with canonical post-deploy reconciliation commit (`docs(backlog): reconcile vX.Y.Z`), Single Source of Truth guidance, `.gripm/config.json` hooks, and concrete Local/CI GitHub Release adapters; sync `skills/` mirror and Antigravity plugin.
+- Add unit and integration tests covering `release-audit` and enhanced `extract-release-notes`.
+
+**Criterios de Aceptación:**
+- [x] #1 `scripts/lib/release-config.mjs` loads optional `.gripm/config.json` `release` settings (`notesSource`, `syncCommand`, `backlogSyncCommand`, `reconcileCommand`, `baseBranch`, `internalIdPattern`), resolves single-file and per-version (`docs/releases/vX.Y.Z.md`) sources with graceful auto-detection, and provides editorial hygiene validation.
+- [x] #2 `scripts/release-audit.mjs` is wired as `playbook release audit` (and `release-audit` bin) supporting `--repo`, `--tag`, `--base`, `--source`, `--strict`, and `--json`, checking `REL-001` (version parity), `REL-002` (`done` without `releasedAt`), `REL-003` (`ready` tasks referenced in tagged commits on `main` as ERROR and older `ready` tasks as WARN / `--strict` ERROR), `REL-004` (em/en-dash), and `REL-005`/`REL-006` (internal tracking IDs).
+- [x] #3 `scripts/extract-release-notes.mjs` honors `.gripm/config.json` `release.notesSource` and per-version release files, and supports `--repo`, `--stdout`, `--title-only`, and `--check` without leaving temporary files on disk when streaming to stdout.
+- [x] #4 `.agents/skills/release-management/SKILL.md` is refactored into a clear two-stage Pre-Deploy (`dev -> main`) and Post-Deploy (after confirming production) flow with canonical post-deploy reconciliation commit (`docs(backlog): reconcile vX.Y.Z`), Single Source of Truth declaration, `.gripm/config.json` `release` hooks with auto-detection, and concrete Local (`gh`) + CI GitHub Release adapters; root `skills/` mirror and `.playbook-manifest.json` / `FALLBACK_CORE_FILES` are 100% synced.
+- [x] #5 Unit and integration tests in `tests/release-audit.test.mjs` and `tests/extract-release-notes.test.mjs` pass, `node scripts/release-audit.mjs` exits 0 on `gripm-playbook`, and `npm run check:all` exits 0 with zero em/en-dash violations.
 
 ---
 

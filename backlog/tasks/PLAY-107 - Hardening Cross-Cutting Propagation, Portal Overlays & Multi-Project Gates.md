@@ -1,7 +1,8 @@
 ---
 id: PLAY-107
 title: "Hardening Cross-Cutting Propagation, Portal Overlays & Multi-Project Gates"
-status: ready
+status: done
+releasedAt: "v3.1.0"
 created_date: '2026-12-05'
 updated_date: '2026-12-06'
 labels: []

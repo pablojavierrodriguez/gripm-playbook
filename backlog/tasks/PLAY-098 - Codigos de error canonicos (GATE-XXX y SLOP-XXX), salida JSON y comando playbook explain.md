@@ -1,7 +1,8 @@
 ---
 id: PLAY-098
 title: "Codigos de error canonicos (GATE-XXX y SLOP-XXX), salida JSON y comando playbook explain"
-status: ready
+status: done
+releasedAt: "v3.1.0"
 created_date: '2026-11-26'
 updated_date: '2026-12-20'
 labels:

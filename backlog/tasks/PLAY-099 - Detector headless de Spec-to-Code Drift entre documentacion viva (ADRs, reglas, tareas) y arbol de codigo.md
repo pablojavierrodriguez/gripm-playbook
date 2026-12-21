@@ -1,7 +1,8 @@
 ---
 id: PLAY-099
 title: "Detector headless de Spec-to-Code Drift entre documentacion viva (ADRs, reglas, tareas) y arbol de codigo"
-status: ready
+status: done
+releasedAt: "v3.1.0"
 created_date: '2026-11-26'
 updated_date: '2026-12-20'
 labels:

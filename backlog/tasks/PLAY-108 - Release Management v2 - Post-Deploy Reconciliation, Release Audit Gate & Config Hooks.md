@@ -1,7 +1,8 @@
 ---
 id: PLAY-108
 title: "Release Management v2 - Post-Deploy Reconciliation, Release Audit Gate & Config Hooks"
-status: ready
+status: done
+releasedAt: "v3.1.0"
 created_date: '2026-12-20'
 updated_date: '2026-12-20'
 labels:
