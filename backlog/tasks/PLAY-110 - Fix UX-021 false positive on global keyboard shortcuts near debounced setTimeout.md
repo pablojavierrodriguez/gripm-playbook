@@ -1,7 +1,8 @@
 ---
 id: PLAY-110
 title: "Fix UX-021 false positive on global keyboard shortcuts near debounced setTimeout"
-status: ready
+status: done
+releasedAt: "v3.1.1"
 created_date: '2026-12-21'
 updated_date: '2026-12-21'
 labels:
@@ -11,7 +12,6 @@ labels:
 dependencies: []
 priority: medium
 type: bug
-claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 ---
 
 ## Description
