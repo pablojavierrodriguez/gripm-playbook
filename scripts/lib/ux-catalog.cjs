@@ -363,6 +363,20 @@ function loadBaseline(root = process.cwd()) {
   return { version: BASELINE_VERSION, entries: {} };
 }
 
+function writeBaselineEntries(entries, root = process.cwd()) {
+  const payload = {
+    version: BASELINE_VERSION,
+    description:
+      'Observations already reviewed. WARNING and INFO only; ERROR is never absorbed.',
+    entries,
+  };
+
+  const targetPath = resolveBaselineFile(root, true);
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs.writeFileSync(targetPath, `${JSON.stringify(payload, null, 2)}\n`);
+  return entries;
+}
+
 function writeBaseline(findings, root = process.cwd(), partialRuleIds = null) {
   const entries = {};
 
@@ -382,22 +396,13 @@ function writeBaseline(findings, root = process.cwd(), partialRuleIds = null) {
     entries[key] = (entries[key] || 0) + 1;
   }
 
-  const payload = {
-    version: BASELINE_VERSION,
-    description:
-      'Observations already reviewed. WARNING and INFO only; ERROR is never absorbed.',
-    entries,
-  };
-
-  const targetPath = resolveBaselineFile(root, true);
-  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-  fs.writeFileSync(targetPath, `${JSON.stringify(payload, null, 2)}\n`);
-  return entries;
+  return writeBaselineEntries(entries, root);
 }
 
 function diffAgainstBaseline(all, root = process.cwd()) {
   const baseline = loadBaseline(root);
-  const counts = new Map(Object.entries(baseline.entries || {}));
+  const originalEntries = baseline.entries || {};
+  const counts = new Map(Object.entries(originalEntries));
   const regressions = new Set();
 
   for (const finding of all) {
@@ -412,7 +417,23 @@ function diffAgainstBaseline(all, root = process.cwd()) {
     else regressions.add(finding);
   }
 
-  return { baseline, keys: regressions };
+  let staleCount = 0;
+  const tightenedEntries = {};
+  for (const [key, orig] of Object.entries(originalEntries)) {
+    const remaining = counts.get(key) || 0;
+    const used = Math.max(0, orig - remaining);
+    if (remaining > 0) staleCount += remaining;
+    if (used > 0) tightenedEntries[key] = used;
+  }
+
+  return { baseline, keys: regressions, staleCount, tightenedEntries };
+}
+
+function applyBaselineRatchet({ ratchet, check, staleCount, tightenedEntries }, root = process.cwd()) {
+  if (!ratchet || staleCount <= 0) return { ratcheted: false, ratchetStaleBlocked: false };
+  if (check) return { ratcheted: false, ratchetStaleBlocked: true };
+  writeBaselineEntries(tightenedEntries, root);
+  return { ratcheted: true, ratchetStaleBlocked: false };
 }
 
 module.exports = {
@@ -444,5 +465,7 @@ module.exports = {
   fingerprint,
   loadBaseline,
   writeBaseline,
+  writeBaselineEntries,
   diffAgainstBaseline,
+  applyBaselineRatchet,
 };

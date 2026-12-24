@@ -1,0 +1,98 @@
+name: 'Gripm Playbook Audit'
+description: 'Deterministic codebase health audit, Spec-to-Code drift detection, anti-slop guardrails, and SARIF Code Scanning upload.'
+author: 'Pablo Javier Rodriguez'
+
+branding:
+  icon: 'shield'
+  color: 'purple'
+
+inputs:
+  path:
+    description: 'Target directory to audit relative to the repository root.'
+    required: false
+    default: '.'
+  strict:
+    description: 'Fail the workflow step when critical LOC, quality suppression, or strict UX violations are detected.'
+    required: false
+    default: 'false'
+  sarif-file:
+    description: 'Output path for the generated SARIF 2.1.0 report.'
+    required: false
+    default: 'gripm-playbook.sarif'
+  upload-sarif:
+    description: 'Upload the generated SARIF report to GitHub Code Scanning (requires security-events: write permission).'
+    required: false
+    default: 'true'
+  run-ux-audit:
+    description: 'Opt-in static UX and accessibility audit (audit-ux) in addition to codebase health audit.'
+    required: false
+    default: 'false'
+  ux-profile:
+    description: 'Profile passed to audit-ux when run-ux-audit is true (e.g. all, web-core, mobile-shell, editorial-hygiene).'
+    required: false
+    default: 'all'
+  max-lines:
+    description: 'Optional override for critical file line-count ceiling (default: 1000).'
+    required: false
+    default: ''
+  warn-lines:
+    description: 'Optional override for warning file line-count threshold (default: 500).'
+    required: false
+    default: ''
+  step-summary:
+    description: 'Write a Markdown Health Score and findings summary table to GITHUB_STEP_SUMMARY.'
+    required: false
+    default: 'true'
+  node-version:
+    description: 'Node.js version to configure for running the audit.'
+    required: false
+    default: '20'
+
+outputs:
+  score:
+    description: 'Deterministic codebase Health Score (0 - 100).'
+    value: ${{ steps.audit.outputs.score }}
+  sarif-file:
+    description: 'Path to the generated SARIF 2.1.0 report file.'
+    value: ${{ steps.audit.outputs.sarif-file }}
+  critical-count:
+    description: 'Total critical LOC and quality suppression violations.'
+    value: ${{ steps.audit.outputs.critical-count }}
+  drift-count:
+    description: 'Total Spec-to-Code drift diagnostics detected.'
+    value: ${{ steps.audit.outputs.drift-count }}
+  ux-errors:
+    description: 'Total critical UX audit errors (0 when run-ux-audit is false).'
+    value: ${{ steps.audit.outputs.ux-errors }}
+  passed:
+    description: 'Whether the audit passed with zero critical findings (true or false).'
+    value: ${{ steps.audit.outputs.passed }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run Gripm Playbook Audit
+      id: audit
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_RUN_UX_AUDIT: ${{ inputs.run-ux-audit }}
+        INPUT_UX_PROFILE: ${{ inputs.ux-profile }}
+        INPUT_MAX_LINES: ${{ inputs.max-lines }}
+        INPUT_WARN_LINES: ${{ inputs.warn-lines }}
+        INPUT_STEP_SUMMARY: ${{ inputs.step-summary }}
+      run: node "${{ github.action_path }}/scripts/github-action.mjs"
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: ${{ always() && inputs.upload-sarif == 'true' && steps.audit.outputs.sarif-file != '' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.audit.outputs.sarif-file }}
+        category: gripm-playbook

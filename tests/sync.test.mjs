@@ -330,4 +330,66 @@ describe('runPlaybookSync with local source', () => {
       fs.rmSync(targetDir, { recursive: true, force: true });
     }
   });
+
+  test('writes portable playbook reference in .gripm/playbook-lock.json (never absolute user paths, PLAY-114)', async () => {
+    const { writeLockFile, readLock, normalizeLockPlaybook } = await import('../scripts/lib/sync-classifier.mjs');
+    assert.equal(normalizeLockPlaybook('/home/dev/repo/node_modules/@gripm/playbook'), '@gripm/playbook');
+    assert.equal(normalizeLockPlaybook('C:\\Users\\dev\\node_modules\\@gripm\\playbook'), '@gripm/playbook');
+    assert.equal(normalizeLockPlaybook('pablojavierrodriguez/gripm-playbook'), 'pablojavierrodriguez/gripm-playbook');
+
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'playbook-lock-portable-'));
+    try {
+      const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+      writeLockFile(targetDir, {
+        remote: repoRoot,
+        ref: 'local',
+        manifest: { version: '3.1.1' },
+        resolvedTier: null,
+        resolvedCommitLanguage: null,
+        resolvedHarnesses: null,
+        stacks: [],
+        activeSelection: { skills: null, scripts: null, docs: null },
+        nextLockFiles: {},
+        nextCustomizations: new Set(),
+      });
+      const lock = readLock(targetDir);
+      assert.equal(lock.playbook, '@gripm/playbook');
+      assert.doesNotMatch(lock.playbook, /^\/|^[A-Za-z]:\\/);
+    } finally {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
+
+  test('--methodology kanban omits SPRINT_SPEC_TEMPLATE.md and persists methodology in lockfile (PLAY-117)', async () => {
+    const { readLock } = await import('../scripts/lib/sync-classifier.mjs');
+    const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-src-meth-'));
+    const kanbanTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-tgt-kanban-'));
+    const scrumTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-tgt-scrum-'));
+    try {
+      const files = [
+        '.agents/STATE_MACHINE.md',
+        'docs/sprints/SPRINT_SPEC_TEMPLATE.md',
+        'docs/DOMAIN_TEMPLATE.md',
+      ];
+      fs.writeFileSync(path.join(sourceDir, '.playbook-manifest.json'), JSON.stringify({ version: '3.1.1', core: files, stacks: {} }));
+      for (const rel of files) {
+        const full = path.join(sourceDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, `# ${rel}\n`, 'utf8');
+      }
+
+      await runPlaybookSync(kanbanTarget, { source: sourceDir, yes: true, methodology: 'kanban' });
+      assert.equal(fs.existsSync(path.join(kanbanTarget, 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')), false);
+      assert.equal(fs.existsSync(path.join(kanbanTarget, 'docs/DOMAIN_TEMPLATE.md')), true);
+      assert.equal(readLock(kanbanTarget).methodology, 'kanban');
+
+      await runPlaybookSync(scrumTarget, { source: sourceDir, yes: true, methodology: 'scrum' });
+      assert.equal(fs.existsSync(path.join(scrumTarget, 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')), true);
+      assert.equal(readLock(scrumTarget).methodology, 'scrum');
+    } finally {
+      fs.rmSync(sourceDir, { recursive: true, force: true });
+      fs.rmSync(kanbanTarget, { recursive: true, force: true });
+      fs.rmSync(scrumTarget, { recursive: true, force: true });
+    }
+  });
 });

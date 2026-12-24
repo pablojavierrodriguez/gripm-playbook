@@ -265,6 +265,38 @@ Every change is validated in strict order of execution cost, with a 2-minute ant
 
 ---
 
+## GitHub Action (CI & Code Scanning)
+
+Run deterministic codebase health audits, Spec-to-Code drift checks, and anti-slop guardrails on every pull request with zero `npx` cold-start. Findings are exported as SARIF 2.1.0 to GitHub Code Scanning alongside a Markdown Health Score summary in `$GITHUB_STEP_SUMMARY`.
+
+```yaml
+name: Gripm Playbook Audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pablojavierrodriguez/gripm-playbook@v3
+        with:
+          strict: false         # set to true to fail PR checks on critical LOC/suppression violations
+          upload-sarif: true    # uploads SARIF 2.1.0 to GitHub Code Scanning
+          run-ux-audit: false   # opt-in static UX & accessibility audit
+```
+
+**Outputs:** `score` (0 - 100), `sarif-file`, `critical-count`, `drift-count`, `ux-errors`, `passed`.
+
+---
+
 ## Prompt Bloat Prevention & 4-Tier Progressive Disclosure
 
 A recurring failure mode in repositories adopting agentic governance is **Prompt Bloat**: reacting to every bug, edge case, or post-mortem by appending micro-rules into `AGENTS.md` or `CLAUDE.md`. Over time, the root instruction file balloons into hundreds of lines, polluting the context window, increasing inference latency, and degrading model attention across core invariants.

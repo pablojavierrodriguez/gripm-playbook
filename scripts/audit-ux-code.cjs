@@ -78,6 +78,7 @@ const {
   loadBaseline,
   writeBaseline,
   diffAgainstBaseline,
+  applyBaselineRatchet,
 } = require('./lib/ux-catalog.cjs');
 
 const {
@@ -315,7 +316,7 @@ function main() {
     || a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule)
   ));
 
-  const { keys: unreviewed } = diffAgainstBaseline(findings, ROOT);
+  const { keys: unreviewed, staleCount, tightenedEntries } = diffAgainstBaseline(findings, ROOT);
   if (opts.updateBaseline) {
     let partialRuleIds = null;
     if (opts.only === 'local') partialRuleIds = new Set((catalog.localRules || []).map((r) => r.id));
@@ -351,39 +352,32 @@ function main() {
     else finalSummary.canonical += 1;
   }
 
+  const { ratcheted, ratchetStaleBlocked } = applyBaselineRatchet({ ratchet: opts.ratchet, check: opts.check, staleCount, tightenedEntries }, ROOT);
   const report = {
-    rulesVersion: catalog.version,
-    profiles: activeProfiles,
-    srcDir: path.relative(ROOT, srcDir) || '.',
-    summary: finalSummary,
-    findings: reported,
-    baseline: absorbed > 0 ? { absorbed } : undefined,
+    rulesVersion: catalog.version, profiles: activeProfiles, srcDir: path.relative(ROOT, srcDir) || '.',
+    summary: finalSummary, findings: reported,
+    baseline: (absorbed > 0 || staleCount > 0) ? { absorbed, staleCount, ...(ratcheted ? { tightened: true } : {}) } : undefined,
   };
 
   if (opts.format === 'json') printJson(report);
   else {
     printHuman(report, opts);
-    if (absorbed > 0 && !opts.quiet) {
-      console.log(`  ${c.dim('ℹ')} ${absorbed} observation(s) matched the accepted baseline in ${BASELINE_NAME}.\n`);
-    }
+    if (absorbed > 0 && !opts.quiet) console.log(`  ${c.yellow('▲')} Baseline debt absorbed: ${absorbed} observation(s) hidden by ${BASELINE_NAME} (run with --ratchet to tighten).\n`);
+    if (ratcheted && !opts.quiet) console.log(`  ${c.green('✔')} Baseline tightened (ratchet): removed ${staleCount} resolved observation(s) from ${BASELINE_NAME}.\n`);
   }
+  if (opts.format !== 'json' && !opts.quiet && unreadable.length) console.log(`  ${c.yellow('▲')} ${unreadable.length} directory(ies) could not be read and were skipped.\n`);
 
-  if (opts.format !== 'json' && !opts.quiet && unreadable.length) {
-    console.log(`  ${c.yellow('▲')} ${unreadable.length} directory(ies) could not be read and were skipped.\n`);
-  }
-
-  const gatingFindings = opts.canonicalOnly
-    ? reported.filter((f) => f.origin !== 'local')
-    : reported;
+  const gatingFindings = opts.canonicalOnly ? reported.filter((f) => f.origin !== 'local') : reported;
   const gatingErrors = gatingFindings.filter((f) => f.severity === 'ERROR').length;
   const gatingWarnings = gatingFindings.filter((f) => f.severity === 'WARNING').length;
-
-  const blocked = gatingErrors > 0 || (opts.strict && gatingWarnings > 0);
+  const blocked = gatingErrors > 0 || (opts.strict && gatingWarnings > 0) || (opts.ratchet && gatingFindings.length > 0) || ratchetStaleBlocked;
   if (blocked) {
-    if (opts.format === 'json') process.exitCode = 1;
-    else {
-      console.error(`  ${c.red('✖')} audit-ux failed: ${gatingErrors} error(s)${opts.strict ? `, ${gatingWarnings} warning(s)` : ''}${opts.canonicalOnly ? ' (canonical only)' : ''}.\n`);
-      process.exitCode = 1;
+    process.exitCode = 1;
+    if (opts.format !== 'json') {
+      const msg = ratchetStaleBlocked
+        ? `Baseline ratchet check failed: ${staleCount} resolved observation(s) remain in ${BASELINE_NAME}. Run with --ratchet to tighten.`
+        : `audit-ux failed: ${gatingErrors} error(s)${(opts.strict || opts.ratchet) ? `, ${gatingWarnings} warning(s)` : ''}${opts.ratchet ? `, ${gatingFindings.length} unbaselined finding(s)` : ''}${opts.canonicalOnly ? ' (canonical only)' : ''}.`;
+      console.error(`  ${c.red('✖')} ${msg}\n`);
     }
   }
 }

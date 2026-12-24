@@ -190,16 +190,14 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
   } catch {}
 
   const isConsumerPackage = !isPlaybookSourceRepo && !options.installScripts;
-  const { files, stackSource, unknown } = planFiles(
-    manifest,
-    stacks,
-    FALLBACK_CORE_FILES,
-    FALLBACK_STACKS,
-    {
-      packageMode: isConsumerPackage,
-      selection: activeSelection,
-    }
+  const resolvedMethodology = options.methodology || lock.methodology || null;
+  const { files: plannedFiles, stackSource, unknown } = planFiles(
+    manifest, stacks, FALLBACK_CORE_FILES, FALLBACK_STACKS,
+    { packageMode: isConsumerPackage, selection: activeSelection }
   );
+  const files = resolvedMethodology === 'kanban'
+    ? plannedFiles.filter((f) => f !== 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')
+    : plannedFiles;
 
   for (const name of unknown) {
     console.error(`  ${c.red('✖')}  ${c.red(`Unknown stack pack "${name}". Available: ${Object.keys(stackSource).join(', ')}`)}`);
@@ -387,6 +385,7 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
       remote, ref, manifest, sourceDir: localSourceDir,
       resolvedTier: options.tier || lock.tier || null,
       resolvedCommitLanguage: options.commitLanguage || lock.commitLanguage || null,
+      resolvedMethodology,
       resolvedHarnesses, stacks, activeSelection, nextLockFiles, nextCustomizations,
     });
     console.log(`  ${c.green('✔')} ${c.green('lockfile'.padEnd(10))} ${CANONICAL_LOCK_PATH} ${c.dim(`(${Object.keys(nextLockFiles).length} files, ${nextCustomizations.size} customizations)`)}`);
@@ -419,6 +418,7 @@ function parseArgs(argv) {
     repo: process.cwd(), source: null, tag: null, remote: null, stacks: [], rawHarnesses: [], harnesses: null,
     initAgents: false, dryRun: false, force: false, yes: false, manifest: true,
     adopt: false, history: true, listStacks: false, help: false, installScripts: false,
+    methodology: null,
     skills: null, rules: null, scripts: null, docs: null, noSkills: false, noRules: false, noScripts: false, noDocs: false,
   };
 
@@ -431,6 +431,11 @@ function parseArgs(argv) {
       case '--source': case '--from': opts.source = path.resolve(next()); break;
       case '--tag': case '-t': case '--branch': case '-b': opts.tag = next(); break;
       case '--remote': opts.remote = next(); break;
+      case '--methodology': {
+        const val = (next() || '').toLowerCase();
+        if (val !== 'kanban' && val !== 'scrum') { console.error(`Unknown methodology "${val}". Available: kanban, scrum`); process.exit(2); }
+        opts.methodology = val; break;
+      }
       case '--stack': case '-s': opts.stacks.push(next()); break;
       case '--harness': case '--harnesses': opts.rawHarnesses.push(next()); break;
       case '--no-harness': case '--no-harnesses': opts.rawHarnesses.push('none'); break;

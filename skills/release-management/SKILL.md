@@ -106,7 +106,7 @@ git diff main..dev --stat
 gh pr list --state open       # Audit open PRs before cutting
 ```
 
-Confirm every change in `main..dev` corresponds to verified work (and in Tracked Mode, certified `status: ready` tasks). Close stale PRs targeting `main`, decide whether pending Dependabot/chore PRs wait until after the release, and confirm the release PR (`dev -> main`) is **100% green on remote CI (including cross-platform & CodeQL checks)** *before* creating the `release(vX.Y.Z)` commit.
+Confirm every change in `main..dev` corresponds to verified work (and in Tracked Mode, certified `status: ready` tasks or grouped taskless `chore:` / `refactor:` Maintenance / Hygiene Lane commits verified via `playbook gate --diff` - summarize notable hygiene work concisely under "Maintenance" in release notes without treating taskless chores as missing tickets or state lies). Close stale PRs targeting `main`, decide whether pending Dependabot/chore PRs wait until after the release, and confirm the release PR (`dev -> main`) is **100% green on remote CI (including cross-platform & CodeQL checks)** *before* creating the `release(vX.Y.Z)` commit.
 
 ### 2. Quality & Editorial Gate (Verification Pyramid on `dev`)
 
