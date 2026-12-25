@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.0] - 2026-12-25 - Minimalist Deterministic Init, Mechanical Anti-Gaming Gates, and Ecosystem Discoverability
+
+### Added
+
+- **Single Minimalist Deterministic `init` Default with Direct Opt-In Flags:** Simplified `npx @gripm/playbook init` to a single lean default (minimal `AGENTS.md` under 80 lines, mechanical gate scripts, detected IDE harness adapter, auto-detected stack packs, and portable lockfile) with four explicit direct opt-in flags (`--board`, `--sprints`, `--roles`, `--ci`), while keeping legacy `--tier`, `--preset`, `--mode`, and `--methodology` flags silently backwards-compatible during `init` and `sync`.
+- **Mechanical Test-Integrity Anti-Gaming Rules (`SLOP-004` & `SLOP-005`):** Added mechanical diff checks in `anti-slop` and `verify` that fail when agents introduce skipped or focused tests (`.skip`, `.only`, `xit`, `xdescribe`, `xtest`, `fit`, `fdescribe`, `test.todo`, `it.todo` - `SLOP-004`) or remove assertions net-negatively in modified test files (`SLOP-005`), complete with `playbook explain` remediation entries and SARIF v2.1.0 coverage.
+
+### Improved
+
+- **Ecosystem & npm Discoverability:** Expanded `package.json` search keywords and added explicit absolute cross-links to `@gripm/board` (GitHub, npm, and live demo) across `README.md` and `llms.txt`.
+
+---
+
 ## [3.2.0] - 2026-12-24 - Native GitHub Action with SARIF, Baseline Ratchet, Kanban-Pure Methodology, and Hygiene Lane
 
 ### Added
