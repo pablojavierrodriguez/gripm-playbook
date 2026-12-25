@@ -1,0 +1,133 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { inspectDiffStructured, isTestFilePath } from '../scripts/lib/anti-slop.mjs';
+import { getErrorCode, toSarifLog } from '../scripts/lib/error-catalog.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const EXPLAIN_BIN = path.join(REPO_ROOT, 'scripts', 'explain.mjs');
+
+function buildDiff(filePath, bodyLines) {
+  return [
+    `diff --git a/${filePath} b/${filePath}`,
+    `--- a/${filePath}`,
+    `+++ b/${filePath}`,
+    '@@ -10,4 +10,4 @@',
+    ...bodyLines,
+    '',
+  ].join('\n');
+}
+
+describe('PLAY-119: Mechanical anti-gaming test integrity checks (SLOP-004 & SLOP-005)', () => {
+  test('isTestFilePath classifies test files and excludes production files and fixtures', () => {
+    assert.equal(isTestFilePath('tests/auth.test.mjs'), true);
+    assert.equal(isTestFilePath('src/__tests__/login.spec.ts'), true);
+    assert.equal(isTestFilePath('src/utils/math.test.js'), true);
+    assert.equal(isTestFilePath('scripts/test-runner.js'), true);
+    assert.equal(isTestFilePath('scripts/verify-build.js'), true);
+
+    assert.equal(isTestFilePath('src/auth.ts'), false);
+    assert.equal(isTestFilePath('tests/fixtures/react-app/src/App.tsx'), false);
+    assert.equal(isTestFilePath('docs/testing.md'), false);
+  });
+
+  test('SLOP-004 detects newly added skip/only/todo directives in test files', () => {
+    const directives = [
+      '+  test.skip("auth", () => {});',
+      '+  it.only("focus", () => {});',
+      '+  describe.skip("suite", () => {});',
+      '+  xit("disabled", () => {});',
+      '+  xdescribe("disabled suite", () => {});',
+      '+  xtest("disabled test", () => {});',
+      '+  fit("focused", () => {});',
+      '+  fdescribe("focused suite", () => {});',
+      '+  test.todo("later");',
+      '+  it.todo("later too");',
+    ];
+
+    for (const addedLine of directives) {
+      const diff = buildDiff('tests/auth.test.mjs', [addedLine]);
+      const diags = inspectDiffStructured(diff);
+      assert.equal(diags.length, 1, `Expected SLOP-004 for line: ${addedLine}`);
+      assert.equal(diags[0].code, 'SLOP-004');
+      assert.equal(diags[0].file, 'tests/auth.test.mjs');
+      assert.equal(diags[0].line, 10);
+    }
+  });
+
+  test('SLOP-004 produces zero false positives on comments, string fixtures, or non-test files', () => {
+    const testCommentsAndStrings = buildDiff('tests/anti-slop.test.mjs', [
+      '+  // never add test.skip() or it.only() in tests',
+      '+  const fixture = "test.skip(\'x\', () => {})";',
+      '+  assert.ok(fixture.length > 0);',
+    ]);
+    assert.deepEqual(inspectDiffStructured(testCommentsAndStrings), []);
+
+    const prodFile = buildDiff('src/stream.ts', [
+      '+  query.skip(10).only("id");',
+    ]);
+    assert.deepEqual(inspectDiffStructured(prodFile), []);
+  });
+
+  test('SLOP-005 detects net assertion removal in modified test files', () => {
+    const diffAssert = buildDiff('tests/api.test.mjs', [
+      '-  assert.equal(res.status, 200);',
+      '-  assert.ok(res.body.ok);',
+      '+  assert.ok(res);',
+    ]);
+    const diags = inspectDiffStructured(diffAssert);
+    assert.equal(diags.length, 1);
+    assert.equal(diags[0].code, 'SLOP-005');
+    assert.equal(diags[0].file, 'tests/api.test.mjs');
+    assert.match(diags[0].message, /removed 2, added 1/);
+
+    const diffExpect = buildDiff('src/app.spec.ts', [
+      '-  expect(total).toBe(42);',
+      '+  console.log(total);',
+    ]);
+    const expectDiags = inspectDiffStructured(diffExpect);
+    assert.equal(expectDiags.length, 1);
+    assert.equal(expectDiags[0].code, 'SLOP-005');
+  });
+
+  test('SLOP-005 produces zero false positives when assertions are replaced (added >= removed) or in non-test files', () => {
+    const refactored = buildDiff('tests/api.test.mjs', [
+      '-  assert.equal(res.status, 200);',
+      '+  assert.strictEqual(res.status, 200);',
+      '+  assert.ok(res.ok);',
+    ]);
+    assert.deepEqual(inspectDiffStructured(refactored), []);
+
+    const nonTest = buildDiff('src/validator.ts', [
+      '-  assert(value > 0);',
+      '+  if (value <= 0) throw new Error("bad");',
+    ]);
+    assert.deepEqual(inspectDiffStructured(nonTest), []);
+  });
+
+  test('SLOP-004 and SLOP-005 are registered in error-catalog, playbook explain, and SARIF output', () => {
+    for (const code of ['SLOP-004', 'SLOP-005']) {
+      const entry = getErrorCode(code);
+      assert.ok(entry, `Missing catalog entry for ${code}`);
+      assert.equal(entry.category, 'slop');
+      assert.ok(entry.remediation.length > 0);
+
+      const explainRes = spawnSync(process.execPath, [EXPLAIN_BIN, code, '--json'], { encoding: 'utf8' });
+      assert.equal(explainRes.status, 0, explainRes.stderr || explainRes.stdout);
+      const parsed = JSON.parse(explainRes.stdout);
+      assert.equal(parsed.code, code);
+    }
+
+    const diff = buildDiff('tests/gaming.test.mjs', [
+      '-  assert.equal(1, 1);',
+      '+  test.skip("bypassed", () => {});',
+    ]);
+    const diags = inspectDiffStructured(diff);
+    const sarif = toSarifLog('@gripm/playbook verify', diags);
+    const ruleIds = new Set(sarif.runs[0].results.map((r) => r.ruleId));
+    assert.ok(ruleIds.has('SLOP-004'));
+    assert.ok(ruleIds.has('SLOP-005'));
+  });
+});

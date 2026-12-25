@@ -176,6 +176,32 @@ export const ERROR_CATALOG = [
     ],
   },
   {
+    code: 'SLOP-004',
+    category: 'slop',
+    severity: 'error',
+    title: 'Test skip or focus directive introduced in diff',
+    invariant: 'QA_AUDITOR § Anti-Gaming Test Integrity',
+    summary: 'A test file diff introduces .skip, .only, xit, xdescribe, xtest, fit, fdescribe, or .todo directives that bypass test execution.',
+    example: 'Adding `test.skip("auth flow", ...)` or `it.only(...)` in `tests/auth.test.mjs`.',
+    remediation: [
+      'Remove the skip, focus, or todo directive and fix the underlying test or production defect.',
+      'Never bypass failing tests to force a green verification gate.',
+    ],
+  },
+  {
+    code: 'SLOP-005',
+    category: 'slop',
+    severity: 'error',
+    title: 'Net test assertion removal detected in diff',
+    invariant: 'QA_AUDITOR § Anti-Gaming Test Integrity',
+    summary: 'A modified test file removes more assertions (`assert.*`, `expect(...)`) than it adds, weakening verification coverage.',
+    example: 'Deleting `assert.equal(res.status, 200)` in `tests/api.test.mjs` without replacing it.',
+    remediation: [
+      'Restore or replace the removed assertions so behavioral coverage is preserved.',
+      'If a deprecated behavior is intentionally removed, align with the PO and update the test specification explicitly.',
+    ],
+  },
+  {
     code: 'DRIFT-001',
     category: 'drift',
     severity: 'warning',

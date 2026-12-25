@@ -266,6 +266,8 @@ Every mechanical failure in `gate-qa`, `verify`, `anti-slop`, and `audit-repo` e
 | `SLOP-001` | Anti-Slop | Type evasion via chained cast (`as unknown as` / `as any as`) |
 | `SLOP-002` | Anti-Slop | Quality suppression (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code |
 | `SLOP-003` | Anti-Slop | File line-count ceiling exceeded (`>= 1000 LOC`) |
+| `SLOP-004` | Anti-Slop | Test skip or focus directive (`.skip`, `.only`, `xit`, `xdescribe`, `test.todo`) introduced in test diff |
+| `SLOP-005` | Anti-Slop | Net test assertion removal (`assert.*`, `expect(...)`) in modified test file |
 | `DRIFT-001` | Drift | Living documentation references a missing file or directory path |
 | `DRIFT-002` | Drift | Living documentation references a missing `npm run <script>` in `package.json` |
 | `DRIFT-003` | Drift | Task frontmatter `scope`/`files` lists paths untouched by `git diff` |
