@@ -77,7 +77,8 @@ The headless test suite certifies both pure business logic and (when the project
 
 In CLI terminals, CI pipelines, and autonomous agent sessions, test runners must ensure deterministic, non-blocking execution:
 - **Bounded Test Timeouts:** Test runners (Vitest, Jest, Playwright) must enforce an explicit per-test timeout of at most **15 seconds** (`testTimeout: 15000`).
-- **Forced Non-Interactive Flags:** Commands executed by agents must run with deterministic flags (`--run`, `--no-watch`, `CI=true`).
+- **Forced Non-Interactive Flags:** Commands executed by agents or repo scripts must run with deterministic flags (`--run`, `--no-watch`, `CI=true`). Any invocation of `npx <pkg>` inside scripts, hooks, or CI workflows MUST pass `-y` (`npx -y <pkg>`) to prevent silent hangs on `Ok to proceed? (y)`.
+- **Interactive CLI Exit Hygiene:** Every interactive CLI flow (`readline`, prompts, TTY menus) MUST include a headless test that pipes input/EOF and asserts a clean exit (`code 0`) within `< 3s`, ensuring `stdin` is paused/unref'd and no open handles keep the process alive.
 - **Zombie Process & Server Hygiene:** If a test suite requires a local webserver (`npm run dev`), it must configure port re-use (`reuseExistingServer: true`) and abort cleanly within 5 seconds if unavailable, rather than waiting indefinitely.
 - **Safety Timeout in `gate-qa`:** The mechanical gate runner enforces a default per-step safety timeout of **2 minutes** (120s), configurable for large mature suites via `--timeout <seconds>`, `PLAYBOOK_TIMEOUT`, `.playbookrc.json` (`"timeout"`), or `package.json` (`"playbook": { "timeout": <seconds> }`). Any runner entering a deadlock or zombie loop is aborted mechanically to protect agent turns and token budget.
 

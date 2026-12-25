@@ -500,6 +500,48 @@ describe('baseline', () => {
     assert.ok(after.report.findings[0].file.endsWith('B.tsx'));
     fs.rmSync(temp, { recursive: true, force: true });
   });
+
+  test('baseline ratchet tightens resolved observations and --ratchet --check fails on stale entries (PLAY-116)', () => {
+    const temp = probeProject();
+    try {
+      fs.writeFileSync(path.join(temp, 'src', 'A.tsx'), VIOLATION);
+      fs.writeFileSync(path.join(temp, 'src', 'B.tsx'), VIOLATION);
+      run(temp, ['--update-baseline']);
+
+      // Human output visibly surfaces absorbed baseline debt
+      const humanOut = execFileSync(process.execPath, [AUDITOR], {
+        env: { ...process.env, AUDIT_UX_ROOT: temp },
+        encoding: 'utf8',
+      });
+      assert.match(humanOut, /Baseline debt absorbed: 2 observation\(s\)/);
+
+      // Fix B.tsx -> 1 stale baseline entry remains
+      fs.writeFileSync(path.join(temp, 'src', 'B.tsx'), 'export const B = () => <span>clean</span>;\n');
+
+      // --ratchet --check fails without mutating the baseline
+      const checkRes = run(temp, ['--ratchet', '--check']);
+      assert.equal(checkRes.code, 1);
+      assert.equal(checkRes.report.baseline.staleCount, 1);
+
+      // --ratchet tightens the baseline automatically and exits 0
+      const ratchetRes = run(temp, ['--ratchet']);
+      assert.equal(ratchetRes.code, 0);
+      assert.equal(ratchetRes.report.baseline.tightened, true);
+
+      // Subsequent --ratchet --check passes cleanly with 0 stale entries
+      const afterTighten = run(temp, ['--ratchet', '--check']);
+      assert.equal(afterTighten.code, 0);
+      assert.equal(afterTighten.report.baseline.absorbed, 1);
+      assert.equal(afterTighten.report.baseline.staleCount, 0);
+
+      // Introducing a new warning under --ratchet fails (debt can never grow)
+      fs.writeFileSync(path.join(temp, 'src', 'C.tsx'), VIOLATION);
+      const regRes = run(temp, ['--ratchet']);
+      assert.equal(regRes.code, 1);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('programmatic API (PLAY-005)', () => {

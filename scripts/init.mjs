@@ -23,6 +23,7 @@
  *   --lang <code>        Project language: en | es (default: en)
  *   --commit-lang <code|any>  Commit language: en | es | bilingual | any (default: lang; strict forces en)
  *   --tier <level>       Governance tier: lite | standard | strict (smart default: lite standalone, standard with board/tasks)
+ *   --methodology <m>    Delivery methodology: kanban | scrum (kanban omits sprint templates)
  *   --preset <value>     Tier/audit preset: lite | standard | strict | pragmatic | minimal | full
  *   --mode <name>        quick | custom (default: prompt, or quick with --yes)
  *   --skills <list>    Agent roles to install: comma-separated, all, or none
@@ -279,12 +280,17 @@ export async function runInit(argv = []) {
 
   console.log(`  ${c.dim('➜')}  ${c.dim('Project:')}     ${answers.projectName}\n  ${c.dim('➜')}  ${c.dim('Language:')}     ${languageLabel(answers.language)}\n  ${c.dim('➜')}  ${c.dim('Tier:')}         ${answers.tier}\n  ${c.dim('➜')}  ${c.dim('Commit lang:')}  ${answers.commitLanguage}\n  ${c.dim('➜')}  ${c.dim('Harnesses:')}    ${answers.harnesses.length ? answers.harnesses.join(', ') : '(none)'}\n  ${c.dim('➜')}  ${c.dim('Stack packs:')}  ${answers.stacks.length ? answers.stacks.join(', ') : '(core only)'}\n  ${c.dim('➜')}  ${c.dim('Mode:')}         ${answers.mode}\n  ${c.dim('➜')}  ${c.dim('Skills:')}       ${answers.skills.length ? answers.skills.join(', ') : '(none)'}\n  ${c.dim('➜')}  ${c.dim('Rules:')}        ${answers.rules.length ? answers.rules.join(', ') : '(none)'}\n  ${c.dim('➜')}  ${c.dim('Scripts:')}      ${answers.scripts.length ? answers.scripts.join(', ') : '(none)'}\n  ${c.dim('➜')}  ${c.dim('Docs:')}         ${answers.docs.length ? answers.docs.join(', ') : '(none)'}\n  ${c.dim('➜')}  ${c.dim('Preset:')}       ${answers.preset}\n  ${c.dim('➜')}  ${c.dim('Automation:')}   ${answers.automation}\n  ${c.dim('➜')}  ${c.dim('Gripm Board:')}  ${answers.board ? 'yes' : 'no'}\n`);
 
+  const syncDocs = opts.methodology === 'kanban'
+    ? answers.docs.filter((d) => d !== 'sprint-spec')
+    : answers.docs;
+
   await runPlaybookSync(repo, {
     source: opts.source, tag: opts.tag, remote: opts.remote,
     stacks: answers.stacks, initAgents: true, yes: opts.yes, force: opts.force,
     installScripts: opts.installScripts,
     tier: answers.tier, commitLanguage: answers.commitLanguage, harnesses: answers.harnesses,
-    selection: { skills: answers.skills, rules: answers.rules, scripts: answers.scripts, docs: answers.docs },
+    methodology: opts.methodology || null,
+    selection: { skills: answers.skills, rules: answers.rules, scripts: answers.scripts, docs: syncDocs },
   });
 
   if (!parametrizeAgentsMdFile(repo, answers)) return;
@@ -318,7 +324,7 @@ function parseArgs(argv) {
     force: false, yes: false, listHarnesses: false, help: false,
     installScripts: false, mode: null, skills: null, rules: null, scripts: null,
     docs: null, noRules: false, noScripts: false, noDocs: false,
-    tier: null, preset: null, presetImpliesTier: false, automation: null,
+    tier: null, preset: null, presetImpliesTier: false, automation: null, methodology: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -376,6 +382,15 @@ function parseArgs(argv) {
           process.exit(2);
         }
         opts.tier = val;
+        break;
+      }
+      case '--methodology': {
+        const val = (next() || '').toLowerCase();
+        if (val !== 'kanban' && val !== 'scrum') {
+          console.error(`Unknown methodology "${val}". Available: kanban, scrum`);
+          process.exit(2);
+        }
+        opts.methodology = val;
         break;
       }
       case '--preset': {

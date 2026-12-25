@@ -41,6 +41,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Optional: if your test suite uses Playwright, cache browsers by package-lock.json
+      # so CI does not re-download browsers on every run:
+      # - name: Cache Playwright browsers
+      #   uses: actions/cache@v4
+      #   with:
+      #     path: ~/.cache/ms-playwright
+      #     key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Single Quality Gate (Verification Pyramid - avoid redundant multi-build steps)
       - name: Prior Quality Gate (Verification Pyramid)
         run: npm run check:all
 

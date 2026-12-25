@@ -192,6 +192,8 @@ function parseArgs(argv) {
       }
       case '--quiet': opts.quiet = true; break;
       case '--update-baseline': opts.updateBaseline = true; break;
+      case '--ratchet': opts.ratchet = true; break;
+      case '--check': opts.check = true; break;
       case '--help':
       case '-h': opts.help = true; break;
       default:

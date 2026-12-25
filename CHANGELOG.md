@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.2.0] - 2026-12-24 - Native GitHub Action with SARIF, Baseline Ratchet, Kanban-Pure Methodology, and Hygiene Lane
+
+### Added
+
+- **Native GitHub Action with SARIF Code Scanning & Job Summary (`action.yml`):** Added a zero-config composite GitHub Action (`uses: pablojavierrodriguez/gripm-playbook@v3`) that runs repository health audits, generates SARIF v2.1.0 output for GitHub Code Scanning, posts a structured Markdown score summary to `$GITHUB_STEP_SUMMARY`, and supports opt-in static UX auditing (`run-ux-audit: true`) with structured outputs (`score`, `sarif-file`, `critical-count`, `drift-count`, `ux-errors`, `passed`).
+- **UX Baseline Ratchet & Absorbed-Debt Visibility (`audit-ux --ratchet`):** Added `--ratchet` and `--ratchet --check` modes to `audit-ux` so teams can monotonically tighten `audit-ux-baseline.json` (debt can only go down, never up) while blocking new unbaselined regressions and surfacing absorbed baseline debt prominently in audit reports.
+- **Kanban-Pure Methodology Support (`--methodology kanban|scrum`):** Added `--methodology kanban|scrum` to `playbook init` and `playbook sync`, persisted in `.gripm/playbook-lock.json`. Projects initialized with `kanban` omit sprint spec templates (`docs/sprints/SPRINT_SPEC_TEMPLATE.md`) and adopt methodology-neutral Mode 3 delivery wording.
+- **Formalized Maintenance / Hygiene Lane:** Documented and aligned the taskless Maintenance / Hygiene Lane (`chore:` / `refactor:` commits verified via `playbook gate --diff`, without creating micro-tickets) across `TEAM_PLAYBOOK.md`, `STATE_MACHINE.md`, and `release-management`.
+
+### Improved
+
+- **Portable Lockfile Paths & CI Release Template Hygiene:** Normalized `.gripm/playbook-lock.json` `playbook` references so local absolute paths are never persisted (emitting `@gripm/playbook` or relative paths instead), and added optional Playwright browser caching and single-gate CI guidance to `templates/ci-release-template.yml`.
+- **Hardened Release & QA Guardrails:** Strengthened Stage 1 pre-deploy gates in `release-management` (open PR audit, SCA vulnerability audit, and two-stage `releases.json` status contract) and added `npx -y` plus interactive CLI exit hygiene checks to `qa-auditor`.
+
+---
+
 ## [3.1.1] - 2026-12-21 - Interactive CLI Clean Exit and UX-021 Precision Fix
 
 ### Fixed

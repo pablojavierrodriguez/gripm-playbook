@@ -95,7 +95,7 @@ Configure variable paths and hooks in `.gripm/config.json` under `release` (all 
 
 ## Stage 1: Pre-Deploy (`dev` -> `main`)
 
-### 1. Branch & Tree Hygiene
+### 1. Branch, PR & Tree Hygiene
 
 ```bash
 git checkout dev
@@ -103,9 +103,10 @@ git pull origin dev
 git status --porcelain        # Must be empty
 git log main..dev --oneline
 git diff main..dev --stat
+gh pr list --state open       # Audit open PRs before cutting
 ```
 
-Confirm every change in `main..dev` corresponds to verified work (and in Tracked Mode, certified `status: ready` tasks).
+Confirm every change in `main..dev` corresponds to verified work (and in Tracked Mode, certified `status: ready` tasks or grouped taskless `chore:` / `refactor:` Maintenance / Hygiene Lane commits verified via `playbook gate --diff` - summarize notable hygiene work concisely under "Maintenance" in release notes without treating taskless chores as missing tickets or state lies). Close stale PRs targeting `main`, decide whether pending Dependabot/chore PRs wait until after the release, and confirm the release PR (`dev -> main`) is **100% green on remote CI (including cross-platform & CodeQL checks)** *before* creating the `release(vX.Y.Z)` commit.
 
 ### 2. Quality & Editorial Gate (Verification Pyramid on `dev`)
 
@@ -114,6 +115,7 @@ A release cut is prohibited if any verification layer fails. Execute in order on
 ```bash
 npx -y @gripm/playbook verify --base main --strict
 npm run validate              # or npx tsc --noEmit (0 errors)
+npm audit --audit-level=critical  # or npm run audit:deps (0 critical SCA defects)
 npm test                      # exit 0 across full suite
 npx -y @gripm/playbook check-loc
 npx -y @gripm/playbook audit --strict
@@ -137,6 +139,7 @@ Update **only** the project's canonical `release.notesSource` (e.g. `docs/RELEAS
 - Prohibited in public release titles: `v1.2.0 - Fix DEV-123 and PLAY-045`.
 - Required standard: `v1.2.0 - Offline Sync Resilience and Filter Navigation`.
 - Use standard hyphens with spaces (` - `), never em-dash or en-dash.
+- **Structured `backlog/releases.json` Two-Stage Status Contract:** When `notesSource` is `backlog/releases.json`, insert the new release entry with `"status": "unreleased"` during Stage 1 (Pre-Deploy) so `backlog:check` passes while tasks remain `ready`; flip it to `"status": "released"` strictly in Stage 2 (Post-Deploy) alongside `ready -> done` reconciliation and regenerate `CHANGELOG.md`.
 - If `release.syncCommand` is configured in `.gripm/config.json`, run it to regenerate derived artifacts.
 - Validate editorial hygiene mechanically before committing:
   ```bash
