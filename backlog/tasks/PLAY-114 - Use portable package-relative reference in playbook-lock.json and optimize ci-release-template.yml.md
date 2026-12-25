@@ -1,10 +1,11 @@
 ---
 id: PLAY-114
 title: "Use portable package/relative reference in playbook-lock.json and optimize ci-release-template.yml"
-status: ready
+status: done
+releasedAt: "v3.2.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-25'
 labels:
   - "packaging"
   - "portability"

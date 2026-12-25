@@ -1,10 +1,11 @@
 ---
 id: PLAY-112
 title: "Add npx -y non-interactive rule and interactive CLI exit hygiene to qa-auditor skill"
-status: ready
+status: done
+releasedAt: "v3.2.0"
 claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-25'
 labels:
   - "qa-auditor"
   - "skill"
