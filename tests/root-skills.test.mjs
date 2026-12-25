@@ -242,7 +242,7 @@ describe('backward compatibility for .agents/skills/ init and sync (PLAY-074 AC 
 
     const initTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'compat-init-'));
     fs.writeFileSync(path.join(initTarget, 'package.json'), JSON.stringify({ name: 'compat-init-app' }));
-    await runInit(['--repo', initTarget, '--source', ROOT, '--yes', '--no-board', '--stack', 'pwa']);
+    await runInit(['--repo', initTarget, '--source', ROOT, '--yes', '--roles', '--no-board', '--stack', 'pwa']);
     assert.ok(fs.existsSync(path.join(initTarget, '.agents', 'skills', 'pm-orchestrator', 'SKILL.md')));
     assert.ok(fs.existsSync(path.join(initTarget, '.agents', 'stacks', 'pwa', 'skills', 'pwa-assets-audit', 'SKILL.md')));
     assert.ok(!fs.existsSync(path.join(initTarget, 'skills')), 'consumer init must preserve .agents/ layout');

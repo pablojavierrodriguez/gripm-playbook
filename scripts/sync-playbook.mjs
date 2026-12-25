@@ -357,10 +357,12 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
     lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
   });
 
-  syncHarnessCommands({
-    targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
-    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
-  });
+  if (!Array.isArray(activeSelection.skills) || activeSelection.skills.length > 0) {
+    syncHarnessCommands({
+      targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
+      lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
+    });
+  }
 
   const rawOrphans = isDryRun ? [] : findOrphanedFiles(targetRepo, [...files, ...syncedAgentPaths], lock.files);
   let orphans = rawOrphans;

@@ -44,34 +44,46 @@ Install all 17 skills and 6 actionable slash commands (`/discover`, `/refine`, `
 
 > **Distribution note:** `.claude-plugin/` and `.claude/commands/` are distributed directly via GitHub for the Claude Code Plugin Marketplace rather than inside the npm tarball.
 
-### 4. Full or Lite Repository Governance (`init`) + Zero-Install Gates
+### 4. Minimalist Repository Governance (`init`) + Zero-Install Gates
 
-Configure progressive governance (`lite`, `standard`, or `strict` tiers across 7 harness adapters: Antigravity, Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode, and clean-session fallback):
+One deterministic default installs only what prevents agent slop and regressions - no ceremonies, no backlog scaffolding, and no role bloat unless you opt in:
 
 ```bash
 npx @gripm/playbook init
 ```
 
-> **Standalone `lite` default:** Running `npx @gripm/playbook init --yes` in a standalone repository defaults to the `lite` tier and skips `backlog/tasks/` and `.gripm/config.json`. Pass `--board` or `--tier standard` / `--tier strict` to create the tracked item pool and Gripm Board config.
+**What `init` installs by default:**
+- Minimal `AGENTS.md` (< 80 lines) with the Verification Pyramid and git safety guardrails.
+- Mechanical gate scripts in `package.json` (`verify`, `audit-repo`, `check-loc`, `commit-msg`, `playbook:sync`).
+- Native adapter for your detected/selected IDE harness (Antigravity, Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode, or none).
+- Auto-detected stack packs (from 8 optional stack packs).
+- Cryptographic baseline in `.gripm/playbook-lock.json` (portable package reference, no absolute machine paths).
 
-```text
-  gripm · Playbook Onboarding
-  ✔ Selected tier: lite | standard | strict
-  ✔ Detected stack: react, nextjs, typescript-strict (or any of 8 stack packs)
-  ✔ Installed 7 core skills + stack skills (.agents/) + 6 slash commands
-  ✔ Configured package CLI gates (playbook gate, verify, audit, audit-repo, check-loc)
-  ✔ Configured native harness adapters (AGENTS.md, CLAUDE.md, .cursor/rules/, .github/, .windsurf/, opencode.json)
-  ✔ Recorded sha256 baseline in .gripm/playbook-lock.json
-```
-
-Run static UX, repo health, modularity, and verification gates on any repo with zero permanent install:
+**Explicit opt-in flags (add only what your team uses):**
+- `--board` - Adds `backlog/tasks/`, `STATE_MACHINE.md`, `gate-qa`, and task-tracked workflow.
+- `--sprints` - Adds sprint planning templates (`SPRINT_SPEC_TEMPLATE.md`) for teams running timeboxes (omitted for pure Kanban).
+- `--roles` - Installs the 7 core role skills (`pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, `market-researcher`, `code-level-ux-auditor`, `release-management`) and 6 slash commands.
+- `--ci` - Scaffolds `.github/workflows/gripm-audit.yml` pinned to `pablojavierrodriguez/gripm-playbook@v3`.
 
 ```bash
-npx -y @gripm/playbook audit        # Static UX & accessibility audit (UX-001 to UX-021 by profile)
-npx -y @gripm/playbook audit-repo   # Multi-stack codebase health, LOC budget & anti-slop score
-npx -y @gripm/playbook check-loc    # File modularity & 1000 LOC ceiling check
-npx -y @gripm/playbook verify       # Taskless diff & Verification Pyramid (Standalone Mode)
-npx -y @gripm/playbook gate --diff  # Mechanical diff gate against --base <branch>
+# Minimalist default (deterministic gates + minimal AGENTS.md)
+npx @gripm/playbook init --yes
+
+# Opt in to backlog tracking + role skills + CI workflow
+npx @gripm/playbook init --board --roles --ci --yes
+```
+
+> **Upgrading existing installations (`sync`):** Legacy flags (`--tier lite|standard|strict`, `--preset`, `--mode`, `--methodology`) remain silently accepted for backwards compatibility. Running `npx @gripm/playbook sync` preserves your existing installed profile, never overwrites `AGENTS.md`, and protects every locally customized file via `.gripm/playbook-lock.json`.
+
+Run static UX, repo health, modularity, anti-gaming, and verification gates on any repo with zero permanent install:
+
+```bash
+npx -y @gripm/playbook audit              # Static UX & accessibility audit (UX-001 to UX-021 by profile)
+npx -y @gripm/playbook audit-repo         # Multi-stack codebase health, LOC budget & anti-slop score
+npx -y @gripm/playbook check-loc          # File modularity & 1000 LOC ceiling check
+npx -y @gripm/playbook verify             # Taskless diff, anti-gaming test checks & Verification Pyramid
+npx -y @gripm/playbook gate --diff        # Mechanical diff gate against --base <branch>
+npx -y @gripm/playbook explain SLOP-004   # Human-readable rule explanation and fix guidance
 ```
 
 Keep an existing installation up to date without overwriting local customizations:
@@ -82,10 +94,11 @@ npx @gripm/playbook sync
 
 ### Catalog Summary
 
+- **1 Default + 4 Direct Opt-Ins:** Minimalist deterministic control by default, with explicit opt-in modules (`--board`, `--sprints`, `--roles`, `--ci`) and zero breaking changes for legacy `--tier` setups.
+- **Mechanical Anti-Gaming & Anti-Slop Checks:** Detects type/lint suppressions (`SLOP-001`..`SLOP-003`), newly introduced `.skip`/`.only`/`test.todo` test bypasses (`SLOP-004`), and net assertion removal in modified test files (`SLOP-005`).
 - **17 Skills** ([`skills/`](skills)): 7 stack-agnostic core role skills + 10 specialized stack skills, discoverable via [`llms.txt`](llms.txt) and `skills.sh`.
 - **8 Optional Stack Packs** ([`.agents/stacks/`](.agents/stacks)): `react`, `nextjs`, `typescript-strict`, `node-api`, `testing`, `python-api`, `mobile`, `pwa`.
 - **6 Actionable Slash Commands** ([`.claude/commands/`](.claude/commands)): `/discover`, `/refine`, `/audit-ux`, `/audit-health`, `/qa-blind`, `/ship` (dual-mode: Standalone default and Tracked opt-in).
-- **3 Progressive Governance Tiers:** `lite` (zero backlog paperwork), `standard` (pragmatic `backlog/tasks/` + `gate-qa`), `strict` (enterprise `--strict` gates + `dev -> main` release flow).
 - **7 Harness Adapters:** Antigravity (`AGENTS.md`), Claude Code (`CLAUDE.md`, `.claude/agents/`, `.claude/commands/`), Cursor (`.cursor/rules/*.mdc`), VS Code Copilot (`.github/copilot-instructions.md`), Windsurf (`.windsurf/rules/` + `.windsurf/workflows/`), OpenCode (`opencode.json`), plus `--harnesses none` / clean-session fallback.
 
 ---
@@ -181,12 +194,13 @@ All tools run on Node.js (`>= 18`) with zero external runtime dependencies. Cons
 
 | Command | Purpose |
 | :--- | :--- |
-| `npx @gripm/playbook init` | Interactive onboarding wizard, stack detector, governance tier (`lite`/`standard`/`strict`), and 7 harness adapters |
+| `npx @gripm/playbook init` | Minimalist deterministic onboarding with 4 direct opt-ins (`--board`, `--sprints`, `--roles`, `--ci`), stack detection, and 7 harness adapters |
 | `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization tracking and rollback backups |
-| `npx -y @gripm/playbook verify` | Taskless diff & Verification Pyramid execution in Standalone Mode |
+| `npx -y @gripm/playbook verify` | Taskless diff, anti-gaming test checks (`SLOP-004`/`SLOP-005`), and Verification Pyramid execution |
 | `npx -y @gripm/playbook gate <ID>` | Mechanical transition gate (`start`, `submit` with preventive LOC check, `unblock`, `--diff`, and `review -> ready`) |
 | `npx -y @gripm/playbook audit` | Static UX & accessibility auditor (`--strict`, `--format json`, `--rule UX-NNN`, `--update-baseline`) |
 | `npx -y @gripm/playbook audit-repo` | Multi-stack repository health & anti-slop diagnostic engine (`--strict`, `--format json`, `--quiet`) |
+| `npx -y @gripm/playbook explain <CODE>` | Prints root cause, remediation, and examples for any `UX-*`, `SLOP-*`, `LOC-*`, or `REL-*` rule |
 | `npx -y @gripm/playbook check-loc` | Modularity monitor flagging files approaching the 500 LOC warning or 1000 LOC ceiling |
 | `npx -y @gripm/playbook commit-msg` | Conventional Commits validator enforcing commit format and configurable language rules |
 | `npx -y @gripm/playbook extract-notes` | Agnostic release notes extractor (`CHANGELOG.md` / `releases.json`) with Anti-Em-Dash sanitization |

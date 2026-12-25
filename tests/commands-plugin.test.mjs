@@ -123,7 +123,7 @@ describe('init & sync installation of workflows and harness commands (PLAY-080)'
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'claude-cmds-app' }), 'utf8');
 
     const initRes = spawnSync(process.execPath, [
-      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'claude', '--no-board', '--yes',
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'claude', '--roles', '--no-board', '--yes',
     ], { encoding: 'utf8' });
     assert.equal(initRes.status, 0, initRes.stderr || initRes.stdout);
 
@@ -155,7 +155,7 @@ describe('init & sync installation of workflows and harness commands (PLAY-080)'
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'none-cmds-app' }), 'utf8');
 
     const res = spawnSync(process.execPath, [
-      INIT_CLI, '--repo', repo, '--source', ROOT, '--harnesses', 'none', '--no-board', '--yes',
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harnesses', 'none', '--roles', '--no-board', '--yes',
     ], { encoding: 'utf8' });
     assert.equal(res.status, 0, res.stderr || res.stdout);
 
@@ -173,7 +173,7 @@ describe('init & sync installation of workflows and harness commands (PLAY-080)'
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'ws-cmds-app' }), 'utf8');
 
     const res = spawnSync(process.execPath, [
-      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'windsurf', '--no-board', '--yes',
+      INIT_CLI, '--repo', repo, '--source', ROOT, '--harness', 'windsurf', '--roles', '--no-board', '--yes',
     ], { encoding: 'utf8' });
     assert.equal(res.status, 0, res.stderr || res.stdout);
 

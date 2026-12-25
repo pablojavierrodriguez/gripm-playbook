@@ -598,6 +598,7 @@ describe('Native Claude sub-agents, Windsurf adapter, and 7-mode harness matrix 
       '--repo', allRepo,
       '--source', REPO_ROOT,
       '--harnesses', 'all',
+      '--roles',
       '--no-board',
       '--yes',
     ], { encoding: 'utf8' });

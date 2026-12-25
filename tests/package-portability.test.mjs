@@ -253,11 +253,12 @@ Feature ready for certification.
 
     const pkg = JSON.parse(fs.readFileSync(path.join(sandbox, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts.test, 'jest', 'must preserve original consumer test script');
-    assert.equal(pkg.scripts['gate:qa'], 'playbook gate');
-    assert.equal(pkg.scripts['gate:review'], 'playbook review');
+    assert.equal(pkg.scripts['verify'], 'playbook verify');
     assert.equal(pkg.scripts['audit:ux'], 'playbook audit');
-    assert.equal(pkg.scripts['audit:ux:strict'], 'playbook audit --strict');
+    assert.equal(pkg.scripts['audit:repo'], 'playbook audit-repo');
     assert.equal(pkg.scripts['check:loc'], 'playbook check-loc');
+    assert.equal(pkg.scripts['validate:commit'], 'playbook validate-commit');
+    assert.equal(pkg.scripts['gate:qa'], undefined, 'minimalist default omits board gate:qa unless --board is passed');
   });
 
   test('package.json exports all CLI binaries and files exist on disk', () => {

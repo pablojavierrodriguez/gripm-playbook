@@ -7,20 +7,21 @@
 - Granular skill install via skills.sh: `npx skills add pablojavierrodriguez/gripm-playbook`
 - Antigravity native plugin (17 skills, 6 native role subagents, opt-in safety hooks via progressive disclosure): `agy plugin install pablojavierrodriguez/gripm-playbook`
 - Claude Code Plugin Marketplace: `/plugin marketplace add pablojavierrodriguez/gripm-playbook` then `/plugin install gripm-playbook@gripm-playbook`
-- Full or Lite repository governance (`lite`, `standard`, `strict` tiers across 7 harness adapters): `npx @gripm/playbook init`
+- Minimalist repository governance (1 deterministic default + explicit opt-ins `--board`, `--sprints`, `--roles`, `--ci` across 7 harness adapters): `npx @gripm/playbook init`
 - Non-destructive sync and stack pack updates: `npx @gripm/playbook sync --stack <name>`
 
-> Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init`: Installing the global Antigravity plugin provides Standalone `lite` skills and native role subagents automatically with zero repo files (no need to run `init`). Run `npx @gripm/playbook init` only when teams version `.agents/`, Tracked Mode `backlog/tasks/`, or multi-IDE adapters in Git, preventing accidental skill or `AGENTS.md` duplication.
+> Global Antigravity Plugin vs. Per-Repository `npx @gripm/playbook init`: Installing the global Antigravity plugin provides Standalone skills and native role subagents automatically with zero repo files (no need to run `init`). Run `npx @gripm/playbook init` when teams want deterministic repo gates (`AGENTS.md`, `package.json` scripts, multi-IDE adapters) or opt-in modules (`--board`, `--sprints`, `--roles`, `--ci`) versioned in Git.
 
 ## Zero-Install CLI Gates
 
-Run deterministic quality, UX, and modularity gates directly without permanent installation:
+Run deterministic quality, UX, anti-gaming, and modularity gates directly without permanent installation:
 
 - `npx -y @gripm/playbook audit` - Static code-level UX and accessibility audit (`UX-001` to `UX-021`, profiles: `web-core`, `mobile-shell`, `editorial-hygiene`)
-- `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, LOC budget, and anti-slop diagnostic
+- `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, LOC budget, and anti-slop diagnostic (`SLOP-001` to `SLOP-005`)
 - `npx -y @gripm/playbook check-loc` - File modularity and 1000 LOC ceiling checker
-- `npx -y @gripm/playbook verify` - Taskless diff and Verification Pyramid runner (Standalone Mode)
+- `npx -y @gripm/playbook verify` - Taskless diff, test-integrity anti-gaming checks (`SLOP-004`/`SLOP-005`), and Verification Pyramid runner
 - `npx -y @gripm/playbook gate --diff` - Mechanical diff gate against `--base <branch>`
+- `npx -y @gripm/playbook explain <CODE>` - Rule reference and fix guidance for any `UX-*`, `SLOP-*`, `LOC-*`, or `REL-*` code
 
 ## Core Skills (7 Stack-Agnostic Roles)
 
@@ -71,4 +72,4 @@ Run deterministic quality, UX, and modularity gates directly without permanent i
 - [TEAM_PLAYBOOK.md](./.agents/TEAM_PLAYBOOK.md) - Role matrix, Context Isolation Contract, 7 harness mappings, and SDD/worktree isolation
 - [STATE_MACHINE.md](./.agents/STATE_MACHINE.md) - Canonical delivery statuses, transition guards, and release invariants
 - [git-workflow.md](./.agents/rules/git-workflow.md) - Commit discipline, multi-agent peer discovery, and release deployment protocol
-- [README.md](./README.md) - Framework overview, installation paths, tiers, and CLI reference
+- [README.md](./README.md) - Framework overview, installation paths, opt-in flags, and CLI reference
