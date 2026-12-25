@@ -351,7 +351,7 @@ When a retrospective identifies a technical gotcha or defect:
 - **[CI Release Template](templates/ci-release-template.yml)** - Reusable idempotent GitHub Actions workflow for npm provenance publish and GitHub Releases.
 - **[Backlog Specification](docs/BACKLOG.md)** - Task frontmatter schema and hygiene rules in `backlog/tasks/`.
 - **[Contributing Guide](CONTRIBUTING.md)** - Repository self-validation (`npm run check:all`), test standards, and rule authoring.
-- **[Gripm Visual Board](https://github.com/pablojavierrodriguez/gripm)** - Optional web companion that renders and manages the same `backlog/tasks/*.md` files in real time.
+- **[Gripm Board (`@gripm/board`)](https://github.com/pablojavierrodriguez/gripm)** ([npm](https://www.npmjs.com/package/@gripm/board) | [Live Demo](https://gripm.vercel.app/)) - Optional local-first visual cockpit and `gripm-mcp` server that renders and manages the same `backlog/tasks/*.md` files in real time.
 
 ---
 

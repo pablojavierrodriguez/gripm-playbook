@@ -73,3 +73,10 @@ Run deterministic quality, UX, anti-gaming, and modularity gates directly withou
 - [STATE_MACHINE.md](./.agents/STATE_MACHINE.md) - Canonical delivery statuses, transition guards, and release invariants
 - [git-workflow.md](./.agents/rules/git-workflow.md) - Commit discipline, multi-agent peer discovery, and release deployment protocol
 - [README.md](./README.md) - Framework overview, installation paths, opt-in flags, and CLI reference
+
+## Ecosystem Links
+
+- [npm: @gripm/playbook](https://www.npmjs.com/package/@gripm/playbook) - Published npm package for Gripm Playbook
+- [GitHub: Gripm Board](https://github.com/pablojavierrodriguez/gripm) - Optional local-first visual Kanban cockpit and `gripm-mcp` server
+- [npm: @gripm/board](https://www.npmjs.com/package/@gripm/board) - Published npm package for Gripm Board
+- [Live Demo](https://gripm.vercel.app/) - Hosted read-only Gripm Board demo and `/llms.txt`
