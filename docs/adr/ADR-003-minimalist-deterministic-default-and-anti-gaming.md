@@ -28,7 +28,7 @@ In parallel, real-world agent sessions showed a recurring failure mode that exis
 ## Decision
 
 1. **`playbook init` defaults to a single minimalist deterministic profile (`PLAY-118`):**
-   - Installs minimal `AGENTS.md` (< 80 LOC), mechanical `package.json` gate scripts (`MINIMAL_SCRIPTS`), detected/selected harness adapter, auto-detected stack packs, and `.gripm/playbook-lock.json`.
+   - Installs minimal `AGENTS.md` (< 80 LOC), mechanical `package.json` gate scripts (`MINIMAL_SCRIPTS`), detected/selected harness adapter, auto-detected stack packs, and the target repository sha256 lockfile.
    - Exposes 4 direct opt-in flags: `--board`, `--sprints`, `--roles`, `--ci`.
    - Retains silent backwards compatibility for legacy flags (`--tier`, `--preset`, `--mode`, `--methodology`, `--skills`, `--scripts`, `--docs`) and preserves existing installations during `playbook sync`.
 2. **Mechanical test-integrity anti-gaming rules (`PLAY-119`):**
