@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { c } from './terminal.mjs';
+import { loadCatalogFromManifest, applySelectionFlag, parseHarnessSelection } from './selection.mjs';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -244,4 +245,62 @@ export function routeCli(subcommand, rest, fallbackSync) {
   } else {
     fallbackSync(subcommand === 'sync' ? rest : [subcommand, ...rest].filter(Boolean));
   }
+}
+
+export function parseSyncArgs(argv) {
+  const catalog = loadCatalogFromManifest();
+  const opts = {
+    repo: process.cwd(), source: null, tag: null, remote: null, stacks: [], rawHarnesses: [], harnesses: null,
+    initAgents: false, dryRun: false, force: false, yes: false, manifest: true,
+    adopt: false, history: true, listStacks: false, help: false, installScripts: false,
+    methodology: null,
+    skills: null, rules: null, scripts: null, docs: null, noSkills: false, noRules: false, noScripts: false, noDocs: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = () => argv[++i];
+    switch (arg) {
+      case 'sync': break;
+      case '--repo': case '-r': opts.repo = path.resolve(next()); break;
+      case '--source': case '--from': opts.source = path.resolve(next()); break;
+      case '--tag': case '-t': case '--branch': case '-b': opts.tag = next(); break;
+      case '--remote': opts.remote = next(); break;
+      case '--methodology': {
+        const val = (next() || '').toLowerCase();
+        if (val !== 'kanban' && val !== 'scrum') { console.error(`Unknown methodology "${val}". Available: kanban, scrum`); process.exit(2); }
+        opts.methodology = val; break;
+      }
+      case '--stack': case '-s': opts.stacks.push(next()); break;
+      case '--harness': case '--harnesses': opts.rawHarnesses.push(next()); break;
+      case '--no-harness': case '--no-harnesses': opts.rawHarnesses.push('none'); break;
+      case '--skills': case '--scripts': case '--no-scripts': case '--docs': case '--no-docs':
+      case '--rules': case '--no-rules':
+        applySelectionFlag(arg, next, catalog, opts);
+        break;
+      case '--init-agents': opts.initAgents = true; break;
+      case '--install-scripts': opts.installScripts = true; break;
+      case '--dry-run': opts.dryRun = true; break;
+      case '--force': opts.force = true; break;
+      case '--adopt': opts.adopt = true; break;
+      case '--no-history': opts.history = false; break;
+      case '--yes': case '-y': opts.yes = true; break;
+      case '--no-manifest': opts.manifest = false; break;
+      case '--list-stacks': opts.listStacks = true; break;
+      case '--help': case '-h': opts.help = true; break;
+      default:
+        console.error(`Unknown option: ${arg}`);
+        process.exit(2);
+    }
+  }
+
+  if (opts.rawHarnesses.length) {
+    try { opts.harnesses = parseHarnessSelection(opts.rawHarnesses); }
+    catch (err) { console.error(`Fatal: ${err.message}`); process.exit(2); }
+  }
+  if (opts.skills !== null || opts.rules !== null || opts.scripts !== null || opts.docs !== null || opts.noScripts || opts.noDocs || opts.noRules) {
+    opts.selection = { skills: opts.skills, rules: opts.noRules ? [] : opts.rules, scripts: opts.noScripts ? [] : opts.scripts, docs: opts.noDocs ? [] : opts.docs };
+  }
+
+  return opts;
 }

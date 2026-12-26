@@ -1,0 +1,124 @@
+name: CI (PR & Dev Verification)
+
+# Canonical PR / dev CI workflow for Gripm Playbook projects.
+# Complements templates/ci-release-template.yml with two built-in defaults:
+#   1. Anti-duplicate concurrency on dev -> main PRs (avoids running push + pull_request in parallel).
+#   2. Native path-filtering for docs/backlog/.agents-only commits (runs fast validation on dev/PRs,
+#      always runs the full suite on main and workflow_dispatch).
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+# Deduplicates parallel push (refs/heads/dev) + pull_request (refs/pull/N/merge) runs
+# for the same branch while never cancelling main builds.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect Changed Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.filter.outputs.docs_only }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Always run the full suite on main or manual workflow_dispatch.
+          if [[ "${GITHUB_REF:-}" == "refs/heads/main" || "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Scope: full suite (main or manual dispatch)."
+            exit 0
+          fi
+
+          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+            CHANGED=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" || true)
+          else
+            BEFORE="${{ github.event.before }}"
+            if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              CHANGED=$(git diff --name-only "$BEFORE" "${GITHUB_SHA}" || true)
+            else
+              CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+            fi
+          fi
+
+          if [[ -z "$CHANGED" ]]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Scope: full suite (could not determine diff)."
+            exit 0
+          fi
+
+          # Non-code paths shared across Gripm Playbook projects.
+          NON_CODE_REGEX='^(backlog/|docs/|\.agents/|BACKLOG\.md$|CHANGELOG\.md$|README\.md$|AGENTS\.md$|\.gripm/playbook-lock\.json$)'
+          CODE_CHANGES=$(echo "$CHANGED" | grep -Ev "$NON_CODE_REGEX" || true)
+
+          if [[ -z "$CODE_CHANGES" ]]; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Scope: docs/backlog/.agents only (fast validation)."
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Scope: code changes detected (full Verification Pyramid)."
+          fi
+
+  quality:
+    name: Quality Gate
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js runtime
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fast lane: always runs (including docs/backlog/.agents-only commits).
+      - name: Docs & Backlog Validation
+        run: |
+          if npm run | grep -qE '^\s+validate$'; then npm run validate; fi
+          if npm run | grep -qE '^\s+backlog:check$'; then npm run backlog:check; fi
+
+      # Full Verification Pyramid: skipped on docs/backlog/.agents-only commits in dev/PRs.
+      - name: Code Verification Pyramid (Typecheck, Tests, Build)
+        if: needs.changes.outputs.docs_only != 'true'
+        run: |
+          npm test
+          if npm run | grep -qE '^\s+build$'; then npm run build; fi
+
+      # Optional: if your project runs Playwright E2E or Lighthouse, keep it gated by docs_only != 'true'
+      # and cache Playwright browsers by package-lock.json:
+      # - name: Cache Playwright browsers
+      #   if: needs.changes.outputs.docs_only != 'true'
+      #   uses: actions/cache@v4
+      #   with:
+      #     path: ~/.cache/ms-playwright
+      #     key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}

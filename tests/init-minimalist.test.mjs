@@ -50,6 +50,7 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
     assert.ok(!fs.existsSync(path.join(tmp, '.agents/agents')), 'minimalist default must not install orphan .agents/agents/*.md without --roles');
     assert.ok(!fs.existsSync(path.join(tmp, '.agents/workflows/discover.md')));
     assert.ok(!fs.existsSync(path.join(tmp, '.github/workflows/gripm-audit.yml')));
+    assert.ok(!fs.existsSync(path.join(tmp, 'templates/ci-pr-template.yml')), 'minimalist default must not install templates/ci-pr-template.yml without --ci');
     assert.ok(!fs.existsSync(path.join(tmp, 'templates/ci-release-template.yml')), 'minimalist default must not install templates/ci-release-template.yml without --ci');
 
     const lock = readLock(tmp);
@@ -115,6 +116,7 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
 
     const wfPath = path.join(tmp, '.github/workflows/gripm-audit.yml');
     assert.ok(fs.existsSync(wfPath));
+    assert.ok(fs.existsSync(path.join(tmp, 'templates/ci-pr-template.yml')), '--ci must install templates/ci-pr-template.yml');
     assert.ok(fs.existsSync(path.join(tmp, 'templates/ci-release-template.yml')), '--ci must install templates/ci-release-template.yml');
     const wf = fs.readFileSync(wfPath, 'utf8');
     assert.match(wf, /uses:\s*pablojavierrodriguez\/gripm-playbook@v3/);

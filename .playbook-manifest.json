@@ -64,6 +64,7 @@
     "scripts/lib/hooks-manager.mjs",
     "scripts/audit-harness.mjs",
     "scripts/lib/harness-auditor.mjs",
+    "templates/ci-pr-template.yml",
     "templates/ci-release-template.yml",
     "docs/sprints/SPRINT_SPEC_TEMPLATE.md",
     "docs/DOMAIN_TEMPLATE.md"

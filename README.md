@@ -60,7 +60,7 @@ npx @gripm/playbook init --yes
 npx @gripm/playbook init --board --yes                # Adds backlog/tasks/, STATE_MACHINE.md, .gripm/config.json, gate:qa, gate:review
 npx @gripm/playbook init --sprints --yes              # Adds Scrum SPRINT_SPEC_TEMPLATE.md (default is pure Kanban)
 npx @gripm/playbook init --roles --yes                # Installs the 7 core role skills + 6 slash commands
-npx @gripm/playbook init --ci --yes                   # Generates .github/workflows/gripm-audit.yml (v3 Action + SARIF)
+npx @gripm/playbook init --ci --yes                   # Generates .github/workflows/gripm-audit.yml (v3 Action + SARIF) + templates/ci-{pr,release}-template.yml
 ```
 
 Keep an existing setup updated without overwriting `AGENTS.md` or local customizations:
@@ -158,7 +158,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pablojavierrodriguez/gripm-playbook@v3
         with:
           strict: false         # true fails PRs on critical LOC/suppression violations
