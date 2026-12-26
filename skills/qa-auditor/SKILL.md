@@ -236,6 +236,10 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 - Every local storage, client cache, or database schema migration must include an automated upgrade-path test that hydrates data in the **current production payload/schema format** before executing the migration.
 - Verify lossless transformation, valid post-migration defaults/invariants, and idempotency when the migration runs more than once.
 
+### 9. Public Surface & Docs Parity
+
+- Whenever a diff modifies CLI flags, behavioral defaults, `.gripm/config.json` schema, or MCP tools, verify that `README.md` (and localized variants), `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and relevant ADRs are updated in the same diff. Reject (`REJECTED`) any public surface change that leaves user-facing documentation describing obsolete behavior.
+
 ---
 
 ## Accessibility
@@ -251,27 +255,9 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 
 Every mechanical failure in `gate-qa`, `verify`, `anti-slop`, and `audit-repo` emits a stable canonical code in human, `--format json`, and `--format sarif` outputs. Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for offline remediation steps:
 
-| Code | Category | Meaning |
-| :--- | :--- | :--- |
-| `GATE-001` | Gate | Invalid state for requested transition (T0/T1/T2) |
-| `GATE-002` | Gate | Anti-self-certification violation (`claimed_by` matches certifying actor) |
-| `GATE-003` | Gate | Unchecked or malformed acceptance criteria block |
-| `GATE-004` | Gate | Unresolved or missing task dependency |
-| `GATE-005` | Gate | Release (`done`/`releasedAt`) or terminal reason (`blocked`/`dismissed`) mismatch |
-| `GATE-006` | Gate | Malformed or ambiguous task frontmatter |
-| `GATE-007` | Gate | Duplicate task ID collision across `backlog/tasks/` |
-| `GATE-008` | Gate | Invalid task `priority` value (must be `high`, `medium`, or `low`) |
-| `GATE-009` | Gate | Task target file not found in `backlog/tasks/` |
-| `GATE-010` | Gate | Verification pyramid step failed or no verification steps ran |
-| `SLOP-001` | Anti-Slop | Type evasion via chained cast (`as unknown as` / `as any as`) |
-| `SLOP-002` | Anti-Slop | Quality suppression (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code |
-| `SLOP-003` | Anti-Slop | File line-count ceiling exceeded (`>= 1000 LOC`) |
-| `SLOP-004` | Anti-Slop | Test skip or focus directive (`.skip`, `.only`, `xit`, `xdescribe`, `test.todo`) introduced in test diff |
-| `SLOP-005` | Anti-Slop | Net test assertion removal (`assert.*`, `expect(...)`) in modified test file |
-| `DRIFT-001` | Drift | Living documentation references a missing file or directory path |
-| `DRIFT-002` | Drift | Living documentation references a missing `npm run <script>` in `package.json` |
-| `DRIFT-003` | Drift | Task frontmatter `scope`/`files` lists paths untouched by `git diff` |
-| `DRIFT-004` | Drift | `git diff` modified code files outside the task's declared `scope`/`files` |
+- **Gate:** `GATE-001` (invalid transition state), `GATE-002` (self-certification), `GATE-003` (unchecked/malformed ACs), `GATE-004` (unresolved dependency), `GATE-005` (`done`/`releasedAt` or terminal reason mismatch), `GATE-006` (malformed frontmatter), `GATE-007` (duplicate task ID), `GATE-008` (invalid priority), `GATE-009` (task not found), `GATE-010` (pyramid step failed or skipped).
+- **Anti-Slop:** `SLOP-001` (chained cast `as unknown as`), `SLOP-002` (quality suppression in prod), `SLOP-003` (`>= 1000 LOC`), `SLOP-004` (`.skip`/`.only`/`test.todo` in test diff), `SLOP-005` (net test assertion removal).
+- **Drift:** `DRIFT-001` (missing doc file/dir path), `DRIFT-002` (missing `npm run <script>`), `DRIFT-003` (declared `scope`/`files` untouched), `DRIFT-004` (diff modified code outside declared `scope`/`files`).
 
 ---
 

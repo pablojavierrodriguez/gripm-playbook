@@ -122,6 +122,8 @@ npx -y @gripm/playbook audit --strict
 npm run build
 ```
 
+- **Consumer Cold-Start Smoke Check (Minor/Major):** Before cutting a Minor or Major release of a CLI or framework package, run a fresh temp-dir `init` + `audit`/`check` against the built package to verify clean exit (`code 0`), zero local machine path leaks (e.g. `/home/...`), and zero duplicate config keys.
+
 *Abort Condition:* If any step fails, halt the release immediately and return actionable reports to engineering.
 
 ### 3. Objective SemVer 2.0 & Single-Source Release Notes
@@ -156,22 +158,24 @@ Before creating the release commit or mutating `main`, present a concise **Go / 
 2. **Explicit Point of No Return:**
    - Declare the exact irreversible boundary (destructive DDL, `npm publish` registry immutability, or `git push origin main --tags`) and confirm all reversible checks are green before crossing it.
 
-### 5. Canonical Git Flow (`dev` -> `main`)
+### 5. Canonical Git Flow (`dev` -> `main` - PR-First Gate)
 
 1. Bump `package.json` (and `package-lock.json` if applicable) and stage only version manifests, canonical notes + derived artifacts, and release SQL if applicable (**do not** mark backlog tasks `done` yet).
 2. Obtain **explicit verbal authorization** from the human PO for commit and push.
-3. Create the pure release commit on `dev` and fast-forward into `main`:
+3. Create the pure release commit on `dev`, push `origin/dev`, and open the release PR (`dev -> main`):
    ```bash
    git add package.json package-lock.json <canonical-notes-and-derived-files>
    git commit -m "release(vX.Y.Z): prepare vX.Y.Z"
-   git checkout main
-   git pull origin main
-   git merge --ff-only dev
+   git push origin dev
+   gh pr create --base main --head dev --title "release(vX.Y.Z): prepare vX.Y.Z"
    ```
-4. **Tag & Push:**
-   - **Automated CI Release Pipelines:** Push `main` (`git push origin main`) and let CI run tests, publish, and atomically create the tag and GitHub Release (Anti-Premature-Tagging Rule).
-   - **Manual / CLI-Driven Pipelines:** Execute the deploy from `main`, then create and push the annotated tag:
+4. **Remote CI & Merge Gate:**
+   - Wait for **100% green remote CI** on the PR (cross-platform matrix, smoke tests, CodeQL). Never push directly to `main` when a PR workflow exists.
+   - Merge the PR into `main` only after green CI and explicit PO merge confirmation.
+   - **Automated CI Release Pipelines:** Merging into `main` triggers CI publish and atomic tag + GitHub Release creation (Anti-Premature-Tagging Rule).
+   - **Manual / CLI-Driven Pipelines (or repos without PR workflows):** Pull `origin/main` (or fast-forward `main` locally when no PR workflow exists), execute the deploy from `main`, then create and push the annotated tag if not tagged by CI:
      ```bash
+     git checkout main && git pull origin main
      git tag -a vX.Y.Z -m "vX.Y.Z - Release title"
      git push origin main --tags
      ```
@@ -246,11 +250,11 @@ The audit verifies:
 
 ### Pre-Deploy (`dev` -> `main`)
 - [ ] Working tree clean, `dev` synced, and `main..dev` range audited
-- [ ] Verification Pyramid green on `dev` (`verify`, `validate`, `test`, `check-loc`, `audit --strict`, `build`)
+- [ ] Verification Pyramid green on `dev` (`verify`, `validate`, `test`, `check-loc`, `audit --strict`, `build`) + Consumer Cold-Start Smoke Check (Minor/Major)
 - [ ] SemVer 2.0 version calculated and canonical `notesSource` updated (plus `release.syncCommand` if configured)
 - [ ] Editorial check green (`npx -y @gripm/playbook extract-notes vX.Y.Z --check`)
 - [ ] Pre-Cut Go / No-Go Brief presented (Rollback Plan + migration compatibility + Point of No Return)
-- [ ] Pure `release(vX.Y.Z)` commit created (no app logic, no premature `done`), merged `--ff-only` into `main`, and pushed/tagged with explicit PO confirmation
+- [ ] Pure `release(vX.Y.Z)` commit pushed to `origin/dev`, PR `dev -> main` 100% green on remote CI, and merged to `main` with explicit PO confirmation
 
 ### Post-Deploy (after confirming production)
 - [ ] Production deployment physically verified healthy from `main`

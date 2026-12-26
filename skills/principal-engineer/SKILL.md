@@ -51,27 +51,14 @@ This skill works identically whether installed standalone via `npx skills add` o
 
 ### 3. Domain Invariants
 
-Invariants are **declared before they are coded**. Recommended format:
+Invariants are **declared before they are coded**:
 
 ```ts
 // Invariant: <rule in one sentence>
 export function assert<X extends T>(x: X): X { /* ... */ throw new InvariantViolation() }
 ```
 
-Categories that appear in nearly every domain:
-
-| Category | Generic Example | Associated Trap |
-| :--- | :--- | :--- |
-| **Sign and magnitude consistency** | A consumption or decrement never increases inventory or capacity; it is subtracted. | Accumulating a reduction as if it were net availability. |
-| **Atomic rollback** | Unlinking or deleting a dependent item deterministically restores the parent's counter or state. | Leaving residual references or metrics after unlinking. |
-| **Absence is not deficit** | With 0 records, emit a calm neutral empty state, not an indicator that infers error. | Treating an empty list or initial state as a system failure. |
-| **Empty collection is server truth ("Empty Array != Fallback")** | An HTTP 200 with `[]` represents 0 records, clearing local caches. | Falling back to local cache when remote array is empty (`data?.length ? data : cache`), resurrecting deleted zombie entities. |
-| **Unit normalization** | Every aggregation or projection converts heterogeneous magnitudes (time, bytes, measures) to the canonical target unit. | Adding milliseconds to seconds, or kilobytes to megabytes without conversion. |
-| **Entity identity** | Every entity created on the client carries a valid identifier for the target schema. | Malformed IDs rejected by the database or API. |
-| **Export / backup / purge round-trip** | Every persisted field on a user entity survives export/backup/restore losslessly and is cleared on hard reset/purge. | Newly added persisted fields silently dropped on restore or left behind after a factory reset/purge. |
-
-> [!IMPORTANT]
-> If the project already declares its invariants in `.agents/rules/`, **those take precedence**. Do not override the project rule with the generic table.
+Common cross-domain invariants to check before coding: **sign/magnitude consistency** (decrements never add), **atomic rollback** (unlinking restores parent counters), **absence is not deficit** (0 records -> calm empty state), **empty array is server truth** (`[]` clears local cache, never falls back to stale cache), **unit normalization**, **entity identity**, and **export/backup/purge round-trip** (persisted fields survive backup/restore and clear on purge). Project-specific invariants in `.agents/rules/` always take precedence.
 
 ### 4. Security and Data
 
@@ -97,6 +84,7 @@ Categories that appear in nearly every domain:
 ### 7. Deliverables
 
 - Clean, concise code following project patterns.
+- **Public Surface & Docs Parity:** Any change to CLI flags, defaults, `.gripm/config.json` schema, or MCP tools MUST update in the same diff: `README.md` (and localized variants), `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and add/update an ADR if an invariant changes.
 - Brief technical breakdown in the final summary / PR (Standalone Mode) or in the `[TECH ARCHITECTURE]` section of the sprint spec (Tracked Mode).
 - Confirmation that verification is green (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode, or `npx -y @gripm/playbook gate submit <ID>` in Tracked Mode).
 
@@ -239,6 +227,7 @@ Follow this diagnostic protocol:
 - [ ] Targeted inner-loop tests are green and single outer-loop compliance gate passed (no redundant back-to-back full-suite runs)
 - [ ] Taskless diff & pyramid check passed (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode) or ACs checked (`- [x]`) and `submit` passed (Tracked Mode)
 - [ ] Repository health score maintained or improved (no new LOC violations or anti-slop debt)
+- [ ] Public surface docs (`README.md`, `llms.txt`, `SKILL.md`, ADRs) updated in the same diff when CLI flags, defaults, schemas, or MCP tools changed
 - [ ] Project invariants respected (`.agents/rules/` if present)
 - [ ] No secrets or sensitive data in code
 - [ ] No performance regression on touched paths

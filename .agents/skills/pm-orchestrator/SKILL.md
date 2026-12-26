@@ -84,6 +84,7 @@ Before considering Gate R1 passed and moving to `doing` (`npx -y @gripm/playbook
 | **Empty States** | What is rendered when there is zero data? Is this a genuine product state or an unconsidered case? |
 | **Mobile IA Reachability** | *(For mobile or bottom-tabbed UIs)* Are all critical entity actions directly reachable from the primary `BottomNav` entry tabs on mobile without dead-end views or hidden secondary/`More` routes? |
 | **Product Trade-offs** | If one approach prioritizes simplicity while another favors completeness, which do we choose and why? |
+| **Simplicity & Subtraction** | Does this preserve the minimalist deterministic core (`VISION.md`)? Before adding any new flag, mode, or config key, can an existing concept be unified, simplified, or removed instead? |
 | **Negative Scope** | What are we explicitly **not** doing in this item? |
 | **Assumptions** | Which of these points are assumptions made by the agent versus explicit user requirements? |
 
