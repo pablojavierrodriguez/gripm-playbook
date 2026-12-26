@@ -1,7 +1,8 @@
 ---
 id: PLAY-120
 title: Enrich npm discoverability keywords and cross-link ecosystem packages in README and llms.txt
-status: ready
+status: done
+releasedAt: "v3.3.0"
 type: feature
 priority: medium
 labels:
@@ -9,7 +10,7 @@ labels:
   - discoverability
   - docs
 created_date: '2026-12-25'
-updated_date: '2026-12-25'
+updated_date: '2026-12-26'
 ---
 
 ## Description

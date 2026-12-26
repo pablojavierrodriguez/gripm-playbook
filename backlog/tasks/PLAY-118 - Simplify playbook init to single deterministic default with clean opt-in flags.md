@@ -1,10 +1,11 @@
 ---
 id: PLAY-118
 title: "Simplify playbook init to a single deterministic default with clean opt-in flags (--board, --sprints, --roles, --ci)"
-status: ready
+status: done
+releasedAt: "v3.3.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-25'
-updated_date: '2026-12-25'
+updated_date: '2026-12-26'
 labels:
   - "cli"
   - "onboarding"
