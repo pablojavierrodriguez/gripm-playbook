@@ -11,8 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createDiagnostic, formatDiagnosticText } from './error-catalog.mjs';
 
-const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
-const TEST_SKIP_OR_ONLY_REGEX = /\.(?:skip|only)\s*\(|\b(?:xit|xdescribe|xtest|fit|fdescribe)\s*\(|\b(?:test|it)\.todo\s*\(/;
+export const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
+export const TEST_SKIP_OR_ONLY_REGEX = /\.(?:skip|only)\s*\(|\b(?:xit|xdescribe|xtest|fit|fdescribe)\s*\(|\b(?:test|it)\.todo\s*\(/;
 const TEST_ASSERTION_REGEX = /\b(?:assert(?:\.[a-zA-Z_$][\w$]*)?|expect)\s*\(/g;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
@@ -51,7 +51,7 @@ export function isInspectableCodePath(filePath) {
   return CODE_EXTENSIONS.has(ext) && !isTestOrFixturePath(filePath);
 }
 
-function stripStringsAndComments(line) {
+export function stripStringsAndComments(line) {
   const trimmed = line.trimStart();
   if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
     return '';

@@ -131,25 +131,25 @@ export function getTierGitRules(tier = 'standard', commitLanguage = 'en') {
     .join('\n');
 }
 
-export function renderTierOperatingSection({ tier = 'standard' } = {}) {
+export function renderTierOperatingSection({ tier = 'standard', roles = null } = {}) {
   const effectiveTier = normalizeTier(tier);
 
   if (effectiveTier === 'lite') {
+    const rolesBlock = roles === false
+      ? ''
+      : `\n4. **Standalone Role Skills (\`.agents/skills/\`):** When opted in (\`--roles\`), skills operate directly on the repository and git diff without requiring \`STATE_MACHINE.md\` transitions:\n   - \`principal-engineer\`: typed, modular architecture and implementation.\n   - \`product-designer\` & \`code-level-ux-auditor\`: UI/UX design and static accessibility/ergonomics checks.\n   - \`qa-auditor\`: blind diff verification in a clean context when validating non-trivial changes.`;
+    const nextNum = roles === false ? 4 : 5;
     return `## General Behavior & Operating Principles (Governance Tier: lite)
 
 1. **Zero Mandatory Backlog Paperwork:** This repository uses Playbook **\`lite\` (Standalone) tier**. Do **not** require creating files in \`backlog/tasks/\`, sprint specs, or 8-question refinement interviews before implementing or reviewing changes.
 2. **Plan & Clarify Proportionally:** Outline a brief plan for non-trivial changes and ask when requirements are genuinely ambiguous.
-3. **Simple Solutions That Scale:** Prefer minimum viable diffs, inspect existing utilities before creating helpers, and map blast radius before editing. Conclude with a brief Honest Scope & Residual Risk Declaration.
-4. **Standalone Role Skills (\`.agents/skills/\`):** Skills operate directly on the repository and git diff without requiring \`STATE_MACHINE.md\` transitions:
-   - \`principal-engineer\`: typed, modular architecture and implementation.
-   - \`product-designer\` & \`code-level-ux-auditor\`: UI/UX design and static accessibility/ergonomics checks.
-   - \`qa-auditor\`: blind diff verification in a clean context when validating non-trivial changes.
-5. **Headless Verification Commands:**
-   - \`npx -y @gripm/playbook verify\` (or \`npx -y @gripm/playbook gate --diff\`): taskless Verification Pyramid and blind QA diff check without needing a \`TASK-ID\`.
+3. **Simple Solutions That Scale:** Prefer minimum viable diffs, inspect existing utilities before creating helpers, and map blast radius before editing. Conclude with a brief Honest Scope & Residual Risk Declaration.${rolesBlock}
+${nextNum}. **Headless Verification Commands:**
+   - \`npx -y @gripm/playbook verify\` (or \`npx -y @gripm/playbook gate --diff\`): taskless diff anti-slop and Verification Pyramid check without needing a \`TASK-ID\`.
    - \`npx -y @gripm/playbook audit\` (\`audit-ux\`): static UX & accessibility audit.
-   - \`npx -y @gripm/playbook check-loc\` (\`check-loc\`): advisory file line budget (< 1000 LOC).
-   - \`npx -y @gripm/playbook audit-repo\` (\`audit-repo\`): codebase health score, suppressions, and debt scan.
-6. **Optional Upgrades:** Teams that later adopt \`@gripm/board\` or \`backlog/tasks/\` can re-run \`npx @gripm/playbook init --tier standard\` anytime.`;
+   - \`npx -y @gripm/playbook check-loc\` (\`check-loc\`): advisory file line budget (< 1000 LOC) with \`--ratchet\` support.
+   - \`npx -y @gripm/playbook audit-repo\` (\`audit-repo\`): codebase health score, suppressions, spec drift, and debt scan.
+${nextNum + 1}. **Optional Modules:** Opt in anytime with \`npx @gripm/playbook init --board\`, \`--roles\`, \`--sprints\`, or \`--ci\`.`;
   }
 
   if (effectiveTier === 'strict') {
@@ -179,23 +179,27 @@ export function renderTierOperatingSection({ tier = 'standard' } = {}) {
 4. **Decoupled Sprints & Releases:** Releases bundle \`ready\` items by delivered value; sprints never close automatically without explicit PO command.`;
 }
 
-export function renderTierBestPracticesSection({ tier = 'standard' } = {}) {
+export function renderTierBestPracticesSection({ tier = 'standard', stacks = null, techStack = null } = {}) {
   const effectiveTier = normalizeTier(tier);
+  const stackContextProvided = Array.isArray(stacks) || (techStack && typeof techStack === 'object');
+  const hasUiStack = !stackContextProvided ||
+    (Array.isArray(stacks) && stacks.some((s) => ['react', 'nextjs', 'mobile', 'pwa'].includes(s))) ||
+    /react|next|vue|svelte|angular|tailwind/i.test(String(techStack?.Frontend || ''));
 
   if (effectiveTier === 'lite') {
+    const uiBullets = hasUiStack
+      ? `\n- **Controlled Inputs:** Every form input has a defined initial value (never \`undefined\`).\n- **Mobile First & Ergonomics:** Minimum interactive tap target of **44x44px**, visible focus rings, and no horizontal overflow at 375px/390px.`
+      : '';
     return `## Non-Negotiable Best Practices
 
 - **Headless Verification Pyramid:**
   Validate code changes headlessly before wrapping up:
   1. Typecheck (e.g. \`tsc --noEmit\`, 0 errors if TypeScript is used).
   2. Headless unit & integration tests (e.g. \`npm test\`).
-  3. Static checks: \`npx -y @gripm/playbook audit\` (\`audit-ux\`), \`npx -y @gripm/playbook check-loc\` (advisory < 1000 LOC), \`npx -y @gripm/playbook audit-repo\`, and \`npx -y @gripm/playbook verify\` (diff pyramid).
+  3. Static checks: \`npx -y @gripm/playbook verify\`, \`npx -y @gripm/playbook check-loc\`, and \`npx -y @gripm/playbook audit-repo\`.
   4. Production build (e.g. \`npm run build\` when present).
-  > [!CAUTION]
-  > **Anti-Browser-Subagent Inefficiency:** Prohibited to invoke browser automation for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds.
-- **Controlled Inputs & Security:** Every form input has a defined initial value (never \`undefined\`); validate and sanitize at boundaries and never commit secrets.
-- **Mobile First & Ergonomics:** Minimum interactive tap target of **44x44px**, visible focus rings, and no horizontal overflow at 375px/390px.
-- **Modularity (Advisory < 1000 LOC):** Keep source files modular (healthy range: **150 - 500 lines**, advisory ceiling **1000 lines**) with clear separation between UI, domain logic, and persistence.`;
+- **Security First:** Validate and sanitize inputs at boundaries and never commit secrets.${uiBullets}
+- **Modularity (Advisory < 1000 LOC):** Keep source files modular (healthy range: **150 - 500 lines**, advisory ceiling **1000 lines**) with clear separation between I/O, domain logic, and persistence.`;
   }
 
   if (effectiveTier === 'strict') {

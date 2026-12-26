@@ -88,7 +88,7 @@ function replaceSection(lines, startHeading, endHeading, replacementText) {
  */
 export function parametrizeAgentsMd(
   content,
-  { projectName, language = 'en', techStack = {}, tier = 'standard', commitLanguage = null },
+  { projectName, language = 'en', techStack = {}, tier = 'standard', commitLanguage = null, roles = null, stacks = null },
 ) {
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
   let lines = content.split(eol);
@@ -130,8 +130,8 @@ export function parametrizeAgentsMd(
     replaceAt(`- **${category}:**`, `- **${category}:** ${techStack[category] ?? 'Not detected in package.json'}`);
   }
 
-  lines = replaceSection(lines, OPERATING_HEADING, STACK_HEADING, renderTierOperatingSection({ tier: effectiveTier }));
-  lines = replaceSection(lines, BEST_PRACTICES_HEADING, GIT_HEADING, renderTierBestPracticesSection({ tier: effectiveTier }));
+  lines = replaceSection(lines, OPERATING_HEADING, STACK_HEADING, renderTierOperatingSection({ tier: effectiveTier, roles }));
+  lines = replaceSection(lines, BEST_PRACTICES_HEADING, GIT_HEADING, renderTierBestPracticesSection({ tier: effectiveTier, stacks, techStack }));
   lines = replaceSection(lines, GIT_HEADING, null, renderTierGitSection({ tier: effectiveTier, commitLanguage: effectiveCommitLanguage }));
 
   return lines.join(eol);

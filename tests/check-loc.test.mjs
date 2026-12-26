@@ -250,4 +250,34 @@ describe('check-loc: CLI runner', () => {
     assert.equal(posParsed.scanned, 1);
     assert.equal(posParsed.passed, false);
   });
+
+  test('LOC ratchet (--update-baseline and --ratchet) prevents modular debt from growing', () => {
+    const dir = createTempDir('loc-ratchet-');
+    const fileA = createFile(dir, 'src/a.js', 'const a = 1;\n'.repeat(600));
+
+    // 1. Create baseline
+    const initBase = spawnSync(process.execPath, [CHECK_LOC_BIN, '--root', dir, '--update-baseline'], { encoding: 'utf8' });
+    assert.equal(initBase.status, 0, initBase.stderr || initBase.stdout);
+    const baselinePath = path.join(dir, '.gripm', 'loc-baseline.json');
+    assert.ok(fs.existsSync(baselinePath), 'baseline file must be created');
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    assert.equal(baseline.files['src/a.js'], 600);
+
+    // 2. Ratchet passes when unchanged or reduced
+    const passSame = spawnSync(process.execPath, [CHECK_LOC_BIN, '--root', dir, '--ratchet'], { encoding: 'utf8' });
+    assert.equal(passSame.status, 0, passSame.stderr || passSame.stdout);
+
+    // 3. Ratchet FAILS when baselined file grows by 5 lines
+    fs.writeFileSync(fileA, 'const a = 1;\n'.repeat(605), 'utf8');
+    const failGrow = spawnSync(process.execPath, [CHECK_LOC_BIN, '--root', dir, '--ratchet'], { encoding: 'utf8' });
+    assert.equal(failGrow.status, 1, 'ratchet must fail when baselined file grows');
+    assert.match(failGrow.stdout + failGrow.stderr, /src\/a\.js/);
+
+    // 4. Ratchet FAILS when a NEW file crosses warnLines (>= 500 LOC)
+    fs.writeFileSync(fileA, 'const a = 1;\n'.repeat(590), 'utf8');
+    createFile(dir, 'src/b.js', 'const b = 1;\n'.repeat(520));
+    const failNew = spawnSync(process.execPath, [CHECK_LOC_BIN, '--root', dir, '--ratchet'], { encoding: 'utf8' });
+    assert.equal(failNew.status, 1, 'ratchet must fail when a new file crosses warn threshold');
+    assert.match(failNew.stdout + failNew.stderr, /src\/b\.js/);
+  });
 });

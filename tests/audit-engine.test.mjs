@@ -386,6 +386,37 @@ describe('audit-engine: deterministic health score (computeHealthScore)', () => 
     assert.equal(computeHealthScore({}), 100);
     assert.equal(computeHealthScore({ totalFilesScanned: -1 }), 100);
   });
+
+  test('penalizes near-ceiling danger hotspots (>= 800 LOC) and spec-to-code drift honestly', () => {
+    const mildWarnScore = computeHealthScore({
+      totalFilesScanned: 20,
+      locViolations: [{ status: 'warning', lines: 520 }],
+      suppressions: [],
+      todos: [],
+      tests: { detected: true, hasTests: true },
+      driftCount: 0
+    });
+    const nearCeilingScore = computeHealthScore({
+      totalFilesScanned: 20,
+      locViolations: [{ status: 'warning', lines: 994 }],
+      suppressions: [],
+      todos: [],
+      tests: { detected: true, hasTests: true },
+      driftCount: 0
+    });
+    assert.equal(mildWarnScore, 97);
+    assert.equal(nearCeilingScore, 95, '994-LOC near-ceiling file must score lower than 520-LOC warning');
+
+    const withDrift = computeHealthScore({
+      totalFilesScanned: 20,
+      locViolations: [],
+      suppressions: [],
+      todos: [],
+      tests: { detected: true, hasTests: true },
+      driftCount: 2
+    });
+    assert.equal(withDrift, 96, 'Spec-to-code drift must deduct from health score');
+  });
 });
 
 describe('audit-engine: CLI runner', () => {

@@ -2185,7 +2185,7 @@ describe('Tier 5: Zero-Friction Onboarding Init (PLAY-030)', () => {
   });
 
   test('F14-6: the default harness is antigravity - no adapter of another harness is created', () => {
-    const { dir, status, output } = initSandbox({});
+    const { dir, status, output } = initSandbox({}, ['--roles']);
     assert.equal(status, 0, output);
 
     assert.ok(fs.existsSync(path.join(dir, 'AGENTS.md')));

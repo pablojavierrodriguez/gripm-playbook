@@ -253,11 +253,11 @@ Feature ready for certification.
 
     const pkg = JSON.parse(fs.readFileSync(path.join(sandbox, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts.test, 'jest', 'must preserve original consumer test script');
-    assert.equal(pkg.scripts['verify'], 'playbook verify');
-    assert.equal(pkg.scripts['audit:ux'], 'playbook audit');
-    assert.equal(pkg.scripts['audit:repo'], 'playbook audit-repo');
-    assert.equal(pkg.scripts['check:loc'], 'playbook check-loc');
-    assert.equal(pkg.scripts['validate:commit'], 'playbook validate-commit');
+    assert.equal(pkg.scripts['verify'], 'npx -y @gripm/playbook verify');
+    assert.equal(pkg.scripts['audit:ux'], 'npx -y @gripm/playbook audit');
+    assert.equal(pkg.scripts['audit:repo'], 'npx -y @gripm/playbook audit-repo');
+    assert.equal(pkg.scripts['check:loc'], 'npx -y @gripm/playbook check-loc');
+    assert.equal(pkg.scripts['validate:commit'], 'npx -y @gripm/playbook validate-commit');
     assert.equal(pkg.scripts['gate:qa'], undefined, 'minimalist default omits board gate:qa unless --board is passed');
   });
 

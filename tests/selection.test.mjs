@@ -259,8 +259,8 @@ describe('E2E init & sync with granular selection', () => {
 
     // Verify package.json scripts
     const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
-    assert.equal(pkg.scripts['gate:qa'], 'playbook gate');
-    assert.equal(pkg.scripts['check:loc'], 'playbook check-loc');
+    assert.equal(pkg.scripts['gate:qa'], 'npx -y @gripm/playbook gate');
+    assert.equal(pkg.scripts['check:loc'], 'npx -y @gripm/playbook check-loc');
     assert.equal(pkg.scripts['gate:review'], undefined);
     assert.equal(pkg.scripts['audit:ux'], undefined);
 
@@ -433,8 +433,8 @@ describe('E2E init & sync with granular selection', () => {
     assert.equal(res.status, 0, `Init failed: ${res.stderr || res.stdout}`);
 
     const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
-    assert.equal(pkg.scripts['audit:repo'], 'playbook audit-repo');
-    assert.equal(pkg.scripts['audit:repo:strict'], 'playbook audit-repo --strict');
+    assert.equal(pkg.scripts['audit:repo'], 'npx -y @gripm/playbook audit-repo');
+    assert.equal(pkg.scripts['audit:repo:strict'], 'npx -y @gripm/playbook audit-repo --strict');
     assert.equal(pkg.scripts['gate:qa'], undefined);
 
     const lock = readLock(tmp);

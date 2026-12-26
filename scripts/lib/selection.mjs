@@ -113,6 +113,7 @@ export const VALID_HARNESSES = HARNESS_CHOICES.map((choice) => choice.value);
 
 export const HARNESS_ALIASES = {
   'vscode-copilot': 'copilot',
+  'claude-code': 'claude',
 };
 
 export function normalizeHarnessName(raw) {

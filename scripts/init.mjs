@@ -278,6 +278,7 @@ export async function runInit(argv = []) {
     installScripts: opts.installScripts,
     tier: answers.tier, commitLanguage: answers.commitLanguage, harnesses: answers.harnesses,
     methodology: answers.methodology,
+    ci: answers.ci,
     selection: { skills: answers.skills, rules: answers.rules, scripts: answers.scripts, docs: syncDocs },
   });
 
@@ -295,15 +296,22 @@ export async function runInit(argv = []) {
     writeCiWorkflow(repo, opts);
   }
 
+  const pkgAfter = readJsonFile(path.join(repo, 'package.json'));
+  const pkgScripts = pkgAfter?.scripts || {};
+  const hasValidateScript = ['validate', 'typecheck', 'lint', 'check'].some((k) => Boolean(pkgScripts[k]));
+  const boardValidateTip = (answers.board || answers.tier !== 'lite') && !hasValidateScript
+    ? `\n    ${c.yellow('Tip:')} Add a ${c.cyan('"typecheck"')} (or ${c.cyan('"validate"')} / ${c.cyan('"lint"')}) script in package.json so ${c.cyan('gate:qa')} can verify your code.`
+    : '';
+
   const step2 = answers.tier === 'lite'
-    ? `Run ${c.cyan('npx -y @gripm/playbook verify')} (or ${c.cyan('npx -y @gripm/playbook audit')}) to run headless quality checks without backlog paperwork.`
+    ? `Run ${c.cyan('npm run verify')} (or ${c.cyan('npx -y @gripm/playbook verify')}) to run headless quality checks without backlog paperwork.`
     : `Add the first item under ${c.cyan('backlog/tasks/')} and let your agent pick it up.`;
 
   console.log(`
   ${c.bold('Next steps')}
     ${c.dim('1.')}  Read ${c.cyan('AGENTS.md')}: it now describes your project, stack, tier (${answers.tier}) and language.
     ${c.dim('2.')}  ${step2}
-    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.
+    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.${boardValidateTip}
 `);
 }
 

@@ -774,6 +774,7 @@ describe('Native Antigravity agents (Main Agent, Custom Subagents, and mechanica
       '--repo', tmp,
       '--source', REPO_ROOT,
       '--harness', 'antigravity',
+      '--roles',
       '--no-board',
       '--yes',
     ], { encoding: 'utf8' });
@@ -835,6 +836,7 @@ describe('Native Antigravity agents (Main Agent, Custom Subagents, and mechanica
         INIT_CLI,
         '--repo', tmp,
         '--source', REPO_ROOT,
+        '--roles',
         '--yes',
       ], { encoding: 'utf8' });
 

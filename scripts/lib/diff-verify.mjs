@@ -8,7 +8,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkStructuralHealth, inspectDiffStructured, isInspectableCodePath } from './anti-slop.mjs';
+import {
+  checkStructuralHealth,
+  inspectDiffStructured,
+  isInspectableCodePath,
+  isTestFilePath,
+  stripStringsAndComments,
+  TEST_SKIP_OR_ONLY_REGEX,
+} from './anti-slop.mjs';
 import { createDiagnostic, toSarifLog } from './error-catalog.mjs';
 import { executePyramid, readScripts, resolveStepTimeoutMs } from './pyramid.mjs';
 import { inspectBacklogReleaseIntegrity } from './task-inspection.mjs';
@@ -180,10 +187,12 @@ export function collectDiffContext(projectRoot, options = {}) {
   };
 }
 
-export function inspectUntrackedAntiSlop(projectRoot, untrackedFiles = []) {
-  const failures = [];
+export function inspectUntrackedAntiSlopStructured(projectRoot, untrackedFiles = []) {
+  const diagnostics = [];
   for (const relFile of untrackedFiles) {
-    if (!isInspectableCodePath(relFile)) continue;
+    const isProd = isInspectableCodePath(relFile);
+    const isTest = !isProd && isTestFilePath(relFile);
+    if (!isProd && !isTest) continue;
     const fullPath = path.join(projectRoot, relFile);
     if (!fs.existsSync(fullPath)) continue;
     let content;
@@ -192,14 +201,39 @@ export function inspectUntrackedAntiSlop(projectRoot, untrackedFiles = []) {
     } catch {
       continue;
     }
-    const match = content.match(TYPE_EVASION_REGEX);
-    if (match) {
-      failures.push(
-        `[SLOP-001] anti-slop: type evasion "${match[0]}" detected in ${relFile}. Chained casts through unknown/any violate type safety invariants.`,
-      );
+    if (isProd) {
+      const match = content.match(TYPE_EVASION_REGEX);
+      if (match) {
+        diagnostics.push(
+          createDiagnostic(
+            'SLOP-001',
+            `anti-slop: type evasion "${match[0]}" detected in ${relFile}. Chained casts through unknown/any violate type safety invariants.`,
+            { file: relFile },
+          ),
+        );
+      }
+      continue;
+    }
+    const lines = content.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const code = stripStringsAndComments(lines[i]);
+      const skipMatch = code.match(TEST_SKIP_OR_ONLY_REGEX);
+      if (skipMatch) {
+        diagnostics.push(
+          createDiagnostic(
+            'SLOP-004',
+            `anti-slop: test skip/focus directive "${skipMatch[0].trim()}" introduced in ${relFile}.`,
+            { file: relFile, line: i + 1 },
+          ),
+        );
+      }
     }
   }
-  return failures;
+  return diagnostics;
+}
+
+export function inspectUntrackedAntiSlop(projectRoot, untrackedFiles = []) {
+  return inspectUntrackedAntiSlopStructured(projectRoot, untrackedFiles).map((d) => `[${d.code}] ${d.message}`);
 }
 
 export function resolveTasklessSteps(steps, projectRoot, scripts = {}) {
@@ -296,15 +330,9 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   }
 
   const diffDiagnostics = inspectDiffStructured(diffCtx.diffText);
-  const untrackedFailures = inspectUntrackedAntiSlop(projectRoot, diffCtx.untrackedFiles);
-  const diagnostics = [
-    ...diffDiagnostics,
-    ...untrackedFailures.map((msg) => createDiagnostic('SLOP-001', msg.replace(/^\[SLOP-001\]\s*/, ''))),
-  ];
-  const failures = [
-    ...diffDiagnostics.map((d) => `[${d.code}] ${d.message}`),
-    ...untrackedFailures,
-  ];
+  const untrackedDiagnostics = inspectUntrackedAntiSlopStructured(projectRoot, diffCtx.untrackedFiles);
+  const diagnostics = [...diffDiagnostics, ...untrackedDiagnostics];
+  const failures = diagnostics.map((d) => `[${d.code}] ${d.message}`);
 
   const health = await checkStructuralHealth(projectRoot, {
     force: isForced,
@@ -384,10 +412,21 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   }
 
   const nothingVerified = runPyramid && pyramidRan === 0;
+  const codeStepsRan = pyramidOutcomes.some(
+    (o) => (o.id === 'validate' || o.id === 'test' || o.id === 'build') && o.state === 'passed',
+  );
+  const unverifiedCode = runPyramid && !pyramidFailed && !nothingVerified && !codeStepsRan;
   if (nothingVerified) {
     diagnostics.push(createDiagnostic('GATE-010', 'No verification step could run, so verification cannot pass.'));
+  } else if (isStrict && unverifiedCode) {
+    diagnostics.push(
+      createDiagnostic(
+        'GATE-010',
+        'Strict verification failed: no typecheck, test, or build script ran (static checks only).',
+      ),
+    );
   }
-  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified;
+  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified && !(isStrict && unverifiedCode);
   const exitCode = ok ? (runPyramid ? 0 : 2) : 1;
 
   if (format === 'sarif') {
@@ -399,6 +438,7 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     console.log(JSON.stringify({
       mode: 'diff',
       ok: exitCode === 0,
+      verified: exitCode === 0 && !unverifiedCode,
       exitCode,
       root: projectRoot,
       scope: scopeLabel,
@@ -416,6 +456,12 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     return 2;
   }
 
+  if (ok && unverifiedCode) {
+    console.log(`  ${c.yellow('▲')} VERIFY UNVERIFIED - static diff/LOC/UX checks passed, but no typecheck, test, or build script ran.`);
+    console.log(`    ${c.dim('Add a "test" or "typecheck" script to package.json (or pass --strict to fail when none run).')}\n`);
+    return 0;
+  }
+
   if (ok) {
     console.log(`  ${c.green('✔')} VERIFY PASSED - diff and verification pyramid are green (standalone mode).\n`);
     return 0;
@@ -424,6 +470,8 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   console.log(`  ${c.red('✖')} VERIFY FAILED - standalone verification did not pass.`);
   if (nothingVerified) {
     console.log(`    ${c.dim('No verification step could run, so verification cannot pass.')}`);
+  } else if (isStrict && unverifiedCode) {
+    console.log(`    ${c.dim('[GATE-010] Strict verification requires at least one typecheck, test, or build script to run.')}`);
   }
   console.log('');
   return 1;

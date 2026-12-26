@@ -39,6 +39,8 @@ export function parametrizeAgentsMdFile(repo, answers) {
       techStack: answers.techStack,
       tier: answers.tier,
       commitLanguage: answers.commitLanguage,
+      roles: Boolean(answers.roles),
+      stacks: answers.stacks,
     });
     fs.writeFileSync(file, next, 'utf8');
     console.log(`  ${c.green('✔')} ${c.green('parametrized'.padEnd(10))} AGENTS.md ${c.dim(`(${answers.tier} tier, ${answers.language})`)}`);
@@ -149,8 +151,16 @@ export function addPlaybookScripts(repo, selectedScripts = null) {
       console.log(`  ${c.dim('•')} ${c.dim('skipped'.padEnd(10))} package.json ${c.dim('(no scripts selected)')}`);
       return;
     }
+    const hasLocalPlaybook = Boolean(
+      pkg.dependencies?.['@gripm/playbook'] ||
+      pkg.devDependencies?.['@gripm/playbook'] ||
+      fs.existsSync(path.join(repo, 'node_modules', '.bin', 'playbook')),
+    );
     for (const key of allowed) {
-      const cmd = SCRIPT_DEFINITIONS[key];
+      const rawCmd = SCRIPT_DEFINITIONS[key];
+      const cmd = rawCmd && !hasLocalPlaybook && rawCmd.startsWith('playbook ')
+        ? `npx -y @gripm/playbook ${rawCmd.slice('playbook '.length)}`
+        : rawCmd;
       if (cmd && !pkg.scripts[key]) {
         pkg.scripts[key] = cmd;
         added += 1;

@@ -23,7 +23,7 @@ Strict rules governing Git operations to prevent unintentional code loss or vagu
 - **Structured Commit Anatomy:**
   - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`, `release(vX.Y.Z)`).
   - **Body:** When a commit touches multiple areas, include a structured bulleted summary detailing the exact scope of changes so anyone outside the team understands what was changed and why.
-- **Mechanical Hook Enforcement:** Playbook provides `scripts/validate-commit-msg.mjs` (invocable via `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
+- **Mechanical Hook Enforcement:** Playbook provides a commit-msg validator (invocable via `npx -y @gripm/playbook validate-commit <file>` or `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
 
 ---
 

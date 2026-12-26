@@ -193,7 +193,7 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
   const resolvedMethodology = options.methodology || lock.methodology || null;
   const { files: plannedFiles, stackSource, unknown } = planFiles(
     manifest, stacks, FALLBACK_CORE_FILES, FALLBACK_STACKS,
-    { packageMode: isConsumerPackage, selection: activeSelection }
+    { packageMode: isConsumerPackage, selection: activeSelection, ci: options.ci }
   );
   const files = resolvedMethodology === 'kanban'
     ? plannedFiles.filter((f) => f !== 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')
@@ -352,12 +352,15 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
   const resolvedTier = options.tier || lock.tier || 'standard';
   const resolvedCommitLanguage = options.commitLanguage || lock.commitLanguage || 'en';
 
-  const syncedAgentPaths = syncAntigravityAgents({
-    targetRepo, harnesses: resolvedHarnesses, tier: resolvedTier, commitLanguage: resolvedCommitLanguage,
-    lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
-  });
+  const shouldSyncRoleArtifacts = !Array.isArray(activeSelection.skills) || activeSelection.skills.length > 0;
+  const syncedAgentPaths = shouldSyncRoleArtifacts
+    ? syncAntigravityAgents({
+        targetRepo, harnesses: resolvedHarnesses, tier: resolvedTier, commitLanguage: resolvedCommitLanguage,
+        lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,
+      })
+    : [];
 
-  if (!Array.isArray(activeSelection.skills) || activeSelection.skills.length > 0) {
+  if (shouldSyncRoleArtifacts) {
     syncHarnessCommands({
       targetRepo, harnesses: resolvedHarnesses, workflowContents, sourceDir: localSourceDir,
       lockFiles: lock.files, nextLockFiles, nextCustomizations, protectedFiles, stats, dryRun: isDryRun, force, c,

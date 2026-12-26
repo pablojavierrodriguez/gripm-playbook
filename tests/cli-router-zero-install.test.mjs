@@ -140,11 +140,11 @@ describe('zero-install CLI execution via main playbook bin (PLAY-082)', () => {
       const verifyRes = runPlaybook(['verify'], repo);
       assert.equal(verifyRes.status, 0, `verify failed:\n${verifyRes.output}`);
       assert.ok(verifyRes.output.includes(path.resolve(repo)), 'verify must target external repo');
-      assert.match(verifyRes.output, /VERIFY PASSED/);
+      assert.match(verifyRes.output, /VERIFY UNVERIFIED/);
 
       const diffRes = runPlaybook(['gate', '--diff'], repo);
       assert.equal(diffRes.status, 0, `gate --diff failed:\n${diffRes.output}`);
-      assert.match(diffRes.output, /VERIFY PASSED/);
+      assert.match(diffRes.output, /VERIFY UNVERIFIED/);
 
       // Ensure gate <ID> in an external repo never leaks @gripm/playbook's own tasks
       const missingTask = runPlaybook(['gate', 'PLAY-001'], repo);
@@ -173,7 +173,7 @@ describe('zero-install CLI execution via main playbook bin (PLAY-082)', () => {
 
       const reviewDiff = runPlaybook(['review', '--diff'], repo);
       assert.equal(reviewDiff.status, 0, reviewDiff.output);
-      assert.match(reviewDiff.output, /VERIFY PASSED/);
+      assert.match(reviewDiff.output, /VERIFY UNVERIFIED/);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

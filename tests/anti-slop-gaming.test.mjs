@@ -1,5 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -129,5 +131,39 @@ describe('PLAY-119: Mechanical anti-gaming test integrity checks (SLOP-004 & SLO
     const ruleIds = new Set(sarif.runs[0].results.map((r) => r.ruleId));
     assert.ok(ruleIds.has('SLOP-004'));
     assert.ok(ruleIds.has('SLOP-005'));
+  });
+
+  test('B2: SLOP-004 detects test.only / test.skip in brand-new UNTRACKED test files without git add', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-untracked-slop004-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    spawnSync('git', ['init', '-q'], { cwd: tmp });
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'untracked-test', scripts: { test: 'node -e "process.exit(0)"' } }), 'utf8');
+    fs.mkdirSync(path.join(tmp, 'tests'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'tests', 'new-feature.test.mjs'), 'import test from "node:test";\ntest.only("shortcut", () => {});\n', 'utf8');
+
+    const gateBin = path.join(REPO_ROOT, 'scripts', 'gate-qa.mjs');
+    const res = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(res.status, 1, 'verify must fail on untracked test file containing test.only');
+    assert.match(res.stdout + res.stderr, /SLOP-004/);
+    assert.match(res.stdout + res.stderr, /tests\/new-feature\.test\.mjs/);
+  });
+
+  test('B4: verify reports UNVERIFIED (and fails under --strict) when typecheck, tests, and build are all SKIPPED', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-unverified-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    spawnSync('git', ['init', '-q'], { cwd: tmp });
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'empty-scripts-app', version: '1.0.0' }), 'utf8');
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'index.js'), 'export const ok = true;\n', 'utf8');
+
+    const gateBin = path.join(REPO_ROOT, 'scripts', 'gate-qa.mjs');
+    const softRes = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
+    assert.match(softRes.stdout, /VERIFY UNVERIFIED/, 'must not print VERIFY PASSED when no typecheck/tests/build ran');
+
+    const strictRes = spawnSync(process.execPath, [gateBin, '--diff', '--strict', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(strictRes.status, 1, 'strict verify must fail when no typecheck/tests/build ran');
+    assert.match(strictRes.stdout + strictRes.stderr, /GATE-010/);
   });
 });

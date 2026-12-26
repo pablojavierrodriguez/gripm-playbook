@@ -1,6 +1,6 @@
 # Gripm Playbook (@gripm/playbook)
 
-> Deterministic multi-agent agile delivery governance, standalone role skills, slash commands, stack packs, and zero-install static verification gates for AI coding agents.
+> Deterministic anti-slop gates for AI coding agents, clean-context QA verification, standalone role skills, stack packs, and optional Markdown backlog governance.
 
 ## Installation
 
@@ -17,8 +17,8 @@
 Run deterministic quality, UX, anti-gaming, and modularity gates directly without permanent installation:
 
 - `npx -y @gripm/playbook audit` - Static code-level UX and accessibility audit (`UX-001` to `UX-021`, profiles: `web-core`, `mobile-shell`, `editorial-hygiene`)
-- `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, LOC budget, and anti-slop diagnostic (`SLOP-001` to `SLOP-005`)
-- `npx -y @gripm/playbook check-loc` - File modularity and 1000 LOC ceiling checker
+- `npx -y @gripm/playbook audit-repo` - Multi-stack codebase health, near-ceiling LOC (`>= 800`), spec drift, and anti-slop diagnostic (`SLOP-001` to `SLOP-005`)
+- `npx -y @gripm/playbook check-loc` - File modularity and 1000 LOC ceiling checker with `--update-baseline` and `--ratchet` debt lock
 - `npx -y @gripm/playbook verify` - Taskless diff, test-integrity anti-gaming checks (`SLOP-004`/`SLOP-005`), and Verification Pyramid runner
 - `npx -y @gripm/playbook gate --diff` - Mechanical diff gate against `--base <branch>`
 - `npx -y @gripm/playbook explain <CODE>` - Rule reference and fix guidance for any `UX-*`, `SLOP-*`, `LOC-*`, or `REL-*` code
