@@ -170,36 +170,24 @@ export function detectTests(rootPath) {
 }
 
 export function computeHealthScore(params = {}) {
-  const { totalFilesScanned = 0, locViolations = [], suppressions = [], todos = [], tests = { detected: false, hasTests: false }, rules = {} } = params;
+  const { totalFilesScanned = 0, locViolations = [], suppressions = [], todos = [], driftCount = 0, tests = { detected: false, hasTests: false }, rules = {} } = params;
   if (!totalFilesScanned || totalFilesScanned <= 0) return 100;
 
-  const locActive = rules.loc !== false;
-  const suppressionsActive = rules.suppressions !== false;
-  const debtMarkersActive = rules.debtMarkers !== false;
-  const testRunnerActive = rules.testRunner !== false;
-
   let score = 100;
-  if (locActive) {
+  if (rules.loc !== false) {
     const errorCount = locViolations.filter((v) => v.status === 'error').length;
     const warnCount = locViolations.filter((v) => v.status === 'warning').length;
-    score -= Math.min(40, errorCount * 10);
-    score -= Math.min(15, warnCount * 3);
+    const nearCeilingCount = locViolations.filter((v) => v.status === 'warning' && Number(v.lines) >= 800).length;
+    score -= Math.min(40, errorCount * 10) + Math.min(15, warnCount * 3) + Math.min(10, nearCeilingCount * 2);
   }
-  if (suppressionsActive) {
-    score -= Math.min(25, suppressions.length * 5);
-  }
-  if (debtMarkersActive) {
+  if (rules.suppressions !== false) score -= Math.min(25, suppressions.length * 5);
+  if (rules.debtMarkers !== false) {
     let todoPenalty = 0;
-    for (const item of todos) {
-      if (item.type === 'BUG' || item.type === 'FIXME') todoPenalty += 3;
-      else if (item.type === 'HACK' || item.type === 'XXX') todoPenalty += 2;
-      else todoPenalty += 1;
-    }
+    for (const item of todos) todoPenalty += (item.type === 'BUG' || item.type === 'FIXME') ? 3 : (item.type === 'HACK' || item.type === 'XXX') ? 2 : 1;
     score -= Math.min(15, todoPenalty);
   }
-  if (testRunnerActive && !tests.detected && !tests.hasTests) {
-    score -= 15;
-  }
+  if (rules.drift !== false && driftCount > 0) score -= Math.min(10, driftCount * 2);
+  if (rules.testRunner !== false && !tests.detected && !tests.hasTests) score -= 15;
 
   if (Number.isNaN(score) || !Number.isFinite(score)) return 100;
   return Math.max(0, Math.min(100, Math.round(score)));
@@ -340,7 +328,7 @@ export async function scanCodebase(targetPath, options = {}) {
   const drift = rules.drift !== false
     ? detectSpecToCodeDrift(targetDir)
     : { scannedDocs: 0, driftCount: 0, diagnostics: [], passed: true };
-  const score = computeHealthScore({ totalFilesScanned, locViolations, suppressions, todos, tests, rules });
+  const score = computeHealthScore({ totalFilesScanned, locViolations, suppressions, todos, driftCount: drift.driftCount, tests, rules });
 
   return {
     score, stack,

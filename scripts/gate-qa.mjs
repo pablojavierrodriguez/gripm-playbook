@@ -53,7 +53,7 @@ export function resolveTaskPath(target, tasksDir) {
  * Kept literal in gate-qa.mjs so scripts/validate-repo.mjs can verify parity.
  */
 const PYRAMID_STEPS = [
-  { id: 'validate', label: 'Repo consistency / typecheck', script: 'validate', fallbackScripts: ['typecheck'], blocking: true },
+  { id: 'validate', label: 'Repo consistency / typecheck', script: 'validate', fallbackScripts: ['typecheck', 'lint', 'check'], blocking: true },
   { id: 'test', label: 'Headless tests', script: 'test', blocking: true },
   { id: 'spec', label: 'Spec ↔ backlog consistency', script: 'gate:review', blocking: true },
   { id: 'loc', label: 'File budget & modularity (< 1000 LOC)', script: 'check:loc', fallbackScripts: ['check-loc'], blocking: false, optional: true },

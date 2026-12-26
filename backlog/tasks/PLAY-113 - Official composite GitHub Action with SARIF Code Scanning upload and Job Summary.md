@@ -1,10 +1,11 @@
 ---
 id: PLAY-113
 title: "Official composite GitHub Action with SARIF Code Scanning upload and Job Summary"
-status: ready
+status: done
+releasedAt: "v3.2.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-25'
 labels:
   - "ci"
   - "github-action"

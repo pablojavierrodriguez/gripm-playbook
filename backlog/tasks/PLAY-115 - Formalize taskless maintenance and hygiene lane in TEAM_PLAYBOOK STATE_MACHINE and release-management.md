@@ -1,10 +1,11 @@
 ---
 id: PLAY-115
 title: "Formalize taskless maintenance and hygiene lane in TEAM_PLAYBOOK, STATE_MACHINE, and release-management"
-status: ready
+status: done
+releasedAt: "v3.2.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-25'
 labels:
   - "methodology"
   - "dx"

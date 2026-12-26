@@ -34,9 +34,13 @@ export const VALID_SCRIPTS = [
   'audit:repo:strict',
   'check:loc',
   'validate:commit',
+  'verify',
 ];
 
+export const MINIMAL_SCRIPTS = ['verify', 'audit:ux', 'audit:repo', 'check:loc', 'validate:commit'];
+
 export const SCRIPT_DEFINITIONS = {
+  verify: 'playbook verify',
   'gate:qa': 'playbook gate',
   'gate:review': 'playbook review',
   'audit:ux': 'playbook audit',
@@ -109,6 +113,7 @@ export const VALID_HARNESSES = HARNESS_CHOICES.map((choice) => choice.value);
 
 export const HARNESS_ALIASES = {
   'vscode-copilot': 'copilot',
+  'claude-code': 'claude',
 };
 
 export function normalizeHarnessName(raw) {
@@ -196,6 +201,7 @@ export const SKILL_LABELS = {
 };
 
 export const SCRIPT_LABELS = {
+  verify: 'verify            - playbook verify (headless diff & pyramid verification)',
   'gate:qa': 'gate:qa           - playbook gate (QA gatekeeper)',
   'gate:review': 'gate:review       - playbook review (review items check)',
   'audit:ux': 'audit:ux          - playbook audit (static UX auditor)',

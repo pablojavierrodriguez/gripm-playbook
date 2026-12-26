@@ -11,7 +11,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createDiagnostic, formatDiagnosticText } from './error-catalog.mjs';
 
-const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
+export const TYPE_EVASION_REGEX = /\bas\s+(?:unknown|any)\s+as\b/;
+export const TEST_SKIP_OR_ONLY_REGEX = /\.(?:skip|only)\s*\(|\b(?:xit|xdescribe|xtest|fit|fdescribe)\s*\(|\b(?:test|it)\.todo\s*\(/;
+const TEST_ASSERTION_REGEX = /\b(?:assert(?:\.[a-zA-Z_$][\w$]*)?|expect)\s*\(/g;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
 export function isTestOrFixturePath(filePath) {
@@ -27,10 +29,63 @@ export function isTestOrFixturePath(filePath) {
   );
 }
 
+export function isTestFilePath(filePath) {
+  if (!filePath) return false;
+  const ext = path.extname(filePath).toLowerCase();
+  if (!CODE_EXTENSIONS.has(ext)) return false;
+  const norm = `/${filePath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()}`;
+  if (norm.includes('/fixtures/')) return false;
+  return (
+    norm.includes('/tests/') ||
+    norm.includes('/test/') ||
+    norm.includes('/__tests__/') ||
+    norm.includes('.test.') ||
+    norm.includes('.spec.') ||
+    /\/scripts\/(?:test|verify)-[^/]+$/.test(norm)
+  );
+}
+
 export function isInspectableCodePath(filePath) {
   if (!filePath) return false;
   const ext = path.extname(filePath).toLowerCase();
   return CODE_EXTENSIONS.has(ext) && !isTestOrFixturePath(filePath);
+}
+
+export function stripStringsAndComments(line) {
+  const trimmed = line.trimStart();
+  if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
+    return '';
+  }
+  let out = '';
+  let quote = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    const next = line[i + 1];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') break;
+    if (ch === '/' && next === '*') {
+      const end = line.indexOf('*/', i + 2);
+      if (end === -1) break;
+      i = end + 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += '""';
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function countAssertions(codeLine) {
+  const matches = codeLine.match(TEST_ASSERTION_REGEX);
+  return matches ? matches.length : 0;
 }
 
 function parseDiffHeaderPath(line) {
@@ -60,49 +115,96 @@ export function inspectDiffStructured(diffText) {
 
   let currentFile = null;
   let currentLine = 0;
-  const lines = diffText.split('\n');
+  let oldLine = 0;
+  let testRemoved = 0;
+  let testAdded = 0;
+  let firstRemovedLine = null;
 
-  for (const rawLine of lines) {
+  const flushTestAssertions = () => {
+    if (currentFile && isTestFilePath(currentFile) && testRemoved > testAdded) {
+      diagnostics.push(
+        createDiagnostic(
+          'SLOP-005',
+          `anti-slop: net test assertion removal in ${currentFile} (removed ${testRemoved}, added ${testAdded}). Deleting assertions to force a green build is prohibited.`,
+          { file: currentFile, line: firstRemovedLine },
+        ),
+      );
+    }
+    testRemoved = 0;
+    testAdded = 0;
+    firstRemovedLine = null;
+  };
+
+  for (const rawLine of diffText.split('\n')) {
     const line = rawLine.replace(/\r$/, '');
     if (line.startsWith('diff --git ')) {
+      flushTestAssertions();
       currentFile = parseDiffHeaderPath(line);
       currentLine = 0;
+      oldLine = 0;
       continue;
     }
-
     if (line.startsWith('+++ ')) {
       const parsed = parsePlusHeaderPath(line);
       if (parsed !== undefined) currentFile = parsed;
       continue;
     }
-
-    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) {
-      currentLine = Number(hunk[1]);
+      oldLine = Number(hunk[1]);
+      currentLine = Number(hunk[2]);
+      continue;
+    }
+    if (!currentFile) continue;
+
+    if (isInspectableCodePath(currentFile)) {
+      if (line.startsWith('+') && !line.startsWith('+++')) {
+        const match = line.slice(1).match(TYPE_EVASION_REGEX);
+        if (match) {
+          diagnostics.push(
+            createDiagnostic(
+              'SLOP-001',
+              `anti-slop: type evasion "${match[0]}" detected in ${currentFile}. Chained casts through unknown/any violate type safety invariants.`,
+              { file: currentFile, line: currentLine > 0 ? currentLine : null },
+            ),
+          );
+        }
+        if (currentLine > 0) currentLine += 1;
+      } else if (line.startsWith(' ') && currentLine > 0) {
+        currentLine += 1;
+      }
       continue;
     }
 
-    if (!currentFile || !isInspectableCodePath(currentFile)) {
-      continue;
-    }
+    if (!isTestFilePath(currentFile)) continue;
 
     if (line.startsWith('+') && !line.startsWith('+++')) {
-      const addedText = line.slice(1);
-      const match = addedText.match(TYPE_EVASION_REGEX);
-      if (match) {
+      const code = stripStringsAndComments(line.slice(1));
+      const skipMatch = code.match(TEST_SKIP_OR_ONLY_REGEX);
+      if (skipMatch) {
         diagnostics.push(
           createDiagnostic(
-            'SLOP-001',
-            `anti-slop: type evasion "${match[0]}" detected in ${currentFile}. Chained casts through unknown/any violate type safety invariants.`,
+            'SLOP-004',
+            `anti-slop: test skip/focus directive "${skipMatch[0].trim()}" introduced in ${currentFile}.`,
             { file: currentFile, line: currentLine > 0 ? currentLine : null },
           ),
         );
       }
+      testAdded += countAssertions(code);
       if (currentLine > 0) currentLine += 1;
-    } else if (line.startsWith(' ') && currentLine > 0) {
-      currentLine += 1;
+    } else if (line.startsWith('-') && !line.startsWith('---')) {
+      const removedHere = countAssertions(stripStringsAndComments(line.slice(1)));
+      if (removedHere > 0) {
+        testRemoved += removedHere;
+        if (firstRemovedLine === null && oldLine > 0) firstRemovedLine = oldLine;
+      }
+      if (oldLine > 0) oldLine += 1;
+    } else if (line.startsWith(' ')) {
+      if (currentLine > 0) currentLine += 1;
+      if (oldLine > 0) oldLine += 1;
     }
   }
+  flushTestAssertions();
   return diagnostics;
 }
 

@@ -387,6 +387,12 @@ export function planFiles(manifest, stacks, fallbackCore = [], fallbackStacks = 
         }
       }
 
+      if (f.startsWith('.agents/workflows/')) {
+        if (options.selection.workflows === false || (Array.isArray(selSkills) && selSkills.length === 0)) {
+          return false;
+        }
+      }
+
       if (f === '.agents/TEAM_PLAYBOOK.md') {
         if (Array.isArray(selRules) && !selRules.includes('team-playbook')) {
           return false;
@@ -410,6 +416,11 @@ export function planFiles(manifest, stacks, fallbackCore = [], fallbackStacks = 
       }
       if (f === 'docs/sprints/SPRINT_SPEC_TEMPLATE.md') {
         if (Array.isArray(selDocs) && !selDocs.includes('sprint-spec')) {
+          return false;
+        }
+      }
+      if (f === 'templates/ci-release-template.yml') {
+        if (options.ci === false) {
           return false;
         }
       }

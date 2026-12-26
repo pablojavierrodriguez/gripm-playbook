@@ -39,6 +39,8 @@ export function parametrizeAgentsMdFile(repo, answers) {
       techStack: answers.techStack,
       tier: answers.tier,
       commitLanguage: answers.commitLanguage,
+      roles: Boolean(answers.roles),
+      stacks: answers.stacks,
     });
     fs.writeFileSync(file, next, 'utf8');
     console.log(`  ${c.green('✔')} ${c.green('parametrized'.padEnd(10))} AGENTS.md ${c.dim(`(${answers.tier} tier, ${answers.language})`)}`);
@@ -149,8 +151,16 @@ export function addPlaybookScripts(repo, selectedScripts = null) {
       console.log(`  ${c.dim('•')} ${c.dim('skipped'.padEnd(10))} package.json ${c.dim('(no scripts selected)')}`);
       return;
     }
+    const hasLocalPlaybook = Boolean(
+      pkg.dependencies?.['@gripm/playbook'] ||
+      pkg.devDependencies?.['@gripm/playbook'] ||
+      fs.existsSync(path.join(repo, 'node_modules', '.bin', 'playbook')),
+    );
     for (const key of allowed) {
-      const cmd = SCRIPT_DEFINITIONS[key];
+      const rawCmd = SCRIPT_DEFINITIONS[key];
+      const cmd = rawCmd && !hasLocalPlaybook && rawCmd.startsWith('playbook ')
+        ? `npx -y @gripm/playbook ${rawCmd.slice('playbook '.length)}`
+        : rawCmd;
       if (cmd && !pkg.scripts[key]) {
         pkg.scripts[key] = cmd;
         added += 1;
@@ -165,4 +175,54 @@ export function addPlaybookScripts(repo, selectedScripts = null) {
   } catch {
     // Non-fatal if package.json cannot be parsed or modified
   }
+}
+
+export function renderCiWorkflow() {
+  return [
+    'name: Gripm Playbook Audit',
+    '',
+    'on:',
+    '  push:',
+    '    branches: [main, master]',
+    '  pull_request:',
+    '',
+    'permissions:',
+    '  contents: read',
+    '  security-events: write',
+    '',
+    'jobs:',
+    '  audit:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Checkout repository',
+    '        uses: actions/checkout@v4',
+    '',
+    '      - name: Run Gripm Playbook Audit',
+    '        uses: pablojavierrodriguez/gripm-playbook@v3',
+    '        with:',
+    "          strict: 'false'",
+    "          upload-sarif: 'true'",
+    "          sarif-file: 'gripm-playbook.sarif'",
+    '',
+  ].join('\n');
+}
+
+export function writeCiWorkflow(repo, opts = {}) {
+  const relPath = '.github/workflows/gripm-audit.yml';
+  const target = path.join(repo, relPath);
+  const content = renderCiWorkflow();
+
+  if (fs.existsSync(target) && !opts.force) {
+    if (fs.readFileSync(target, 'utf8') === content) {
+      console.log(`  ${c.dim('•')} ${c.dim('unchanged'.padEnd(10))} ${relPath}`);
+    } else {
+      console.log(`  ${c.yellow('▲')} ${c.yellow('protected'.padEnd(10))} ${relPath} ${c.dim('(local file kept, --force overwrites)')}`);
+    }
+    return;
+  }
+
+  const existed = fs.existsSync(target);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content, 'utf8');
+  console.log(`  ${c.green('✔')} ${c.green((existed ? 'updated' : 'created').padEnd(10))} ${relPath} ${c.dim('(GitHub Actions + SARIF)')}`);
 }

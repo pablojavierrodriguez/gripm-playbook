@@ -44,6 +44,8 @@
 
 ## Tech Stack & Architecture
 
+> **Template note:** This file is the base `AGENTS.md` template distributed by `@gripm/playbook` (a zero-dependency Node.js ESM CLI). Running `npx @gripm/playbook init` replaces the placeholders below with your project's detected stack:
+
 > Configure your project stack below (replace with project-specific choices):
 
 - **Frontend:** React / Next.js (or configured framework)

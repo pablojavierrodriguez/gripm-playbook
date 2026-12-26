@@ -286,6 +286,8 @@ export function runCli(argv = process.argv.slice(2)) {
   let warnLines = DEFAULT_WARN_LINES;
   let formatJson = false;
   let strict = false;
+  let updateBaseline = false;
+  let ratchet = false;
   const excludes = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -310,6 +312,10 @@ export function runCli(argv = process.argv.slice(2)) {
       excludes.push(argv[++i]);
     } else if (arg === '--strict') {
       strict = true;
+    } else if (arg === '--update-baseline') {
+      updateBaseline = true;
+    } else if (arg === '--ratchet') {
+      ratchet = true;
     } else if (arg === '--json' || arg === '--format=json' || (arg === '--format' && argv[i + 1] === 'json')) {
       if (arg === '--format') i += 1;
       formatJson = true;
@@ -324,6 +330,8 @@ Options:
   --src, --path <target>      File or directory to scan (single file or subdirectory)
   --exclude <pattern>         Exclude file or directory pattern (repeatable)
   --strict                    Exit 1 if any file reaches or exceeds limit (default: advisory exit 0)
+  --update-baseline           Record current >= warnLines files into .gripm/loc-baseline.json
+  --ratchet                   Fail (exit 1) if any baselined file grew or any new file crossed warnLines
   --json                      Output results as JSON
   --help, -h                  Show this help message
 `);
@@ -342,6 +350,52 @@ Options:
     exclude: excludes,
     strict
   });
+
+  const baselinePath = path.join(result.root, '.gripm', 'loc-baseline.json');
+  const trackedEntries = [...result.violations, ...result.warnings];
+
+  if (updateBaseline) {
+    const filesMap = {};
+    for (const entry of trackedEntries) {
+      filesMap[entry.file] = entry.lines;
+    }
+    fs.mkdirSync(path.dirname(baselinePath), { recursive: true });
+    fs.writeFileSync(
+      baselinePath,
+      `${JSON.stringify({ warnLines: result.warnLines, maxLines: result.maxLines, files: filesMap }, null, 2)}\n`,
+      'utf8'
+    );
+    console.log(`\n  ${c.green('✔')} Updated LOC baseline at ${c.cyan('.gripm/loc-baseline.json')} (${Object.keys(filesMap).length} tracked file(s)).\n`);
+    process.exit(0);
+  }
+
+  if (ratchet) {
+    if (!fs.existsSync(baselinePath)) {
+      console.error(`\n  ${c.red('✖')} LOC ratchet failed: missing .gripm/loc-baseline.json (run with --update-baseline first).\n`);
+      process.exit(1);
+    }
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    const baseFiles = baseline?.files || {};
+    const regressions = [];
+    for (const entry of trackedEntries) {
+      const prev = baseFiles[entry.file];
+      if (prev === undefined) {
+        regressions.push({ file: entry.file, lines: entry.lines, reason: `new file >= ${result.warnLines} LOC` });
+      } else if (entry.lines > prev) {
+        regressions.push({ file: entry.file, lines: entry.lines, reason: `grew +${entry.lines - prev} LOC (${prev} -> ${entry.lines})` });
+      }
+    }
+    if (regressions.length > 0) {
+      console.error(`\n  ${c.red('✖ LOC RATCHET FAILED')} - modular debt increased in ${regressions.length} file(s):`);
+      for (const r of regressions) {
+        console.error(`    ${c.red('✖')} ${r.file.padEnd(55)} ${r.lines} LOC (${r.reason})`);
+      }
+      console.error('');
+      process.exit(1);
+    }
+    console.log(`\n  ${c.green('✔ LOC Ratchet passed')} - zero modular debt regressions against .gripm/loc-baseline.json.\n`);
+    process.exit(0);
+  }
 
   if (formatJson) {
     console.log(JSON.stringify(result, null, 2));

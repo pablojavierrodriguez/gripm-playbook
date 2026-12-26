@@ -23,7 +23,7 @@ Strict rules governing Git operations to prevent unintentional code loss or vagu
 - **Structured Commit Anatomy:**
   - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`, `release(vX.Y.Z)`).
   - **Body:** When a commit touches multiple areas, include a structured bulleted summary detailing the exact scope of changes so anyone outside the team understands what was changed and why.
-- **Mechanical Hook Enforcement:** Playbook provides `scripts/validate-commit-msg.mjs` (invocable via `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
+- **Mechanical Hook Enforcement:** Playbook provides a commit-msg validator (invocable via `npx -y @gripm/playbook validate-commit <file>` or `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
 
 ---
 
@@ -82,6 +82,12 @@ git worktree prune                # clean references to manually deleted worktre
 - **`git worktree remove` does not delete uncommitted changes.** If an agent terminates without consolidating, manually remove the worktree only after verifying no uncommitted work is lost.
 - **Parallel sub-agents:** if multiple sub-agents touch overlapping files, each operates in its own worktree. Working tree isolation **does not** isolate conflicting lines: two agents editing the same file will still conflict upon merge. See `.agents/TEAM_PLAYBOOK.md`.
 
+### Multi-Repo Status Clarity & CWD Discipline
+
+- **Mandatory State Snapshot:** Whenever operating across more than one repository or active worktree, present a compact state table (`Repo | Branch | Local HEAD | Remote Sync | Open PR & CI | Next Action`) before requesting any commit, PR, merge, or release authorization.
+- **Explicit CWD Rule:** Always `cd <target-repo>` explicitly (or pass `-C <target-repo>`) before invoking repo-relative scripts so tools never read manifests from the wrong workspace.
+- **Worktree Removal Verification:** After removing a worktree, verify with `git worktree list` that the directory is actually gone on disk.
+
 ---
 
 ## Release Deployment Protocol & Anti-Dev-Production Invariant
@@ -94,22 +100,20 @@ git worktree prune                # clean references to manually deleted worktre
 When all items for a release are verified and certified in `ready`:
 1. **Verification on `dev`:** Ensure `npm test`, `npm run validate`, and `npx -y @gripm/playbook extract-notes vX.Y.Z --check` pass with 0 errors on `dev`.
 2. **Pure Release Commit on `dev` (Pre-Deploy):** Create the release commit (`release(vX.Y.Z): prepare vX.Y.Z`; legacy `chore(release): ...` remains accepted for backwards compatibility). **Pure Release Commit Invariant:** `release(vX.Y.Z)` commits may touch only version manifests (`package.json`, `package-lock.json`), the canonical release notes source + derived artifacts, and release SQL if applicable - strictly forbidding application/business logic changes and premature `done` transitions before deploy.
-3. **Fast-forward merge into `main`:**
-   ```bash
-   git checkout main
-   git merge dev --ff-only
-   ```
+3. **PR-First Release Gate (`dev` -> `main`):**
+   - Push the pure release commit to `origin/dev` (with explicit PO authorization).
+   - Open a Pull Request from `dev` to `main` (`gh pr create --base main --head dev`) and wait for **100% green remote CI** (cross-platform matrix, smoke tests, CodeQL).
+   - Never push directly to `main` when a PR workflow exists. Merge the PR into `main` only after green CI and explicit PO merge confirmation.
+   - *(Fallback only for repos without PR workflows: `git checkout main && git merge dev --ff-only && git push origin main` with explicit PO confirmation.)*
 4. **Execute production deploy from `main`:**
    - **For Automated CI/CD Pipelines (e.g. GitHub Actions `ci.yml`):**
-     Push directly to trunk `main`. Automated CI takes over: runs test matrix, publishes to registry with provenance, and atomically generates the annotated tag and GitHub Release upon success.
-     ```bash
-     git push origin main
-     ```
+     Merging the release PR into `main` triggers automated CI: runs the test matrix, publishes to registry with provenance, and atomically generates the annotated tag and GitHub Release upon success.
      > [!CAUTION]
      > **Anti-Premature-Tagging Rule:** In automated CI release pipelines, manual tag creation (`git tag vX.Y.Z`) or manual GitHub Release creation is strictly prohibited. Tagging before CI completes induces race conditions, triggers redundant workflows, and exposes unverified releases on GitHub when tests fail.
    - **For Manual / CLI-Driven Pipelines (e.g. `vercel --prod` without publish bot):**
-     Execute deploy from `main`, then tag and push:
+     Pull `origin/main` locally, execute deploy from `main`, then tag and push if not already tagged by CI:
      ```bash
+     git checkout main && git pull origin main
      vercel --prod
      git tag -a vX.Y.Z -m "Release vX.Y.Z"
      git push origin vX.Y.Z

@@ -1,10 +1,11 @@
 ---
 id: PLAY-117
 title: "Add --methodology kanban|scrum flag to playbook init/sync and Kanban-pure Mode 3 wording"
-status: ready
+status: done
+releasedAt: "v3.2.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-25'
 labels:
   - "cli"
   - "kanban"
