@@ -226,6 +226,18 @@ export function resolvePyramidSteps(root, pyramidSteps = []) {
   });
 }
 
+export function detectZeroTestSuite(stdout = '', stderr = '') {
+  const combined = `${stdout || ''}\n${stderr || ''}`.replace(/\x1b\[[0-9;]*m/g, '');
+  if (/^(?:#|ℹ)\s*tests\s+0\b/m.test(combined)) return 'node:test reported 0 tests executed';
+  if (/\bno test files found\b/i.test(combined)) return 'test runner reported no test files found';
+  if (/\bno tests found\b/i.test(combined)) return 'test runner reported no tests found';
+  if (/\bcollected 0 items\b/i.test(combined) || /\bno tests ran\b/i.test(combined)) return 'pytest reported 0 tests ran';
+  if (/\b0 passing\b/i.test(combined) && !/\b[1-9]\d*\s+passing\b/i.test(combined)) {
+    return 'test runner reported 0 passing tests';
+  }
+  return null;
+}
+
 export function runPyramidStep(step, root, options = {}) {
   const timeoutMs =
     typeof options.timeout === 'number' && options.timeout > 0
@@ -245,11 +257,14 @@ export function runPyramidStep(step, root, options = {}) {
         };
   }
 
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
   const result = spawnSync('npm', ['run', '--silent', step.script], {
     cwd: root,
     encoding: 'utf8',
     shell: process.platform === 'win32',
     timeout: timeoutMs,
+    env: childEnv,
   });
 
   if (result.error) {
@@ -262,6 +277,15 @@ export function runPyramidStep(step, root, options = {}) {
   if (result.status !== 0) {
     const tail = `${result.stdout || ''}${result.stderr || ''}`.trim().split('\n').slice(-4).join('\n      ');
     return { state: 'failed', detail: `exit code ${result.status}${tail ? `\n      ${tail}` : ''}` };
+  }
+  if (step.id === 'test') {
+    const zeroReason = detectZeroTestSuite(result.stdout, result.stderr);
+    if (zeroReason) {
+      return {
+        state: 'failed',
+        detail: `${zeroReason}; add at least one real test so the gate cannot pass on an empty suite`,
+      };
+    }
   }
   return { state: 'passed', detail: '' };
 }

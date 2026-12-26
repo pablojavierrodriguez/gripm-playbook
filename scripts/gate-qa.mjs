@@ -158,15 +158,18 @@ function getPositionalTarget(argv) {
 function printGateUsage() {
   printHeader('QA Gate');
   console.log([
-    'usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id>] [--format text|json|sarif] [--strict] [--strict-scope] [--timeout <seconds>]',
-    '       node scripts/gate-qa.mjs --diff [--base <ref>] [--no-run] [--format text|json|sarif] [--strict] [--timeout <seconds>]\n',
-    '  default         runs the pyramid and certifies (exit 0 = may promote)',
-    '  --diff          taskless standalone diff & pyramid verification (no TASK-ID required)',
-    '  --base          compare git diff and structural delta (LOC + suppressions) against <ref>',
-    '  --format        output format: text (default), json, or sarif (--json / --sarif aliases)',
-    '  --strict-scope  fail certification if git diff drifts from frontmatter scope/files',
-    '  --no-run        inspection only, exits 2: never certifies',
-    '  --timeout       per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n',
+    'usage: node scripts/gate-qa.mjs <TASK-ID | path/to/task.md> [--no-run] [--by <provider:id> | --solo] [--format text|json|sarif] [--strict] [--strict-scope] [--timeout <seconds>]',
+    '       node scripts/gate-qa.mjs --diff [--base <ref>] [--fast] [--allow-unverified] [--no-run] [--format text|json|sarif] [--strict] [--timeout <seconds>]\n',
+    '  default            runs the pyramid and certifies (exit 0 = may promote)',
+    '  --diff             taskless standalone diff & pyramid verification (no TASK-ID required)',
+    '  --fast             static diff & anti-slop checks only (skip pyramid; exits 0 when clean)',
+    '  --allow-unverified exit 0 instead of 1 when no typecheck, test, or build script ran',
+    '  --solo             explicit solo-developer override for GATE-002 anti-self-certification',
+    '  --base             compare git diff and structural delta (LOC + suppressions) against <ref>',
+    '  --format           output format: text (default), json, or sarif (--json / --sarif aliases)',
+    '  --strict-scope     fail certification if git diff drifts from frontmatter scope/files',
+    '  --no-run           inspection only, exits 2: never certifies',
+    '  --timeout          per-step timeout in seconds (overrides PLAYBOOK_TIMEOUT and config; default 120)\n',
   ].join('\n'));
 }
 
@@ -362,9 +365,11 @@ export async function main(argv) {
   const target = getPositionalTarget(argv), format = getOutputFormat(argv), isMachine = format === 'json' || format === 'sarif';
   if (!target) { if (!emitGateMachineOutput(format, { ok: false, error: 'Missing required TASK-ID or task path.' })) printGateUsage(); process.exit(2); }
   const runPyramid = !argv.includes('--no-run');
-  const hasExplicitActor = argv.some((a) => a === '--by' || a === '--as' || a.startsWith('--by=') || a.startsWith('--as='));
-  const certifier = runPyramid || hasExplicitActor ? resolveActor(argv) : undefined;
+  const isSolo = argv.includes('--solo');
+  const hasExplicitActor = isSolo || argv.some((a) => a === '--by' || a === '--as' || a.startsWith('--by=') || a.startsWith('--as='));
+  const certifier = isSolo ? 'qa:solo' : (runPyramid || hasExplicitActor ? resolveActor(argv) : undefined);
   if (!isMachine) printHeader('QA Gate');
+  if (!isMachine && isSolo) console.log(`  ${c.yellow('▲')} Solo-dev QA override active (--solo)\n`);
 
   const projectRoot = resolveProjectRoot(getExplicitRoot(argv), target);
   let timeoutMs;

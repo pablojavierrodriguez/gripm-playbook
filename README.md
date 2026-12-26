@@ -124,9 +124,9 @@ All commands run on Node.js (`>= 18`) with zero runtime dependencies:
 | :--- | :--- |
 | `npx @gripm/playbook init` | Minimalist onboarding with 4 opt-in flags (`--board`, `--sprints`, `--roles`, `--ci`) and 7 harness adapters |
 | `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization protection and `.gripm/backups/` rollback |
-| `npx -y @gripm/playbook hooks <action>` | Install, inspect (`status --json`), or `uninstall` zero-token Git (`pre-push`) and Claude Code (`Stop`/`TaskCompleted`) verification hooks (`--target git\|claude\|all`, `--strict`, `--dry-run`) |
-| `npx -y @gripm/playbook verify` | Taskless diff anti-slop, test-integrity checks (`SLOP-004`/`SLOP-005`), and Verification Pyramid |
-| `npx -y @gripm/playbook gate <ID>` | Mechanical task gate (`start`, `submit`, `unblock`, `--diff`, and `review -> ready` certification) |
+| `npx -y @gripm/playbook hooks <action>` | Install, inspect (`status --json`), `uninstall`, or `run` zero-token Git (`pre-push --base @{upstream}`) and Claude Code (`Stop`/`TaskCompleted` fast static gate, exit 2 + stderr + `stop_hook_active` guard) hooks (`--target auto\|git\|claude\|all`, `--strict`, `--dry-run`, `--yes`) |
+| `npx -y @gripm/playbook verify` | Taskless diff anti-slop, test-integrity checks (`SLOP-004`/`SLOP-005`), zero-test suite guard, and Verification Pyramid (`--fast`, `--allow-unverified`, `--base <ref>`) |
+| `npx -y @gripm/playbook gate <ID>` | Mechanical task gate (`start`, `submit`, `unblock`, `--diff`, `--solo`, and `review -> ready` certification) |
 | `npx -y @gripm/playbook audit` | Static UX & accessibility auditor (`UX-001`..`UX-021`, `--strict`, `--ratchet`, `--format json`) |
 | `npx -y @gripm/playbook audit-repo` | Codebase health score (0-100), near-ceiling LOC (`>= 800`), suppressions, and Spec-to-Code Drift (`--strict`, `--format sarif`) |
 | `npx -y @gripm/playbook audit-harness` | Cross-harness instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot) and MCP config bloat auditor (`HARNESS-001`..`HARNESS-005`, `--json`, `--strict`, `--max-lines <n>`) |

@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { c } from './terminal.mjs';
+import { getPlaybookVersion } from './hooks-manager.mjs';
 import { isBaseTemplate, parametrizeAgentsMd, renderAdapters } from './adapters.mjs';
 import {
   VALID_SCRIPTS,
@@ -156,10 +157,11 @@ export function addPlaybookScripts(repo, selectedScripts = null) {
       pkg.devDependencies?.['@gripm/playbook'] ||
       fs.existsSync(path.join(repo, 'node_modules', '.bin', 'playbook')),
     );
+    const version = getPlaybookVersion();
     for (const key of allowed) {
       const rawCmd = SCRIPT_DEFINITIONS[key];
       const cmd = rawCmd && !hasLocalPlaybook && rawCmd.startsWith('playbook ')
-        ? `npx -y @gripm/playbook ${rawCmd.slice('playbook '.length)}`
+        ? `npx -y @gripm/playbook@${version} ${rawCmd.slice('playbook '.length)}`
         : rawCmd;
       if (cmd && !pkg.scripts[key]) {
         pkg.scripts[key] = cmd;

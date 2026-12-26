@@ -8,17 +8,48 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PKG_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json');
+
+export function getPlaybookVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(PKG_PATH, 'utf8'));
+    if (typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim();
+  } catch {}
+  return 'latest';
+}
 
 export const GIT_BEGIN_MARKER = '# gripm-playbook:begin';
 export const GIT_END_MARKER = '# gripm-playbook:end';
 export const CLAUDE_MANAGED_MARKER = '# gripm-playbook:managed';
-export const VALID_TARGETS = ['git', 'claude', 'all'];
+export const VALID_TARGETS = ['auto', 'git', 'claude', 'all'];
 export const CLAUDE_HOOK_EVENTS = ['Stop', 'TaskCompleted'];
 
-export function buildVerifyCommand({ strict = false, hasLocalPlaybook = false } = {}) {
-  const args = strict ? 'verify --strict' : 'verify';
-  const base = hasLocalPlaybook ? `playbook ${args}` : `npx -y @gripm/playbook ${args}`;
+const CLAUDE_EVENT_FLAG = {
+  Stop: 'stop',
+  TaskCompleted: 'task-completed',
+};
+
+export function buildVerifyCommand({ event = 'stop', strict = false, hasLocalPlaybook = false, version = getPlaybookVersion() } = {}) {
+  const eventArg = CLAUDE_EVENT_FLAG[event] || event;
+  const args = `hooks run --event ${eventArg}${strict ? ' --strict' : ''}`;
+  const base = hasLocalPlaybook ? `playbook ${args}` : `npx -y @gripm/playbook@${version} ${args}`;
   return `${base} ${CLAUDE_MANAGED_MARKER}`;
+}
+
+export function detectClaudeHarness(repoDir) {
+  if (fs.existsSync(path.join(repoDir, '.claude'))) return true;
+  if (fs.existsSync(path.join(repoDir, 'CLAUDE.md'))) return true;
+  const lockPath = path.join(repoDir, '.gripm', 'playbook-lock.json');
+  if (fs.existsSync(lockPath)) {
+    try {
+      const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      const harnesses = Array.isArray(lock?.harnesses) ? lock.harnesses : [];
+      if (harnesses.some((h) => h === 'claude' || h === 'claude-code')) return true;
+    } catch {}
+  }
+  return false;
 }
 
 export function detectLocalPlaybook(repoDir) {
@@ -45,16 +76,31 @@ export function resolveGitHookPath(repoDir) {
   return null;
 }
 
-export function renderGitHookBlock({ strict = false } = {}) {
-  const args = strict ? 'verify --strict' : 'verify';
+export function renderGitHookBlock({ strict = false, version = getPlaybookVersion() } = {}) {
+  const extra = strict ? ' --strict' : '';
   return [
     GIT_BEGIN_MARKER,
+    'BASE_REF=""',
+    'if git rev-parse --verify --quiet \'@{upstream}\' >/dev/null 2>&1; then',
+    '  BASE_REF="@{upstream}"',
+    'elif git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then',
+    '  BASE_REF="origin/main"',
+    'elif git rev-parse --verify --quiet origin/master >/dev/null 2>&1; then',
+    '  BASE_REF="origin/master"',
+    'elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then',
+    '  BASE_REF="HEAD~1"',
+    'fi',
     'if [ -x ./node_modules/.bin/playbook ]; then',
-    `  ./node_modules/.bin/playbook ${args}`,
+    '  PLAYBOOK_CMD="./node_modules/.bin/playbook"',
     'elif command -v playbook >/dev/null 2>&1; then',
-    `  playbook ${args}`,
+    '  PLAYBOOK_CMD="playbook"',
     'else',
-    `  npx -y @gripm/playbook ${args}`,
+    `  PLAYBOOK_CMD="npx -y @gripm/playbook@${version}"`,
+    'fi',
+    'if [ -n "$BASE_REF" ]; then',
+    `  $PLAYBOOK_CMD verify --base "$BASE_REF"${extra}`,
+    'else',
+    `  $PLAYBOOK_CMD verify${extra}`,
     'fi',
     GIT_END_MARKER,
   ].join('\n');
@@ -111,17 +157,17 @@ function isManagedClaudeHookEntry(entry) {
   return false;
 }
 
-export function mergeClaudeSettings(existingSettings, { strict = false, hasLocalPlaybook = false } = {}) {
+export function mergeClaudeSettings(existingSettings, { strict = false, hasLocalPlaybook = false, version = getPlaybookVersion() } = {}) {
   const base = existingSettings && typeof existingSettings === 'object' && !Array.isArray(existingSettings)
     ? structuredClone(existingSettings)
     : {};
   const hooks = base.hooks && typeof base.hooks === 'object' && !Array.isArray(base.hooks)
     ? { ...base.hooks }
     : {};
-  const command = buildVerifyCommand({ strict, hasLocalPlaybook });
-  const managedEntry = { hooks: [{ type: 'command', command }] };
 
   for (const eventName of CLAUDE_HOOK_EVENTS) {
+    const command = buildVerifyCommand({ event: eventName, strict, hasLocalPlaybook, version });
+    const managedEntry = { hooks: [{ type: 'command', command }] };
     const existingList = Array.isArray(hooks[eventName]) ? hooks[eventName] : [];
     const preserved = existingList.filter((item) => !isManagedClaudeHookEntry(item));
     hooks[eventName] = [...preserved, managedEntry];
@@ -176,7 +222,7 @@ export function getHooksStatus(repoDir, target = 'all') {
   const root = path.resolve(repoDir || process.cwd());
   const status = { repo: root, target };
 
-  if (target === 'all' || target === 'git') {
+  if (target === 'all' || target === 'auto' || target === 'git') {
     const resolved = resolveGitHookPath(root);
     if (!resolved) {
       status.git = { available: false, installed: false, path: null, kind: null, strict: false };
@@ -184,12 +230,12 @@ export function getHooksStatus(repoDir, target = 'all') {
       const exists = fs.existsSync(resolved.absPath);
       const content = exists ? fs.readFileSync(resolved.absPath, 'utf8') : '';
       const installed = hasManagedGitBlock(content);
-      const strict = installed && /verify --strict/.test(content);
+      const strict = installed && /--strict/.test(content);
       status.git = { available: true, installed, path: resolved.relPath, kind: resolved.kind, strict };
     }
   }
 
-  if (target === 'all' || target === 'claude') {
+  if (target === 'all' || target === 'auto' || target === 'claude') {
     const absPath = path.join(root, '.claude', 'settings.json');
     const parsed = readJsonSafe(absPath);
     if (parsed.error) {
@@ -199,7 +245,7 @@ export function getHooksStatus(repoDir, target = 'all') {
       const events = CLAUDE_HOOK_EVENTS.filter(
         (ev) => Array.isArray(hooks[ev]) && hooks[ev].some((item) => isManagedClaudeHookEntry(item)),
       );
-      const strict = events.length > 0 && JSON.stringify(hooks).includes('verify --strict');
+      const strict = events.length > 0 && JSON.stringify(hooks).includes('--strict');
       status.claude = {
         available: true,
         installed: events.length === CLAUDE_HOOK_EVENTS.length,
@@ -214,11 +260,11 @@ export function getHooksStatus(repoDir, target = 'all') {
   return status;
 }
 
-export function installHooks(repoDir, { target = 'all', dryRun = false, strict = false } = {}) {
+export function installHooks(repoDir, { target = 'auto', dryRun = false, strict = false } = {}) {
   const root = path.resolve(repoDir || process.cwd());
   const actions = [];
 
-  if (target === 'all' || target === 'git') {
+  if (target === 'all' || target === 'auto' || target === 'git') {
     const resolved = resolveGitHookPath(root);
     if (!resolved) {
       actions.push({ target: 'git', status: 'skipped', path: null, reason: 'No .git/ or .husky/ directory detected' });
@@ -241,26 +287,35 @@ export function installHooks(repoDir, { target = 'all', dryRun = false, strict =
     }
   }
 
-  if (target === 'all' || target === 'claude') {
-    const absPath = path.join(root, '.claude', 'settings.json');
-    const parsed = readJsonSafe(absPath);
-    if (parsed.error) {
-      actions.push({ target: 'claude', status: 'error', path: '.claude/settings.json', reason: `Invalid JSON: ${parsed.error}` });
-    } else {
-      const hasLocalPlaybook = detectLocalPlaybook(root);
-      const merged = mergeClaudeSettings(parsed.data || {}, { strict, hasLocalPlaybook });
-      const nextRaw = `${JSON.stringify(merged, null, 2)}\n`;
-      const changed = !parsed.exists || parsed.raw.replace(/\r\n/g, '\n') !== nextRaw;
-      if (changed && !dryRun) {
-        fs.mkdirSync(path.dirname(absPath), { recursive: true });
-        fs.writeFileSync(absPath, nextRaw, 'utf8');
-      }
+  if (target === 'all' || target === 'claude' || target === 'auto') {
+    if (target === 'auto' && !detectClaudeHarness(root)) {
       actions.push({
         target: 'claude',
-        status: !changed ? 'unchanged' : parsed.exists ? 'updated' : 'created',
+        status: 'skipped',
         path: '.claude/settings.json',
-        dryRun,
+        reason: 'Claude harness not detected (pass --target claude or --target all to install)',
       });
+    } else {
+      const absPath = path.join(root, '.claude', 'settings.json');
+      const parsed = readJsonSafe(absPath);
+      if (parsed.error) {
+        actions.push({ target: 'claude', status: 'error', path: '.claude/settings.json', reason: `Invalid JSON: ${parsed.error}` });
+      } else {
+        const hasLocalPlaybook = detectLocalPlaybook(root);
+        const merged = mergeClaudeSettings(parsed.data || {}, { strict, hasLocalPlaybook });
+        const nextRaw = `${JSON.stringify(merged, null, 2)}\n`;
+        const changed = !parsed.exists || parsed.raw.replace(/\r\n/g, '\n') !== nextRaw;
+        if (changed && !dryRun) {
+          fs.mkdirSync(path.dirname(absPath), { recursive: true });
+          fs.writeFileSync(absPath, nextRaw, 'utf8');
+        }
+        actions.push({
+          target: 'claude',
+          status: !changed ? 'unchanged' : parsed.exists ? 'updated' : 'created',
+          path: '.claude/settings.json',
+          dryRun,
+        });
+      }
     }
   }
 
@@ -271,7 +326,7 @@ export function uninstallHooks(repoDir, { target = 'all', dryRun = false } = {})
   const root = path.resolve(repoDir || process.cwd());
   const actions = [];
 
-  if (target === 'all' || target === 'git') {
+  if (target === 'all' || target === 'auto' || target === 'git') {
     const resolved = resolveGitHookPath(root);
     if (!resolved || !fs.existsSync(resolved.absPath)) {
       actions.push({ target: 'git', status: 'unchanged', path: resolved?.relPath || null, reason: 'Hook not installed' });
@@ -298,7 +353,7 @@ export function uninstallHooks(repoDir, { target = 'all', dryRun = false } = {})
     }
   }
 
-  if (target === 'all' || target === 'claude') {
+  if (target === 'all' || target === 'auto' || target === 'claude') {
     const absPath = path.join(root, '.claude', 'settings.json');
     const parsed = readJsonSafe(absPath);
     if (!parsed.exists) {
