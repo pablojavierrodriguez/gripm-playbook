@@ -27,6 +27,24 @@ export function isDirectEntrypoint(argv1, moduleUrlOrPath) {
   }
 }
 
+export const PUBLIC_CLI_COMMANDS = [
+  'init',
+  'sync',
+  'hooks',
+  'gate',
+  'verify',
+  'audit',
+  'audit-repo',
+  'audit-harness',
+  'check-loc',
+  'commit-msg',
+  'release',
+  'extract-notes',
+  'explain',
+  'review',
+  'help',
+];
+
 export function printCliHelp() {
   console.log(`
   ${c.bold('gripm-playbook')} ${c.dim('· Multi-Agent Agile Delivery Framework')}
@@ -38,27 +56,31 @@ export function printCliHelp() {
   ${c.bold('Commands:')}
     ${c.cyan('init')}               Onboarding wizard: configure harnesses, stack and adapters
     ${c.cyan('sync')}               Sync or update canonical framework files and stack packs
+    ${c.cyan('hooks')} <action>     Install, inspect, or uninstall Git and Claude Code verification hooks
     ${c.cyan('gate')} <TASK-ID>     Execute QA verification pyramid and certify review → ready
     ${c.cyan('verify')}             Execute taskless diff & pyramid verification (standalone mode)
     ${c.cyan('audit')}              Static code-level UX & accessibility audit (alias: audit-ux)
     ${c.cyan('audit-repo')}         Static codebase health, anti-slop & modularity audit
+    ${c.cyan('audit-harness')}      Cross-harness instruction file & MCP bloat auditor (HARNESS-001..005)
     ${c.cyan('check-loc')}          Mechanical file line budget (< 1000 LOC) checker
     ${c.cyan('commit-msg')}         Validate Conventional Commits format and 100% English requirement
     ${c.cyan('release')} <action>   Release governance tools: audit (drift & parity), extract (notes)
     ${c.cyan('extract-notes')}      Extract or validate user-facing release notes (--stdout, --title-only, --check)
-    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX)
+    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX, HARNESS-XXX)
     ${c.cyan('review')}             Audit all backlog tasks currently in review (supports --diff)
     ${c.cyan('help')}               Show this help message
 
   ${c.bold('Examples:')}
     npx -y @gripm/playbook audit --format json
     npx -y @gripm/playbook audit-repo --json
+    npx -y @gripm/playbook audit-harness --strict
+    npx -y @gripm/playbook hooks install --target all
     npx -y @gripm/playbook check-loc --json
     npx -y @gripm/playbook verify
     npx -y @gripm/playbook gate --diff --base main
     npx -y @gripm/playbook review
     npx -y @gripm/playbook release audit
-    npx -y @gripm/playbook explain GATE-002
+    npx -y @gripm/playbook explain HARNESS-001
     npx -y @gripm/playbook extract-notes --stdout
     npx -y @gripm/playbook init --yes
     npx -y @gripm/playbook sync --stack react
@@ -115,6 +137,20 @@ export function routeCli(subcommand, rest, fallbackSync) {
   } else if (subcommand === 'audit-repo') {
     const auditScript = path.join(SCRIPT_DIR, 'audit-engine.mjs');
     const result = spawnSync(process.execPath, [auditScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'audit-harness') {
+    const harnessScript = path.join(SCRIPT_DIR, 'audit-harness.mjs');
+    const result = spawnSync(process.execPath, [harnessScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'hooks') {
+    const hooksScript = path.join(SCRIPT_DIR, 'hooks.mjs');
+    const result = spawnSync(process.execPath, [hooksScript, ...rest], {
       stdio: 'inherit',
       env: process.env,
     });

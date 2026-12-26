@@ -17,6 +17,7 @@ import {
   normalizeTier,
   normalizeCommitLanguage,
   formatCommitLanguageRule,
+  renderLiteAgentsMd,
   renderTierOperatingSection,
   renderTierBestPracticesSection,
   renderTierGitSection,
@@ -110,6 +111,18 @@ export function parametrizeAgentsMd(
 
   const effectiveTier = normalizeTier(tier);
   const effectiveCommitLanguage = normalizeCommitLanguage(commitLanguage ?? language, effectiveTier);
+
+  if (effectiveTier === 'lite') {
+    const rendered = renderLiteAgentsMd({
+      projectName,
+      language,
+      techStack,
+      commitLanguage: effectiveCommitLanguage,
+      roles,
+      stacks,
+    });
+    return eol === '\r\n' ? rendered.replace(/\n/g, '\r\n') : rendered;
+  }
 
   const replaceAt = (prefix, replacement) => {
     const idx = findLine(prefix);

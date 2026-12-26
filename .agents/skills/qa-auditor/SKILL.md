@@ -82,6 +82,7 @@ Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for offline reme
 - **Gate:** `GATE-001` (invalid transition state), `GATE-002` (self-certification), `GATE-003` (unchecked/malformed ACs), `GATE-004` (unresolved dependency), `GATE-005` (`done`/`releasedAt` or terminal reason mismatch), `GATE-006` (malformed frontmatter), `GATE-007` (duplicate task ID), `GATE-008` (invalid priority), `GATE-009` (task not found), `GATE-010` (pyramid step failed or skipped).
 - **Anti-Slop:** `SLOP-001` (chained cast `as unknown as`), `SLOP-002` (quality suppression in prod), `SLOP-003` (`>= 1000 LOC`), `SLOP-004` (`.skip`/`.only`/`test.todo` in test diff), `SLOP-005` (net test assertion removal).
 - **Drift:** `DRIFT-001` (missing doc file/dir path), `DRIFT-002` (missing `npm run <script>`), `DRIFT-003` (declared `scope`/`files` untouched), `DRIFT-004` (diff modified code outside declared `scope`/`files`).
+- **Harness:** `HARNESS-001` (instruction file bloat), `HARNESS-002` (all-caps boosters), `HARNESS-003` (broken doc/script ref), `HARNESS-004` (MCP config bloat > 5 servers), `HARNESS-005` (duplicate full instruction files).
 
 ---
 

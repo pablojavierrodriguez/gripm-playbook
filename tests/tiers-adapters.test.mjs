@@ -77,7 +77,7 @@ describe('Tier-aware AGENTS.md and harness adapters rendering (PLAY-078)', () =>
 
     assert.match(agents, /Governance Tier: lite/);
     assert.match(agents, /Zero Mandatory Backlog Paperwork/);
-    assert.match(agents, /Do \*\*not\*\* require creating files in `backlog\/tasks\/`/);
+    assert.match(agents, /do not require backlog task files/i);
     assert.match(agents, /playbook verify/);
     assert.match(agents, /audit-ux/);
     assert.match(agents, /check-loc/);
