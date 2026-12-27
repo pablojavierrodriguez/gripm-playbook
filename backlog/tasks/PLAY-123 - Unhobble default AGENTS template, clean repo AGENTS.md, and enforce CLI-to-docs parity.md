@@ -1,7 +1,8 @@
 ---
 id: PLAY-123
 title: "Unhobble default AGENTS template, clean repo AGENTS.md, and enforce CLI-to-docs parity"
-status: ready
+status: done
+releasedAt: "v3.4.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-26'
 updated_date: '2026-12-26'
