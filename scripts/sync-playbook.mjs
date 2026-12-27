@@ -40,16 +40,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDirectEntrypoint, routeCli } from './lib/cli-router.mjs';
+import { isDirectEntrypoint, routeCli, parseSyncArgs } from './lib/cli-router.mjs';
 import { c, promptConfirm, printSyncSummary } from './lib/terminal.mjs';
 import { HISTORY_BUDGET, makeBudget, fetchRemoteFile, resolveRef, findCanonicalProvenance } from './lib/provenance.mjs';
 import {
   CANONICAL_LOCK_PATH, FALLBACK_STACKS, sha256, classifyLocalFile,
   findOrphanedFiles, pruneOrphanedFiles, pruneLegacyScripts, readLock, writeLockFile, planFiles,
 } from './lib/sync-classifier.mjs';
-import {
-  loadCatalogFromManifest, resolveSyncSelection, applySelectionFlag, parseHarnessSelection,
-} from './lib/selection.mjs';
+import { loadCatalogFromManifest, resolveSyncSelection } from './lib/selection.mjs';
 import { syncHarnessCommands, syncAntigravityAgents } from './lib/commands-plugin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -122,6 +120,11 @@ export const FALLBACK_CORE_FILES = [
   'scripts/explain.mjs',
   'scripts/extract-release-notes.mjs',
   'scripts/release-audit.mjs',
+  'scripts/hooks.mjs',
+  'scripts/lib/hooks-manager.mjs',
+  'scripts/audit-harness.mjs',
+  'scripts/lib/harness-auditor.mjs',
+  'templates/ci-pr-template.yml',
   'templates/ci-release-template.yml',
   'docs/sprints/SPRINT_SPEC_TEMPLATE.md',
   'docs/DOMAIN_TEMPLATE.md',
@@ -191,9 +194,19 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
 
   const isConsumerPackage = !isPlaybookSourceRepo && !options.installScripts;
   const resolvedMethodology = options.methodology || lock.methodology || null;
+  const hasExistingCiTemplates =
+    Object.keys(lock.files || {}).some((f) => f === 'templates/ci-release-template.yml' || f === 'templates/ci-pr-template.yml') ||
+    fs.existsSync(path.join(targetDir, 'templates/ci-release-template.yml')) ||
+    fs.existsSync(path.join(targetDir, 'templates/ci-pr-template.yml'));
+  const isMinimalLiteSelection =
+    Array.isArray(activeSelection.skills) && activeSelection.skills.length === 0 &&
+    Array.isArray(activeSelection.docs) && activeSelection.docs.length === 0;
+  const resolvedCi = typeof options.ci === 'boolean'
+    ? options.ci
+    : (!isMinimalLiteSelection || hasExistingCiTemplates);
   const { files: plannedFiles, stackSource, unknown } = planFiles(
     manifest, stacks, FALLBACK_CORE_FILES, FALLBACK_STACKS,
-    { packageMode: isConsumerPackage, selection: activeSelection, ci: options.ci }
+    { packageMode: isConsumerPackage, selection: activeSelection, ci: resolvedCi }
   );
   const files = resolvedMethodology === 'kanban'
     ? plannedFiles.filter((f) => f !== 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')
@@ -417,63 +430,6 @@ async function listStacks(remote, sourceDir = null) {
   console.log(`\n  ${c.dim('Install with:')}  playbook sync --stack <name>\n  ${c.dim('Core only:')}     playbook sync\n`);
 }
 
-function parseArgs(argv) {
-  const catalog = loadCatalogFromManifest();
-  const opts = {
-    repo: process.cwd(), source: null, tag: null, remote: null, stacks: [], rawHarnesses: [], harnesses: null,
-    initAgents: false, dryRun: false, force: false, yes: false, manifest: true,
-    adopt: false, history: true, listStacks: false, help: false, installScripts: false,
-    methodology: null,
-    skills: null, rules: null, scripts: null, docs: null, noSkills: false, noRules: false, noScripts: false, noDocs: false,
-  };
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const next = () => argv[++i];
-    switch (arg) {
-      case 'sync': break;
-      case '--repo': case '-r': opts.repo = path.resolve(next()); break;
-      case '--source': case '--from': opts.source = path.resolve(next()); break;
-      case '--tag': case '-t': case '--branch': case '-b': opts.tag = next(); break;
-      case '--remote': opts.remote = next(); break;
-      case '--methodology': {
-        const val = (next() || '').toLowerCase();
-        if (val !== 'kanban' && val !== 'scrum') { console.error(`Unknown methodology "${val}". Available: kanban, scrum`); process.exit(2); }
-        opts.methodology = val; break;
-      }
-      case '--stack': case '-s': opts.stacks.push(next()); break;
-      case '--harness': case '--harnesses': opts.rawHarnesses.push(next()); break;
-      case '--no-harness': case '--no-harnesses': opts.rawHarnesses.push('none'); break;
-      case '--skills': case '--scripts': case '--no-scripts': case '--docs': case '--no-docs':
-      case '--rules': case '--no-rules':
-        applySelectionFlag(arg, next, catalog, opts);
-        break;
-      case '--init-agents': opts.initAgents = true; break;
-      case '--install-scripts': opts.installScripts = true; break;
-      case '--dry-run': opts.dryRun = true; break;
-      case '--force': opts.force = true; break;
-      case '--adopt': opts.adopt = true; break;
-      case '--no-history': opts.history = false; break;
-      case '--yes': case '-y': opts.yes = true; break;
-      case '--no-manifest': opts.manifest = false; break;
-      case '--list-stacks': opts.listStacks = true; break;
-      case '--help': case '-h': opts.help = true; break;
-      default:
-        console.error(`Unknown option: ${arg}`);
-        process.exit(2);
-    }
-  }
-
-  if (opts.rawHarnesses.length) {
-    try { opts.harnesses = parseHarnessSelection(opts.rawHarnesses); }
-    catch (err) { console.error(`Fatal: ${err.message}`); process.exit(2); }
-  }
-  if (opts.skills !== null || opts.rules !== null || opts.scripts !== null || opts.docs !== null || opts.noScripts || opts.noDocs || opts.noRules) {
-    opts.selection = { skills: opts.skills, rules: opts.noRules ? [] : opts.rules, scripts: opts.noScripts ? [] : opts.scripts, docs: opts.noDocs ? [] : opts.docs };
-  }
-
-  return opts;
-}
 function printUsage() {
   console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^\/\*\*?/, '').replace(/^ \* ?/gm, ''));
 }
@@ -481,7 +437,7 @@ function printUsage() {
 if (isDirectEntrypoint(process.argv[1], __filename)) {
   const [subcommand, ...rest] = process.argv.slice(2);
   routeCli(subcommand, rest, (args) => {
-    const opts = parseArgs(args);
+    const opts = parseSyncArgs(args);
     if (opts.help) {
       printUsage();
     } else if (opts.listStacks) {

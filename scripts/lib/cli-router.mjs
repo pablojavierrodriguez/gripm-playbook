@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { c } from './terminal.mjs';
+import { loadCatalogFromManifest, applySelectionFlag, parseHarnessSelection } from './selection.mjs';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -27,6 +28,24 @@ export function isDirectEntrypoint(argv1, moduleUrlOrPath) {
   }
 }
 
+export const PUBLIC_CLI_COMMANDS = [
+  'init',
+  'sync',
+  'hooks',
+  'gate',
+  'verify',
+  'audit',
+  'audit-repo',
+  'audit-harness',
+  'check-loc',
+  'commit-msg',
+  'release',
+  'extract-notes',
+  'explain',
+  'review',
+  'help',
+];
+
 export function printCliHelp() {
   console.log(`
   ${c.bold('gripm-playbook')} ${c.dim('· Multi-Agent Agile Delivery Framework')}
@@ -38,27 +57,31 @@ export function printCliHelp() {
   ${c.bold('Commands:')}
     ${c.cyan('init')}               Onboarding wizard: configure harnesses, stack and adapters
     ${c.cyan('sync')}               Sync or update canonical framework files and stack packs
+    ${c.cyan('hooks')} <action>     Install, inspect, or uninstall Git and Claude Code verification hooks
     ${c.cyan('gate')} <TASK-ID>     Execute QA verification pyramid and certify review → ready
     ${c.cyan('verify')}             Execute taskless diff & pyramid verification (standalone mode)
     ${c.cyan('audit')}              Static code-level UX & accessibility audit (alias: audit-ux)
     ${c.cyan('audit-repo')}         Static codebase health, anti-slop & modularity audit
+    ${c.cyan('audit-harness')}      Cross-harness instruction file & MCP bloat auditor (HARNESS-001..005)
     ${c.cyan('check-loc')}          Mechanical file line budget (< 1000 LOC) checker
     ${c.cyan('commit-msg')}         Validate Conventional Commits format and 100% English requirement
     ${c.cyan('release')} <action>   Release governance tools: audit (drift & parity), extract (notes)
     ${c.cyan('extract-notes')}      Extract or validate user-facing release notes (--stdout, --title-only, --check)
-    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX)
+    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX, HARNESS-XXX)
     ${c.cyan('review')}             Audit all backlog tasks currently in review (supports --diff)
     ${c.cyan('help')}               Show this help message
 
   ${c.bold('Examples:')}
     npx -y @gripm/playbook audit --format json
     npx -y @gripm/playbook audit-repo --json
+    npx -y @gripm/playbook audit-harness --strict
+    npx -y @gripm/playbook hooks install --target all
     npx -y @gripm/playbook check-loc --json
     npx -y @gripm/playbook verify
     npx -y @gripm/playbook gate --diff --base main
     npx -y @gripm/playbook review
     npx -y @gripm/playbook release audit
-    npx -y @gripm/playbook explain GATE-002
+    npx -y @gripm/playbook explain HARNESS-001
     npx -y @gripm/playbook extract-notes --stdout
     npx -y @gripm/playbook init --yes
     npx -y @gripm/playbook sync --stack react
@@ -115,6 +138,20 @@ export function routeCli(subcommand, rest, fallbackSync) {
   } else if (subcommand === 'audit-repo') {
     const auditScript = path.join(SCRIPT_DIR, 'audit-engine.mjs');
     const result = spawnSync(process.execPath, [auditScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'audit-harness') {
+    const harnessScript = path.join(SCRIPT_DIR, 'audit-harness.mjs');
+    const result = spawnSync(process.execPath, [harnessScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'hooks') {
+    const hooksScript = path.join(SCRIPT_DIR, 'hooks.mjs');
+    const result = spawnSync(process.execPath, [hooksScript, ...rest], {
       stdio: 'inherit',
       env: process.env,
     });
@@ -208,4 +245,62 @@ export function routeCli(subcommand, rest, fallbackSync) {
   } else {
     fallbackSync(subcommand === 'sync' ? rest : [subcommand, ...rest].filter(Boolean));
   }
+}
+
+export function parseSyncArgs(argv) {
+  const catalog = loadCatalogFromManifest();
+  const opts = {
+    repo: process.cwd(), source: null, tag: null, remote: null, stacks: [], rawHarnesses: [], harnesses: null,
+    initAgents: false, dryRun: false, force: false, yes: false, manifest: true,
+    adopt: false, history: true, listStacks: false, help: false, installScripts: false,
+    methodology: null,
+    skills: null, rules: null, scripts: null, docs: null, noSkills: false, noRules: false, noScripts: false, noDocs: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = () => argv[++i];
+    switch (arg) {
+      case 'sync': break;
+      case '--repo': case '-r': opts.repo = path.resolve(next()); break;
+      case '--source': case '--from': opts.source = path.resolve(next()); break;
+      case '--tag': case '-t': case '--branch': case '-b': opts.tag = next(); break;
+      case '--remote': opts.remote = next(); break;
+      case '--methodology': {
+        const val = (next() || '').toLowerCase();
+        if (val !== 'kanban' && val !== 'scrum') { console.error(`Unknown methodology "${val}". Available: kanban, scrum`); process.exit(2); }
+        opts.methodology = val; break;
+      }
+      case '--stack': case '-s': opts.stacks.push(next()); break;
+      case '--harness': case '--harnesses': opts.rawHarnesses.push(next()); break;
+      case '--no-harness': case '--no-harnesses': opts.rawHarnesses.push('none'); break;
+      case '--skills': case '--scripts': case '--no-scripts': case '--docs': case '--no-docs':
+      case '--rules': case '--no-rules':
+        applySelectionFlag(arg, next, catalog, opts);
+        break;
+      case '--init-agents': opts.initAgents = true; break;
+      case '--install-scripts': opts.installScripts = true; break;
+      case '--dry-run': opts.dryRun = true; break;
+      case '--force': opts.force = true; break;
+      case '--adopt': opts.adopt = true; break;
+      case '--no-history': opts.history = false; break;
+      case '--yes': case '-y': opts.yes = true; break;
+      case '--no-manifest': opts.manifest = false; break;
+      case '--list-stacks': opts.listStacks = true; break;
+      case '--help': case '-h': opts.help = true; break;
+      default:
+        console.error(`Unknown option: ${arg}`);
+        process.exit(2);
+    }
+  }
+
+  if (opts.rawHarnesses.length) {
+    try { opts.harnesses = parseHarnessSelection(opts.rawHarnesses); }
+    catch (err) { console.error(`Fatal: ${err.message}`); process.exit(2); }
+  }
+  if (opts.skills !== null || opts.rules !== null || opts.scripts !== null || opts.docs !== null || opts.noScripts || opts.noDocs || opts.noRules) {
+    opts.selection = { skills: opts.skills, rules: opts.noRules ? [] : opts.rules, scripts: opts.noScripts ? [] : opts.scripts, docs: opts.noDocs ? [] : opts.docs };
+  }
+
+  return opts;
 }

@@ -48,6 +48,7 @@ import { normalizeCommitLanguage } from './lib/tier-templates.mjs';
 import {
   parametrizeAgentsMdFile, writeAdapters, writeBoardConfig, writeItemPool, addPlaybookScripts, writeCiWorkflow,
 } from './lib/init-writers.mjs';
+import { getPlaybookVersion } from './lib/hooks-manager.mjs';
 import {
   VALID_SCRIPTS, MINIMAL_SCRIPTS, VALID_RULES, VALID_TIERS, VALID_COMMIT_LANGUAGES,
   HARNESS_CHOICES, VALID_HARNESSES,
@@ -298,20 +299,29 @@ export async function runInit(argv = []) {
 
   const pkgAfter = readJsonFile(path.join(repo, 'package.json'));
   const pkgScripts = pkgAfter?.scripts || {};
+  const hasLocalPlaybook = Boolean(
+    pkgAfter?.dependencies?.['@gripm/playbook'] ||
+    pkgAfter?.devDependencies?.['@gripm/playbook'] ||
+    fs.existsSync(path.join(repo, 'node_modules', '.bin', 'playbook')),
+  );
+  const playbookVersion = getPlaybookVersion();
+  const offlineTip = !hasLocalPlaybook
+    ? `\n    ${c.dim('Tip:')} Install locally for instant offline runs: ${c.cyan(`npm i -D @gripm/playbook@${playbookVersion}`)}`
+    : '';
   const hasValidateScript = ['validate', 'typecheck', 'lint', 'check'].some((k) => Boolean(pkgScripts[k]));
   const boardValidateTip = (answers.board || answers.tier !== 'lite') && !hasValidateScript
     ? `\n    ${c.yellow('Tip:')} Add a ${c.cyan('"typecheck"')} (or ${c.cyan('"validate"')} / ${c.cyan('"lint"')}) script in package.json so ${c.cyan('gate:qa')} can verify your code.`
     : '';
 
   const step2 = answers.tier === 'lite'
-    ? `Run ${c.cyan('npm run verify')} (or ${c.cyan('npx -y @gripm/playbook verify')}) to run headless quality checks without backlog paperwork.`
+    ? `Run ${c.cyan('npm run verify')} (or ${c.cyan(`npx -y @gripm/playbook@${playbookVersion} verify`)}) to run headless quality checks without backlog paperwork.`
     : `Add the first item under ${c.cyan('backlog/tasks/')} and let your agent pick it up.`;
 
   console.log(`
   ${c.bold('Next steps')}
     ${c.dim('1.')}  Read ${c.cyan('AGENTS.md')}: it now describes your project, stack, tier (${answers.tier}) and language.
     ${c.dim('2.')}  ${step2}
-    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.${boardValidateTip}
+    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.${boardValidateTip}${offlineTip}
 `);
 }
 

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.4.0] - 2026-12-27 - Zero-Token Hooks, Harness Health Auditor, Lean AGENTS Template, and Canonical PR CI
+
+### Added
+
+- **Zero-Token Native Hooks (`playbook hooks install`):** Installs deterministic Git `pre-push` hooks (comparing against `@{upstream}` so committed violations are caught before push) and Claude Code `Stop` hooks (fast static diff gate exiting with code `2` and `stderr` feedback while respecting `stop_hook_active` to avoid infinite loops), enforcing quality without spending prompt tokens on the happy path. Supports `--target auto|git|claude|all`, `--yes`, `--dry-run`, and `hooks status`.
+- **Cross-Harness Instruction & MCP Bloat Auditor (`playbook audit-harness`):** Scans `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`, and `.mcp.json` / `.cursor/mcp.json` for oversized context files, all-caps prompt boosters, redundant generic rules, and eager MCP tool bloat, with `--strict` and `--format json` support.
+- **Canonical PR CI Template (`templates/ci-pr-template.yml`):** Added a PR-first CI workflow template (installed via `--ci`) featuring anti-duplicate `concurrency` (`${{ github.workflow }}-${{ github.head_ref || github.ref_name }}`), zero-dependency `git diff` path-filtering for docs-only and backlog-only commits on `dev`/PRs (always running the full suite on `main` and `workflow_dispatch`), and a single `quality` job safe for Branch Protection.
+
+### Improved
+
+- **Unhobbled Lean `AGENTS.md` & CLI-to-Docs Parity:** Trimmed the default generated `AGENTS.md` to ~55 lines of non-discoverable project essentials (zero all-caps boosters and zero uninstalled skill links), expanded mechanical prose-budget coverage across all core skills, and added automated CLI-to-README parity checks.
+- **Hardened Verification Gates & Modernized CI Runners:** Made `VERIFY UNVERIFIED` exit with code `1` and blocked zero-test suites from passing as verified, added actionable `--solo` / `--as` guidance to `GATE-002` for solo developers, pinned `npx -y @gripm/playbook@<version>` in generated scripts, and upgraded `templates/ci-release-template.yml` and generated CI workflows to Node 22 with `actions/checkout@v5` and `actions/setup-node@v5`.
+
+---
+
 ## [3.3.0] - 2026-12-25 - Minimalist Deterministic Init, Mechanical Anti-Gaming Gates, and Ecosystem Discoverability
 
 ### Added

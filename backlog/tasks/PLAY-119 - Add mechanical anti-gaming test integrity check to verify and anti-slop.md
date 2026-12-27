@@ -1,10 +1,11 @@
 ---
 id: PLAY-119
 title: "Add mechanical anti-gaming test integrity check to verify and anti-slop"
-status: ready
+status: done
+releasedAt: "v3.3.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-25'
-updated_date: '2026-12-25'
+updated_date: '2026-12-26'
 labels:
   - "quality"
   - "anti-slop"

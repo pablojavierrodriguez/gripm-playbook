@@ -253,11 +253,11 @@ Feature ready for certification.
 
     const pkg = JSON.parse(fs.readFileSync(path.join(sandbox, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts.test, 'jest', 'must preserve original consumer test script');
-    assert.equal(pkg.scripts['verify'], 'npx -y @gripm/playbook verify');
-    assert.equal(pkg.scripts['audit:ux'], 'npx -y @gripm/playbook audit');
-    assert.equal(pkg.scripts['audit:repo'], 'npx -y @gripm/playbook audit-repo');
-    assert.equal(pkg.scripts['check:loc'], 'npx -y @gripm/playbook check-loc');
-    assert.equal(pkg.scripts['validate:commit'], 'npx -y @gripm/playbook validate-commit');
+    assert.match(pkg.scripts['verify'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ verify$/);
+    assert.match(pkg.scripts['audit:ux'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ audit$/);
+    assert.match(pkg.scripts['audit:repo'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ audit-repo$/);
+    assert.match(pkg.scripts['check:loc'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ check-loc$/);
+    assert.match(pkg.scripts['validate:commit'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ validate-commit$/);
     assert.equal(pkg.scripts['gate:qa'], undefined, 'minimalist default omits board gate:qa unless --board is passed');
   });
 
@@ -411,9 +411,27 @@ Testing router dispatch.
     assert.ok(parsedEnabled.green.includes('\x1b[32m'), 'FORCE_COLOR=1 must emit ANSI escape codes');
   });
 
-  test('templates/ci-release-template.yml uses zero-clutter npx -y @gripm/playbook extract-notes (PLAY-105)', () => {
+  test('templates/ci-release-template.yml uses zero-clutter npx -y @gripm/playbook extract-notes and Node 22 / v5 actions (PLAY-105)', () => {
     const template = fs.readFileSync(path.join(ROOT, 'templates', 'ci-release-template.yml'), 'utf8');
     assert.match(template, /npx -y @gripm\/playbook extract-notes/);
     assert.ok(!template.includes('node scripts/extract-release-notes.mjs'), 'CI template must not invoke local scripts/extract-release-notes.mjs');
+    assert.match(template, /actions\/checkout@v5/);
+    assert.match(template, /actions\/setup-node@v5/);
+    assert.match(template, /node-version:\s*22/);
+  });
+
+  test('templates/ci-pr-template.yml provides anti-duplicate concurrency, docs-only path filtering, and Node 22 / v5 actions', () => {
+    const template = fs.readFileSync(path.join(ROOT, 'templates', 'ci-pr-template.yml'), 'utf8');
+    const pushBlock = template.match(/push:\s*\n\s*branches:\s*\n((?:\s*-\s*\S+\s*\n)+)/)?.[1] || '';
+    assert.match(pushBlock, /-\s*main/, 'push trigger must cover main');
+    assert.doesNotMatch(pushBlock, /-\s*dev/, 'push trigger must not include dev alongside pull_request, otherwise concurrency cancels push runs and marks dev -> main PRs UNSTABLE');
+    assert.match(template, /group:\s*\$\{\{\s*github\.workflow\s*\}\}-\$\{\{\s*github\.head_ref\s*\|\|\s*github\.ref_name\s*\}\}/);
+    assert.match(template, /cancel-in-progress:\s*\$\{\{\s*github\.ref\s*!=\s*'refs\/heads\/main'\s*\}\}/);
+    assert.match(template, /backlog\/\|docs\/\|\\\.agents\//);
+    assert.match(template, /docs_only=false/);
+    assert.match(template, /workflow_dispatch/);
+    assert.match(template, /actions\/checkout@v5/);
+    assert.match(template, /actions\/setup-node@v5/);
+    assert.match(template, /node-version:\s*22/);
   });
 });

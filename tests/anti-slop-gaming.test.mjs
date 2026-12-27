@@ -149,7 +149,7 @@ describe('PLAY-119: Mechanical anti-gaming test integrity checks (SLOP-004 & SLO
     assert.match(res.stdout + res.stderr, /tests\/new-feature\.test\.mjs/);
   });
 
-  test('B4: verify reports UNVERIFIED (and fails under --strict) when typecheck, tests, and build are all SKIPPED', (t) => {
+  test('B4: verify fails with UNVERIFIED by default (exits 0 with --allow-unverified / --fast) and rejects 0-test suites', (t) => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-unverified-'));
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -159,11 +159,72 @@ describe('PLAY-119: Mechanical anti-gaming test integrity checks (SLOP-004 & SLO
     fs.writeFileSync(path.join(tmp, 'src', 'index.js'), 'export const ok = true;\n', 'utf8');
 
     const gateBin = path.join(REPO_ROOT, 'scripts', 'gate-qa.mjs');
-    const softRes = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
-    assert.match(softRes.stdout, /VERIFY UNVERIFIED/, 'must not print VERIFY PASSED when no typecheck/tests/build ran');
+    const defaultRes = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(defaultRes.status, 1, 'verify must exit 1 when no typecheck/tests/build ran');
+    assert.match(defaultRes.stdout, /VERIFY UNVERIFIED/);
 
-    const strictRes = spawnSync(process.execPath, [gateBin, '--diff', '--strict', '--root', tmp], { encoding: 'utf8' });
-    assert.equal(strictRes.status, 1, 'strict verify must fail when no typecheck/tests/build ran');
-    assert.match(strictRes.stdout + strictRes.stderr, /GATE-010/);
+    const allowRes = spawnSync(process.execPath, [gateBin, '--diff', '--allow-unverified', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(allowRes.status, 0, 'verify --allow-unverified should exit 0');
+    assert.match(allowRes.stdout, /VERIFY UNVERIFIED/);
+
+    const fastRes = spawnSync(process.execPath, [gateBin, '--diff', '--fast', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(fastRes.status, 0, 'verify --fast should exit 0 on clean static diff');
+    assert.match(fastRes.stdout, /FAST DIFF CHECK PASSED/);
+
+    // Suite with 0 tests must fail the test step instead of passing silently
+    fs.writeFileSync(
+      path.join(tmp, 'package.json'),
+      JSON.stringify({ name: 'zero-tests-app', version: '1.0.0', scripts: { test: 'node --test' } }),
+      'utf8',
+    );
+    const zeroRes = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(zeroRes.status, 1, 'zero-test suite must not pass verification');
+    assert.match(zeroRes.stdout + zeroRes.stderr, /0 tests/);
+  });
+
+  test('B5: GATE-002 suggests --as / --solo and --solo overrides self-certification for solo devs', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-solo-gate-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    spawnSync('git', ['init', '-q'], { cwd: tmp });
+    fs.writeFileSync(
+      path.join(tmp, 'package.json'),
+      JSON.stringify({
+        name: 'solo-app',
+        version: '1.0.0',
+        scripts: { validate: 'node -e "process.exit(0)"', test: 'node --test tests/*.test.mjs' },
+      }),
+    );
+    fs.mkdirSync(path.join(tmp, 'tests'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, 'tests', 'a.test.mjs'),
+      "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('ok', () => assert.ok(true));\n",
+    );
+    fs.mkdirSync(path.join(tmp, 'backlog', 'tasks'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, 'backlog', 'tasks', 'SOLO-1.md'),
+      [
+        '---',
+        'id: SOLO-1',
+        'title: Solo task',
+        'status: review',
+        'claimed_by: human:tester',
+        '---',
+        '<!-- AC:BEGIN -->',
+        '- [x] Works',
+        '<!-- AC:END -->',
+        '',
+      ].join('\n'),
+    );
+
+    const gateBin = path.join(REPO_ROOT, 'scripts', 'gate-qa.mjs');
+    const blocked = spawnSync(process.execPath, [gateBin, 'SOLO-1', '--root', tmp, '--as', 'human:tester'], { encoding: 'utf8' });
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stdout, /GATE-002/);
+    assert.match(blocked.stdout, /--solo/);
+
+    const soloOk = spawnSync(process.execPath, [gateBin, 'SOLO-1', '--autonomous', '--root', tmp, '--solo'], { encoding: 'utf8' });
+    assert.equal(soloOk.status, 0, soloOk.stdout + soloOk.stderr);
+    assert.match(soloOk.stdout, /GATE PASSED/);
   });
 });

@@ -19,6 +19,8 @@ const MAX_LINES = {
   '.agents/skills/qa-auditor/SKILL.md': 125,
   '.agents/skills/market-researcher/SKILL.md': 110,
   '.agents/skills/product-designer/SKILL.md': 180,
+  '.agents/skills/release-management/SKILL.md': 275,
+  '.agents/skills/code-level-ux-auditor/SKILL.md': 295,
 };
 
 const MAX_BYTES = {
@@ -27,6 +29,8 @@ const MAX_BYTES = {
   '.agents/skills/pm-orchestrator/SKILL.md': 9_500,
   '.agents/skills/principal-engineer/SKILL.md': 10_500,
   '.agents/skills/qa-auditor/SKILL.md': 11_000,
+  '.agents/skills/release-management/SKILL.md': 21_000,
+  '.agents/skills/code-level-ux-auditor/SKILL.md': 28_000,
 };
 
 describe('Mechanical prose budget for core governance docs and skills', () => {

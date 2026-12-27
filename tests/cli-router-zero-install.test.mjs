@@ -138,12 +138,16 @@ describe('zero-install CLI execution via main playbook bin (PLAY-082)', () => {
       writeRepoFile(repo, 'src/App.tsx', 'export const App = () => <main>Hello</main>;\n');
 
       const verifyRes = runPlaybook(['verify'], repo);
-      assert.equal(verifyRes.status, 0, `verify failed:\n${verifyRes.output}`);
+      assert.equal(verifyRes.status, 1, `verify without code scripts must exit 1:\n${verifyRes.output}`);
       assert.ok(verifyRes.output.includes(path.resolve(repo)), 'verify must target external repo');
       assert.match(verifyRes.output, /VERIFY UNVERIFIED/);
 
-      const diffRes = runPlaybook(['gate', '--diff'], repo);
-      assert.equal(diffRes.status, 0, `gate --diff failed:\n${diffRes.output}`);
+      const allowRes = runPlaybook(['verify', '--allow-unverified'], repo);
+      assert.equal(allowRes.status, 0, `verify --allow-unverified failed:\n${allowRes.output}`);
+      assert.match(allowRes.output, /VERIFY UNVERIFIED/);
+
+      const diffRes = runPlaybook(['gate', '--diff', '--allow-unverified'], repo);
+      assert.equal(diffRes.status, 0, `gate --diff --allow-unverified failed:\n${diffRes.output}`);
       assert.match(diffRes.output, /VERIFY UNVERIFIED/);
 
       // Ensure gate <ID> in an external repo never leaks @gripm/playbook's own tasks
@@ -171,7 +175,7 @@ describe('zero-install CLI execution via main playbook bin (PLAY-082)', () => {
       assert.equal(parsed.tasksDirExists, false);
       assert.equal(parsed.passed, true);
 
-      const reviewDiff = runPlaybook(['review', '--diff'], repo);
+      const reviewDiff = runPlaybook(['review', '--diff', '--allow-unverified'], repo);
       assert.equal(reviewDiff.status, 0, reviewDiff.output);
       assert.match(reviewDiff.output, /VERIFY UNVERIFIED/);
     } finally {

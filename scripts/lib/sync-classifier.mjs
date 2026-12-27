@@ -419,7 +419,7 @@ export function planFiles(manifest, stacks, fallbackCore = [], fallbackStacks = 
           return false;
         }
       }
-      if (f === 'templates/ci-release-template.yml') {
+      if (f === 'templates/ci-release-template.yml' || f === 'templates/ci-pr-template.yml') {
         if (options.ci === false) {
           return false;
         }

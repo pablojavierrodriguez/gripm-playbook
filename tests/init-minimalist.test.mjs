@@ -32,13 +32,13 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
     assert.match(agents, /Governance Tier: lite/);
     assert.ok(fs.existsSync(path.join(tmp, '.agents/stacks/react/STACK.md')));
 
-    // Deterministic verification scripts use npx -y when @gripm/playbook is not installed as a dependency (B1)
+    // Deterministic verification scripts pin @gripm/playbook@<version> when not installed locally (B1/N1)
     const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
-    assert.equal(pkg.scripts.verify, 'npx -y @gripm/playbook verify');
-    assert.equal(pkg.scripts['audit:ux'], 'npx -y @gripm/playbook audit');
-    assert.equal(pkg.scripts['audit:repo'], 'npx -y @gripm/playbook audit-repo');
-    assert.equal(pkg.scripts['check:loc'], 'npx -y @gripm/playbook check-loc');
-    assert.equal(pkg.scripts['validate:commit'], 'npx -y @gripm/playbook validate-commit');
+    assert.match(pkg.scripts.verify, /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ verify$/);
+    assert.match(pkg.scripts['audit:ux'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ audit$/);
+    assert.match(pkg.scripts['audit:repo'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ audit-repo$/);
+    assert.match(pkg.scripts['check:loc'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ check-loc$/);
+    assert.match(pkg.scripts['validate:commit'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ validate-commit$/);
     assert.equal(pkg.scripts['gate:qa'], undefined);
     assert.equal(pkg.scripts['gate:review'], undefined);
 
@@ -50,6 +50,7 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
     assert.ok(!fs.existsSync(path.join(tmp, '.agents/agents')), 'minimalist default must not install orphan .agents/agents/*.md without --roles');
     assert.ok(!fs.existsSync(path.join(tmp, '.agents/workflows/discover.md')));
     assert.ok(!fs.existsSync(path.join(tmp, '.github/workflows/gripm-audit.yml')));
+    assert.ok(!fs.existsSync(path.join(tmp, 'templates/ci-pr-template.yml')), 'minimalist default must not install templates/ci-pr-template.yml without --ci');
     assert.ok(!fs.existsSync(path.join(tmp, 'templates/ci-release-template.yml')), 'minimalist default must not install templates/ci-release-template.yml without --ci');
 
     const lock = readLock(tmp);
@@ -71,8 +72,8 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
     assert.equal(cfg.tier, 'standard');
 
     const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
-    assert.equal(pkg.scripts['gate:qa'], 'npx -y @gripm/playbook gate');
-    assert.equal(pkg.scripts['gate:review'], 'npx -y @gripm/playbook review');
+    assert.match(pkg.scripts['gate:qa'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ gate$/);
+    assert.match(pkg.scripts['gate:review'], /^npx -y @gripm\/playbook@\d+\.\d+\.\d+ review$/);
     assert.ok(!fs.existsSync(path.join(tmp, 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')));
     assert.ok(!fs.existsSync(path.join(tmp, '.agents/skills/pm-orchestrator')));
   });
@@ -115,6 +116,7 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
 
     const wfPath = path.join(tmp, '.github/workflows/gripm-audit.yml');
     assert.ok(fs.existsSync(wfPath));
+    assert.ok(fs.existsSync(path.join(tmp, 'templates/ci-pr-template.yml')), '--ci must install templates/ci-pr-template.yml');
     assert.ok(fs.existsSync(path.join(tmp, 'templates/ci-release-template.yml')), '--ci must install templates/ci-release-template.yml');
     const wf = fs.readFileSync(wfPath, 'utf8');
     assert.match(wf, /uses:\s*pablojavierrodriguez\/gripm-playbook@v3/);

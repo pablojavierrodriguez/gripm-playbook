@@ -249,6 +249,71 @@ export const ERROR_CATALOG = [
       'Update the task `scope`/`files` frontmatter if the extra change is intentional, or revert out-of-scope edits.',
     ],
   },
+  {
+    code: 'HARNESS-001',
+    category: 'harness',
+    severity: 'warning',
+    title: 'Instruction file bloat exceeds line budget',
+    invariant: 'PLAY-122 § Lean Harness Instructions (<= 150 lines warn, <= 300 lines error)',
+    summary: 'A repository instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`) is oversized and inflates every agent turn.',
+    example: '`AGENTS.md` has 340 lines repeating discoverable repo layout and generic coding advice.',
+    remediation: [
+      'Trim the root instruction file to non-discoverable facts, verification commands, and pointers to on-demand docs.',
+      'Move detailed role workflows or domain references into opt-in skills or linked docs.',
+    ],
+  },
+  {
+    code: 'HARNESS-002',
+    category: 'harness',
+    severity: 'warning',
+    title: 'Excessive all-caps compliance boosters in instruction prose',
+    invariant: 'PLAY-122 § Deterministic Controls Over Prose Shouting',
+    summary: 'Instruction prose relies heavily on all-caps boosters (`MUST`, `NEVER`, `CRITICAL`, `PROHIBITED`, `ALWAYS`, `NUNCA`, `PROHIBIDO`, `OBLIGATORIO`) outside code fences.',
+    example: '`AGENTS.md` repeats `NEVER` and `MUST` 16 times instead of enforcing checks mechanically.',
+    remediation: [
+      'Replace prose shouting with deterministic checks (`playbook verify`, `playbook hooks install`, linters, or tests).',
+      'Rewrite remaining human guidance in calm, concise imperative prose.',
+    ],
+  },
+  {
+    code: 'HARNESS-003',
+    category: 'harness',
+    severity: 'error',
+    title: 'Broken repository path or npm script reference in instruction file',
+    invariant: 'PLAY-122 § Verified Instruction References',
+    summary: 'A backticked repo path or `npm run <script>` referenced in an instruction file does not exist on disk or in `package.json`.',
+    example: '`AGENTS.md` instructs `npm run check:legacy` or points to `scripts/removed.mjs`.',
+    remediation: [
+      'Update or remove stale paths and `npm run` script references so agents never invoke nonexistent commands.',
+      'Re-run `playbook audit-harness --strict` to confirm zero broken references.',
+    ],
+  },
+  {
+    code: 'HARNESS-004',
+    category: 'harness',
+    severity: 'warning',
+    title: 'MCP configuration bloat (> 5 eager servers)',
+    invariant: 'PLAY-122 § Bounded MCP Context Footprint',
+    summary: 'A project MCP config (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) registers more than 5 eager MCP servers, inflating tool schemas on every turn.',
+    example: '`.mcp.json` defines 8 MCP servers loaded unconditionally at session start.',
+    remediation: [
+      'Keep <= 5 essential project MCP servers and disable or scope rarely used servers.',
+      'Prefer lightweight CLI commands over eager MCP servers when deterministic tools suffice.',
+    ],
+  },
+  {
+    code: 'HARNESS-005',
+    category: 'harness',
+    severity: 'warning',
+    title: 'Duplicate full instruction files across harnesses',
+    invariant: 'PLAY-122 § Single Canonical Instruction Source',
+    summary: 'Two or more non-symlinked instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`) each exceed 80 lines and risk drifting apart.',
+    example: 'Both `AGENTS.md` (120L) and `CLAUDE.md` (115L) maintain separate copies of repo rules.',
+    remediation: [
+      'Keep `AGENTS.md` as the single canonical instruction file and make secondary harness files thin pointers or symlinks.',
+      'Run `playbook init` to regenerate thin adapters that delegate to `AGENTS.md`.',
+    ],
+  },
 ];
 
 const BY_CODE = new Map(ERROR_CATALOG.map((entry) => [entry.code.toUpperCase(), entry]));

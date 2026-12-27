@@ -131,6 +131,71 @@ export function getTierGitRules(tier = 'standard', commitLanguage = 'en') {
     .join('\n');
 }
 
+export function renderLiteAgentsMd({
+  projectName = 'Project',
+  language = 'en',
+  techStack = {},
+  commitLanguage = null,
+  roles = null,
+  stacks = null,
+} = {}) {
+  const langLabel = language === 'es' ? 'Spanish' : 'English';
+  const effectiveCommitLang = normalizeCommitLanguage(commitLanguage ?? language, 'lite');
+  const commitRule = formatCommitLanguageRule(effectiveCommitLang, 'lite');
+  const stackContextProvided = Array.isArray(stacks) || (techStack && typeof techStack === 'object');
+  const hasUiStack = !stackContextProvided ||
+    (Array.isArray(stacks) && stacks.some((s) => ['react', 'nextjs', 'mobile', 'pwa'].includes(s))) ||
+    /react|next|vue|svelte|angular|tailwind/i.test(String(techStack?.Frontend || ''));
+
+  const stackLines = ['Frontend', 'Backend / DB', 'Styling', 'Forms & Validation', 'Testing']
+    .map((cat) => `- **${cat}:** ${techStack?.[cat] ?? 'Not detected in package.json'}`);
+
+  const lines = [
+    `# Global Agent Instructions - ${projectName}`,
+    '',
+    `- **Language:** Code in English; docs & chat in **${langLabel}**. Use standard \` - \` hyphens.`,
+    `- **Commits:** ${commitRule}`,
+    '',
+    '## Tech Stack',
+    '',
+    ...stackLines,
+    '',
+    '## Operating Principles (Governance Tier: lite)',
+    '',
+    '1. **Zero Mandatory Backlog Paperwork:** Standalone mode - do not require backlog task files or sprint ceremonies.',
+    '2. **Minimum Viable Diff:** Clarify genuine ambiguity, map blast radius before editing, reuse repo utilities, and close with a 1-2 line Honest Scope & Residual Risk Declaration.',
+    '3. **Domain Glossary:** If `DOMAIN.md` exists in the repo, follow its canonical business terms.',
+  ];
+
+  if (roles !== false) {
+    lines.push('4. **Opt-in Role Skills:** Use installed role skills directly on the repo and git diff without mandatory state-machine ceremony.');
+  }
+
+  lines.push(
+    '',
+    '## Verification & Guardrails',
+    '',
+    '- **Headless Gates:** Run project typecheck/tests plus `npx -y @gripm/playbook verify`, `audit` (`audit-ux`), `check-loc`, `audit-repo`, and `audit-harness`.',
+    '- **Deterministic Hooks:** Run `npx -y @gripm/playbook hooks install` for zero-token Git/Claude verification.',
+    '- **Security & Modularity:** Validate inputs at boundaries, keep secrets out of git, and keep source files under 1000 LOC (healthy range: 150 - 500 LOC).',
+  );
+
+  if (hasUiStack) {
+    lines.push('- **UI & Ergonomics:** Keep Controlled Inputs initialized (not `undefined`), 44x44px touch targets, visible focus rings, and zero horizontal overflow at 375px.');
+  }
+
+  lines.push(
+    '- **Optional Modules:** Opt in anytime with `npx @gripm/playbook init --board`, `--roles`, `--sprints`, or `--ci`.',
+    '',
+    '## Git Discipline',
+    '',
+    '- Require explicit verbal user authorization before each `git commit` or `git push`. Words like "ok" or "proceed" mean implement code only.',
+    '- Check `git status` before editing; do not revert or discard foreign uncommitted work in a shared tree.',
+  );
+
+  return `${lines.join('\n')}\n`;
+}
+
 export function renderTierOperatingSection({ tier = 'standard', roles = null } = {}) {
   const effectiveTier = normalizeTier(tier);
 

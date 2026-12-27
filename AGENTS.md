@@ -6,45 +6,28 @@
 
 - Code, variables, functions, and technical comments: **in English**.
 - Conversations, product documentation, and architecture decisions: **English** (or project-configured language).
-- Git commits, branch names, tags, and PRs: **100% in imperative English** following Conventional Commits (`feat:`, `fix:`, etc.). Even if the backlog task or user prompt is in Spanish, the agent must translate the commit title and description into English when committing.
-- **Standard Hyphen Rule (Anti-Em-Dash / Anti-AI):** Never use em-dash (`—`) or en-dash (`–`) in browser titles, UI text, select options, release titles, release notes, `CHANGELOG.md`, `releases.json`, or documentation. Always use the standard hyphen `-` with spaces (` - `). The em-dash is an artificial AI cliché that degrades product craftsmanship.
+- Git commits, branch names, tags, and PRs: **100% in imperative English** following Conventional Commits (`feat:`, `fix:`, etc.). Translate commit titles and descriptions into English even when prompts or tickets are in another language.
+- **Standard Hyphen Rule:** Avoid unicode em-dash or en-dash in titles, UI text, release notes, changelogs, or documentation. Use the standard hyphen with spaces (` - `).
 
 ---
 
 ## General Behavior & Operating Principles
 
-1. **Plan before executing.** Present a clear plan before modifying code or architecture on any non-trivial task. Wait for confirmation. If the project lacks an established architecture for the module or subsystem, design boundaries and contracts before writing code.
-2. **Ask when genuinely ambiguous.** Do not guess. If there are multiple viable interpretations, clarify first.
-   - **Refinement by Inquiry, Not by Assumption.** An item enters `doing` only with its ambiguities explicitly resolved: edge cases, fallbacks, empty states, trade-offs, and negative scope, with all decisions recorded. Initial misalignment cannot be caught by QA, because QA validates against acceptance criteria born from the wrong premise. Detailed in skill [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) § Structured Refinement Interview.
-   - **Domain Glossary.** If the project maintains a `DOMAIN.md`, consult it before naming a business concept: canonical terms replace paragraphs and prevent hallucinated vocabulary. Template in [`docs/DOMAIN_TEMPLATE.md`](docs/DOMAIN_TEMPLATE.md). It is opt-in; no project is required to have one.
-3. **Simple solutions that scale.** Avoid over-engineering. The simplest solution that reliably solves the problem and can grow is the right one.
-   - **Minimum Viable Diff.** The best line of code is the one that is never written. Before writing a helper or installing a package, inspect existing repository utilities and consider the standard library. Introducing a third-party dependency for a ten-line utility is a defect.
-   - **Map Blast Radius Before Editing.** Identify callers, tests, fixtures, exports, and configuration affected *before* modifying code.
-   - **Honest Scope & Residual Risk Declaration.** Every intervention concludes by declaring in one or two lines what was not tested, what was intentionally skipped, and what residual risk remains. Detailed in skill [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) § Honest Scope & Residual Risk Declaration.
-4. **Document important decisions.** Record architectural deviations, patterns, and new standards in documentation.
-5. **Never break what already works.** Understand full blast radius before refactoring.
-6. **Agile Delivery Flow (Backlog [draft] ➔ Dev [doing] ➔ QA [ready] ➔ Release Management ➔ Prod [done]):**
-   > The delivery status vocabulary lives in **[.agents/STATE_MACHINE.md](.agents/STATE_MACHINE.md)**. All items in the backlog reside in `draft` (or `ideas` for discovery). The delivery flow actively transitions: `draft` ➔ `doing` ➔ `review` ➔ `ready` ➔ `done`. **The backlog is a planning container, not a status value.** Refinement is a gate (R1) before entering `doing`.
-   - **Default Entry Point (`pm-orchestrator`):** Unless the user explicitly invokes another role or skill directly, every conversation thread starts with the host agent operating as [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) - leading the Structured Refinement Interview, classifying the operating mode, and orchestrating specialized sub-agents.
-   - **Dev (`doing` ➔ `review`):** Implements code and checks acceptance criteria (`- [x]`). At completion, transitions task to `review`.
-   - **QA (`review` ➔ `ready` - Mandatory Clean-Context Sub-Agent):** Audits under the Verification Pyramid. Transitions to `ready` as the **formal handover of development (developer/agent finish line)**. This transition is exclusive to the QA role and **MUST run in an isolated sub-agent with a clean context window** (per [`.agents/TEAM_PLAYBOOK.md`](.agents/TEAM_PLAYBOOK.md) Context Isolation Contract) that receives only the task ACs, the `git diff`, and [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) + `playbook gate <ID>` (or `gate-qa <ID>` / `node scripts/gate-qa.mjs <ID>`). The context that wrote the code NEVER self-certifies in the same thread, and NEVER marks `done`.
-   - **Release Management (PO + Scrum/Delivery Lead):** Assembles releases by **delivered value** from all available `ready` items (historical or current).
-   - **Production Deployment (`ready` ➔ `done`):** Deployed package items become `done`. Marking `done` without an actual deploy is a state lie.
-   - **Fundamental Invariants:** **No item can exist in production that is not in `done`**, and **no item can be marked `done` without an actual release deploy**.
-7. **Decoupled Sprints & Releases:** Sprints and releases have no 1:1 coupling. Releases are created based on delivered value with any available `ready` items, with or without an active sprint.
-8. **Sprint Lifecycle & PO Sovereignty:** Sprints are fixed timeboxes. If items complete before the timebox expires, the PO expands scope with refined backlog items to prevent idle gaps. Sprints rarely conclude prematurely. The agent NEVER closes a sprint or triggers a retrospective by deduction; only upon explicit textual command from the PO.
-9. **Dynamic Operating Modes:** The user should never need to manually specify what role or framework to trigger. The `pm-orchestrator` dynamically classifies requests between:
-   - *(a) Mode 1: Surgical Focus / Fast-Track:* Direct [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) intervention for targeted bugfixes, invariants, and minor tweaks (zero sprint paperwork; if certifying a backlog task `review` ➔ `ready`, still requires `gate:qa` + clean-context QA sub-agent).
-   - *(b) Mode 2: Tactical Duo:* [`product-designer`](.agents/skills/product-designer/SKILL.md) + [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md) sub-agents + clean-context [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) for component/modal redesigns.
-   - *(c) Mode 3: Full Backlog & Sprint Flow:* Full agile delivery loop orchestrated by [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) across isolated role sub-agents for backlog features or structural changes.
-   See [.agents/TEAM_PLAYBOOK.md](.agents/TEAM_PLAYBOOK.md) for the role matrix, handoff contracts, and sub-agent criteria.
-10. **Sub-Agent Autonomy & Context Isolation:** Golden rule: *"Orchestrate from the hub; isolate execution and verification in clean sub-agent contexts"*. The host `pm-orchestrator` dispatches isolated sub-agents via the active harness mechanism (see [`.agents/TEAM_PLAYBOOK.md`](.agents/TEAM_PLAYBOOK.md) § Per-Harness Mapping Table) with explicit skill paths and contracts for research, UX spec, SDD implementation steps, and blind QA certification, while keeping domain rules, schemas, and state invariants strictly sequential (one active writer at a time).
+1. **Plan before executing.** Present a concise plan before modifying code or architecture on non-trivial tasks, and clarify genuine ambiguity instead of guessing.
+2. **Simple solutions that scale.** Prefer minimum viable diffs, inspect existing utilities before adding helpers, map blast radius before editing, and close with a 1-2 line Honest Scope & Residual Risk Declaration (see [`principal-engineer`](.agents/skills/principal-engineer/SKILL.md)).
+3. **Domain Glossary.** If a project maintains a `DOMAIN.md`, follow its canonical terms (template: [`docs/DOMAIN_TEMPLATE.md`](docs/DOMAIN_TEMPLATE.md)).
+4. **Agile Delivery Flow (`draft -> doing -> review -> ready -> done`):**
+   - Canonical status vocabulary and guards live in [`.agents/STATE_MACHINE.md`](.agents/STATE_MACHINE.md). The backlog is a planning container, not a status value.
+   - **Default Entry Point:** Start as [`pm-orchestrator`](.agents/skills/pm-orchestrator/SKILL.md) unless another role is invoked directly; classify work across Mode 1 (Fast-Track), Mode 2 (Tactical Duo), or Mode 3 (Full Backlog Flow) per [`.agents/TEAM_PLAYBOOK.md`](.agents/TEAM_PLAYBOOK.md).
+   - **Dev (`doing -> review`):** Implements code, verifies acceptance criteria (`- [x]`), and submits to `review`.
+   - **QA (`review -> ready` - Clean-Context Sub-Agent):** Exclusive to [`qa-auditor`](.agents/skills/qa-auditor/SKILL.md) running in an isolated sub-agent context with `playbook gate <ID>`. The coding context does not self-certify and does not mark `done`.
+   - **Release Management (`ready -> done`):** Sprints and releases are decoupled. Sprints close only on explicit PO command; items move to `done` only after an actual production deploy.
 
 ---
 
 ## Tech Stack & Architecture
 
-> **Template note:** This file is the base `AGENTS.md` template distributed by `@gripm/playbook` (a zero-dependency Node.js ESM CLI). Running `npx @gripm/playbook init` replaces the placeholders below with your project's detected stack:
+> Template note: Running `npx @gripm/playbook init` replaces the stack lines below with your project's detected stack.
 
 > Configure your project stack below (replace with project-specific choices):
 
@@ -58,33 +41,15 @@
 
 ## Non-Negotiable Best Practices
 
-- **The Verification Pyramid (Zero-Waste Testing):**
-  Validate every code change in strict order:
-  1. Strict typechecking (e.g. `tsc --noEmit`, 0 errors).
-  2. Headless unit & integration tests (e.g. `npm test`, fast headless verification).
-  3. Spec & backlog consistency checks.
-  4. Production build (e.g. `npm run build`).
-  > [!CAUTION]
-  > **Anti-Browser-Automation Inefficiency:** Prohibited to invoke browser automation (such as Playwright or `browser_subagent`) for logic, state, API contracts, or persistence that can be audited headlessly in milliseconds. Reserved strictly for static-undeducible visual CSS/layout issues or explicit user requests.
-- **Controlled Inputs:** Every form input must have a defined initial value (e.g. `""`, never `undefined`) to avoid uncontrolled-to-controlled warnings.
-- **Security First:** Always validate and sanitize inputs at application boundaries. Enforce strict authorization and never expose private keys or secrets.
-- **Mobile First & Ergonomics:**
-  - Minimum interactive tap target of **44×44px**.
-  - Visible focus rings for keyboard navigation.
-  - No horizontal page overflow on small screens (375px/390px).
-- **Architecture-First & Strict Modularity (Ceiling < 1000 LOC):**
-  - **Architecture Before Implementation:** If the project lacks a defined architecture or a task introduces a new domain or subsystem, establish and document module boundaries, layers, and public contracts before writing code.
-  - **1000-Line Limit & Technical Debt Visibility:** Source files (modules, components, services, scripts, or handlers) should remain under **1000 lines of code** (healthy modular range: **150 - 500 lines**). The `check-loc` tool provides clear visibility of modular technical debt. It is advisory by default to respect PO sovereignty and prevent blocking urgent releases; the PO arbitrates whether to refactor immediately or record and prioritize the debt in the backlog.
-  - **Anti-God-File & Layer Separation:** Strictly separate presentation/UI, pure domain logic, infrastructure/persistence, and state management. Never bundle multi-layer logic into a giant file acting as a single point of failure (SPoF).
+- **The Verification Pyramid:** Validate changes headlessly in order: static typecheck, headless unit/integration tests (`npm test`), spec/backlog checks (`npm run validate`), modularity (`npm run check:loc`), and repository/harness audits (`npm run audit:repo:strict`, `npm run audit:harness:strict`). Reserve real browser automation strictly for visual CSS/layout issues that cannot be verified headlessly.
+- **Controlled Inputs & Security:** Initialize form inputs with defined values (not `undefined`), validate and sanitize inputs at boundaries, enforce server-side authorization, and keep secrets out of source control.
+- **Mobile First & Ergonomics:** Minimum 44x44px interactive tap targets, visible keyboard focus rings, and zero horizontal overflow at 375px/390px.
+- **Architecture-First & Modularity (< 1000 LOC):** Separate UI, domain logic, persistence, and state. Keep source files under 1000 LOC (healthy range: 150 - 500 LOC).
 
 ---
 
 ## Git Discipline - Commits & Pushes
 
-> [!CAUTION]
-> **The canonical git policy lives in [.agents/rules/git-workflow.md](.agents/rules/git-workflow.md).** It is not duplicated here on purpose: two copies of a rule drift apart. Read it before any `git commit` or `git push`.
-
-Headline rules, for immediate effect:
-
-- **NEVER** execute a git commit or push without explicit verbal authorization from the user for **each** action. Words like *"looks good"*, *"ok"*, *"proceed"* mean **implement code only**.
-- **Multi-Agent Parallelism & Dynamic Peer Discovery:** Prohibited to run `git checkout` or `git restore` in the primary working tree while another agent is working in the same repository. When detecting active peers (`claimed_by`) or in-flight foreign uncommitted changes, never revert or clean the shared tree: self-isolate immediately in a worktree (`git worktree add -b <branch> ../<repo>-<task>`). Complete recipe, discovery probe, and consolidation flow in [`.agents/rules/git-workflow.md`](.agents/rules/git-workflow.md) § Multi-Agent Parallelism.
+- Canonical git policy lives in [`.agents/rules/git-workflow.md`](.agents/rules/git-workflow.md). Read it before committing or pushing.
+- Require explicit verbal authorization from the user before each `git commit` or `git push`. Words like *"looks good"*, *"ok"*, or *"proceed"* mean implement code only.
+- **Multi-Agent Parallelism:** Do not run `git checkout` or `git restore` in the primary working tree while another agent is active. When detecting foreign `claimed_by` leases or uncommitted edits, self-isolate in a worktree (`git worktree add -b <branch> ../<repo>-<task>`).

@@ -18,6 +18,8 @@ Run deterministic checks on any repository without installing or scaffolding any
 ```bash
 npx -y @gripm/playbook verify              # Diff anti-slop, test integrity & Verification Pyramid
 npx -y @gripm/playbook audit-repo          # Repo health score (0-100), LOC hotspots, suppressions & doc drift
+npx -y @gripm/playbook audit-harness       # Instruction file & MCP bloat auditor (HARNESS-001..005)
+npx -y @gripm/playbook hooks install       # Zero-token Git (pre-push) & Claude Code (Stop/TaskCompleted) hooks
 npx -y @gripm/playbook check-loc           # File modularity check (< 1000 LOC, supports --ratchet)
 npx -y @gripm/playbook audit               # Static UX & accessibility audit (UX-001 to UX-021)
 npx -y @gripm/playbook explain SLOP-004    # Offline explanation and fix guidance for any diagnostic code
@@ -31,7 +33,7 @@ Prose rules alone do not stop an agent from taking shortcuts. Gripm Playbook sep
 
 | Layer | What It Covers | How It Is Enforced |
 | :--- | :--- | :--- |
-| **Mechanical Gates (Core Default)** | `SLOP-001`..`SLOP-005` (casts, lint/type suppressions, `>= 1000 LOC`, `.skip`/`.only` in tracked or untracked tests, net assertion removal), `check-loc --ratchet`, `audit-ux --ratchet`, `DRIFT-001`..`DRIFT-004` (broken doc paths/scripts), `verify` (`VERIFY UNVERIFIED` when no code checks ran, failing under `--strict`), Conventional Commits, GitHub Action SARIF. | **Deterministic exit codes** (`0` / `1`) in local CLI and CI. |
+| **Mechanical Gates (Core Default)** | `SLOP-001`..`SLOP-005` (casts, lint/type suppressions, `>= 1000 LOC`, `.skip`/`.only` in tracked or untracked tests, net assertion removal), `HARNESS-001`..`HARNESS-005` (instruction bloat, all-caps boosters, broken refs, MCP bloat, duplicate instruction files), `hooks install` (Git + Claude Code), `check-loc --ratchet`, `audit-ux --ratchet`, `DRIFT-001`..`DRIFT-004` (broken doc paths/scripts), `verify` (`VERIFY UNVERIFIED` when no code checks ran, failing under `--strict`), Conventional Commits, GitHub Action SARIF. | **Deterministic exit codes** (`0` / `1`) in local CLI, Git/Claude hooks, and CI. |
 | **Clean-Context QA & Backlog Gates (`--board` / `--roles`)** | `gate <ID>` checks task frontmatter, `- [x]` ACs, dependencies (`ready` or `done`), `claimed_by` anti-self-certification, and runs the Verification Pyramid before writing `status: ready`. Blind QA runs in a separate sub-agent context. | **Hybrid:** `gate <ID>` checks are mechanical; blind diff review and sub-agent dispatch depend on your AI harness. |
 | **Agile Delivery Methodology (`--roles` / `--sprints`)** | Operating modes (Mode 1/2/3), Refinement Gate R1, 7 role skills, 6 slash commands, sprint templates, 6-phase release checklist. | **Advisory prose** loaded on demand by the model; opt-in only. |
 
@@ -46,7 +48,7 @@ npx @gripm/playbook init --yes
 ```
 
 **What `init` installs by default (zero backlog scaffolding, zero role bloat):**
-- Minimal `AGENTS.md` (< 80 lines) tailored to your detected stack (omits UI/mobile rules on backend-only repos).
+- Ultra-lean `AGENTS.md` (<= 45 lines, zero all-caps compliance boosters) tailored to your detected stack (omits UI/mobile rules on backend-only repos) that passes `audit-harness --strict` out of the box.
 - Five deterministic scripts in `package.json`: `verify`, `audit:ux`, `audit:repo`, `check:loc`, `validate:commit` (uses `playbook <cmd>` if `@gripm/playbook` is installed locally, or `npx -y @gripm/playbook <cmd>` otherwise so `npm run verify` works immediately).
 - Native adapter for your selected AI harness (`antigravity`, `claude` / `claude-code`, `cursor`, `copilot`, `windsurf`, `opencode`, or `none`).
 - Auto-detected stack packs (from 8 optional packs).
@@ -58,7 +60,7 @@ npx @gripm/playbook init --yes
 npx @gripm/playbook init --board --yes                # Adds backlog/tasks/, STATE_MACHINE.md, .gripm/config.json, gate:qa, gate:review
 npx @gripm/playbook init --sprints --yes              # Adds Scrum SPRINT_SPEC_TEMPLATE.md (default is pure Kanban)
 npx @gripm/playbook init --roles --yes                # Installs the 7 core role skills + 6 slash commands
-npx @gripm/playbook init --ci --yes                   # Generates .github/workflows/gripm-audit.yml (v3 Action + SARIF)
+npx @gripm/playbook init --ci --yes                   # Generates .github/workflows/gripm-audit.yml (v3 Action + SARIF) + templates/ci-{pr,release}-template.yml
 ```
 
 Keep an existing setup updated without overwriting `AGENTS.md` or local customizations:
@@ -122,15 +124,19 @@ All commands run on Node.js (`>= 18`) with zero runtime dependencies:
 | :--- | :--- |
 | `npx @gripm/playbook init` | Minimalist onboarding with 4 opt-in flags (`--board`, `--sprints`, `--roles`, `--ci`) and 7 harness adapters |
 | `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization protection and `.gripm/backups/` rollback |
-| `npx -y @gripm/playbook verify` | Taskless diff anti-slop, test-integrity checks (`SLOP-004`/`SLOP-005`), and Verification Pyramid |
-| `npx -y @gripm/playbook gate <ID>` | Mechanical task gate (`start`, `submit`, `unblock`, `--diff`, and `review -> ready` certification) |
+| `npx -y @gripm/playbook hooks <action>` | Install, inspect (`status --json`), `uninstall`, or `run` zero-token Git (`pre-push --base @{upstream}`) and Claude Code (`Stop`/`TaskCompleted` fast static gate, exit 2 + stderr + `stop_hook_active` guard) hooks (`--target auto\|git\|claude\|all`, `--strict`, `--dry-run`, `--yes`) |
+| `npx -y @gripm/playbook verify` | Taskless diff anti-slop, test-integrity checks (`SLOP-004`/`SLOP-005`), zero-test suite guard, and Verification Pyramid (`--fast`, `--allow-unverified`, `--base <ref>`) |
+| `npx -y @gripm/playbook gate <ID>` | Mechanical task gate (`start`, `submit`, `unblock`, `--diff`, `--solo`, and `review -> ready` certification) |
 | `npx -y @gripm/playbook audit` | Static UX & accessibility auditor (`UX-001`..`UX-021`, `--strict`, `--ratchet`, `--format json`) |
 | `npx -y @gripm/playbook audit-repo` | Codebase health score (0-100), near-ceiling LOC (`>= 800`), suppressions, and Spec-to-Code Drift (`--strict`, `--format sarif`) |
+| `npx -y @gripm/playbook audit-harness` | Cross-harness instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot) and MCP config bloat auditor (`HARNESS-001`..`HARNESS-005`, `--json`, `--strict`, `--max-lines <n>`) |
 | `npx -y @gripm/playbook check-loc` | Modularity monitor (`< 1000 LOC`) with `--update-baseline` and `--ratchet` debt lock |
-| `npx -y @gripm/playbook explain <CODE>` | Offline root cause and fix guidance for any `GATE-*`, `SLOP-*`, `DRIFT-*`, `UX-*`, `LOC-*`, or `REL-*` code |
+| `npx -y @gripm/playbook explain <CODE>` | Offline root cause and fix guidance for any `GATE-*`, `SLOP-*`, `DRIFT-*`, or `HARNESS-*` code |
 | `npx -y @gripm/playbook commit-msg` | Conventional Commits validator with configurable language rules |
+| `npx -y @gripm/playbook release <action>` | Release governance tools (`audit` for version parity/drift, `extract` for release notes) |
 | `npx -y @gripm/playbook extract-notes` | Release notes extractor (`CHANGELOG.md` / `docs/releases/`) with Anti-Em-Dash validation |
 | `npx -y @gripm/playbook review` | CI gate verifying all tasks currently in `review` |
+| `npx -y @gripm/playbook help` | Print CLI usage summary and command examples |
 
 ---
 
@@ -152,7 +158,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pablojavierrodriguez/gripm-playbook@v3
         with:
           strict: false         # true fails PRs on critical LOC/suppression violations

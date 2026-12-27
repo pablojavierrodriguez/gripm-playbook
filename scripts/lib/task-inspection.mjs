@@ -355,7 +355,7 @@ export function inspectTaskStructured(task, tasks = new Map(), options = {}) {
   if (certifier && frontmatter.claimed_by && isSameActor(certifier, frontmatter.claimed_by)) {
     add(
       'GATE-002',
-      `anti-self-certification: certifying actor "${certifier.trim()}" matches claimed_by ("${frontmatter.claimed_by.trim()}"). T2 certification requires an independent clean-context QA subagent or peer.`,
+      `anti-self-certification: certifying actor "${certifier.trim()}" matches claimed_by ("${frontmatter.claimed_by.trim()}"). T2 certification requires an independent clean-context QA subagent or peer (working solo? pass --as qa:solo or --solo).`,
     );
   }
 

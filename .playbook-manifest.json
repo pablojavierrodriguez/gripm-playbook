@@ -1,6 +1,6 @@
 {
   "$comment": "Canonical install manifest. Consumed by scripts/sync-playbook.mjs. Adding a file here makes it installable everywhere on the next sync, with no script change.",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "core": [
     ".agents/TEAM_PLAYBOOK.md",
     ".agents/STATE_MACHINE.md",
@@ -60,6 +60,11 @@
     "scripts/explain.mjs",
     "scripts/extract-release-notes.mjs",
     "scripts/release-audit.mjs",
+    "scripts/hooks.mjs",
+    "scripts/lib/hooks-manager.mjs",
+    "scripts/audit-harness.mjs",
+    "scripts/lib/harness-auditor.mjs",
+    "templates/ci-pr-template.yml",
     "templates/ci-release-template.yml",
     "docs/sprints/SPRINT_SPEC_TEMPLATE.md",
     "docs/DOMAIN_TEMPLATE.md"

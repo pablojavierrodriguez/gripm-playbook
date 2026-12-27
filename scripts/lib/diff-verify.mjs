@@ -290,7 +290,9 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   }
 
   const baseRef = getBaseRef(argv);
-  const runPyramid = !argv.includes('--no-run');
+  const isFast = argv.includes('--fast');
+  const allowUnverified = argv.includes('--allow-unverified');
+  const runPyramid = !argv.includes('--no-run') && !isFast;
   const isStrict = argv.includes('--strict');
   const isForced = argv.includes('--force');
 
@@ -416,18 +418,19 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     (o) => (o.id === 'validate' || o.id === 'test' || o.id === 'build') && o.state === 'passed',
   );
   const unverifiedCode = runPyramid && !pyramidFailed && !nothingVerified && !codeStepsRan;
+  const failUnverified = unverifiedCode && (isStrict || !allowUnverified);
   if (nothingVerified) {
     diagnostics.push(createDiagnostic('GATE-010', 'No verification step could run, so verification cannot pass.'));
-  } else if (isStrict && unverifiedCode) {
+  } else if (failUnverified) {
     diagnostics.push(
       createDiagnostic(
         'GATE-010',
-        'Strict verification failed: no typecheck, test, or build script ran (static checks only).',
+        'Verification incomplete: no typecheck, test, or build script ran (static checks only).',
       ),
     );
   }
-  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified && !(isStrict && unverifiedCode);
-  const exitCode = ok ? (runPyramid ? 0 : 2) : 1;
+  const ok = failures.length === 0 && !pyramidFailed && !nothingVerified && !failUnverified;
+  const exitCode = ok ? (runPyramid || isFast ? 0 : 2) : 1;
 
   if (format === 'sarif') {
     console.log(JSON.stringify(toSarifLog('@gripm/playbook verify', diagnostics), null, 2));
@@ -436,9 +439,9 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
 
   if (format === 'json') {
     console.log(JSON.stringify({
-      mode: 'diff',
+      mode: isFast ? 'fast' : 'diff',
       ok: exitCode === 0,
-      verified: exitCode === 0 && !unverifiedCode,
+      verified: exitCode === 0 && !unverifiedCode && !isFast,
       exitCode,
       root: projectRoot,
       scope: scopeLabel,
@@ -450,16 +453,22 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
     return exitCode;
   }
 
+  if (ok && isFast) {
+    console.log(`  ${c.green('✔')} FAST DIFF CHECK PASSED - static diff and structural checks are clean.\n`);
+    return 0;
+  }
+
   if (ok && !runPyramid) {
     console.log(`  ${c.yellow('▲')} DIFF INSPECTION PASSED - standalone checks passed.`);
     console.log(`    ${c.dim('NOT a full verification: the pyramid did not run. Re-run without --no-run.')}\n`);
     return 2;
   }
 
-  if (ok && unverifiedCode) {
-    console.log(`  ${c.yellow('▲')} VERIFY UNVERIFIED - static diff/LOC/UX checks passed, but no typecheck, test, or build script ran.`);
-    console.log(`    ${c.dim('Add a "test" or "typecheck" script to package.json (or pass --strict to fail when none run).')}\n`);
-    return 0;
+  if (unverifiedCode) {
+    const icon = failUnverified ? c.red('✖') : c.yellow('▲');
+    console.log(`  ${icon} VERIFY UNVERIFIED - static diff/LOC/UX checks passed, but no typecheck, test, or build script ran.`);
+    console.log(`    ${c.dim('Add a "test" or "typecheck" script to package.json (or pass --allow-unverified / --fast for static-only checks).')}\n`);
+    return failUnverified ? 1 : 0;
   }
 
   if (ok) {
@@ -470,8 +479,6 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   console.log(`  ${c.red('✖')} VERIFY FAILED - standalone verification did not pass.`);
   if (nothingVerified) {
     console.log(`    ${c.dim('No verification step could run, so verification cannot pass.')}`);
-  } else if (isStrict && unverifiedCode) {
-    console.log(`    ${c.dim('[GATE-010] Strict verification requires at least one typecheck, test, or build script to run.')}`);
   }
   console.log('');
   return 1;

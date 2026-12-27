@@ -423,7 +423,7 @@ export function checkErrorCatalogParity(root = ROOT, report = fail) {
     }
   }
 
-  const docCodes = new Set([...qaText.matchAll(/`((?:GATE|SLOP|DRIFT)-\d{3})`/g)].map((m) => m[1]));
+  const docCodes = new Set([...qaText.matchAll(/`((?:GATE|SLOP|DRIFT|HARNESS)-\d{3})`/g)].map((m) => m[1]));
   for (const code of docCodes) {
     if (!seen.has(code)) {
       report('error-catalog', `code "${code}" is documented in .agents/skills/qa-auditor/SKILL.md but missing from scripts/lib/error-catalog.mjs`);
