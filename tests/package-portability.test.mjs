@@ -422,6 +422,9 @@ Testing router dispatch.
 
   test('templates/ci-pr-template.yml provides anti-duplicate concurrency, docs-only path filtering, and Node 22 / v5 actions', () => {
     const template = fs.readFileSync(path.join(ROOT, 'templates', 'ci-pr-template.yml'), 'utf8');
+    const pushBlock = template.match(/push:\s*\n\s*branches:\s*\n((?:\s*-\s*\S+\s*\n)+)/)?.[1] || '';
+    assert.match(pushBlock, /-\s*main/, 'push trigger must cover main');
+    assert.doesNotMatch(pushBlock, /-\s*dev/, 'push trigger must not include dev alongside pull_request, otherwise concurrency cancels push runs and marks dev -> main PRs UNSTABLE');
     assert.match(template, /group:\s*\$\{\{\s*github\.workflow\s*\}\}-\$\{\{\s*github\.head_ref\s*\|\|\s*github\.ref_name\s*\}\}/);
     assert.match(template, /cancel-in-progress:\s*\$\{\{\s*github\.ref\s*!=\s*'refs\/heads\/main'\s*\}\}/);
     assert.match(template, /backlog\/\|docs\/\|\\\.agents\//);

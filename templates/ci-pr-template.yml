@@ -10,15 +10,15 @@ on:
   push:
     branches:
       - main
-      - dev
   pull_request:
     branches:
       - main
       - dev
   workflow_dispatch:
 
-# Deduplicates parallel push (refs/heads/dev) + pull_request (refs/pull/N/merge) runs
-# for the same branch while never cancelling main builds.
+# Cancels superseded runs on the same PR branch while never cancelling main builds.
+# Keeping push scoped to main (with pull_request covering main and dev) prevents
+# duplicate runs and avoids CANCELLED push check runs marking dev -> main PRs UNSTABLE.
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
