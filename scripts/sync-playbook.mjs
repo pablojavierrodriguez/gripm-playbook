@@ -194,9 +194,19 @@ export async function runPlaybookSync(targetRepo = process.cwd(), options = {}) 
 
   const isConsumerPackage = !isPlaybookSourceRepo && !options.installScripts;
   const resolvedMethodology = options.methodology || lock.methodology || null;
+  const hasExistingCiTemplates =
+    Object.keys(lock.files || {}).some((f) => f === 'templates/ci-release-template.yml' || f === 'templates/ci-pr-template.yml') ||
+    fs.existsSync(path.join(targetDir, 'templates/ci-release-template.yml')) ||
+    fs.existsSync(path.join(targetDir, 'templates/ci-pr-template.yml'));
+  const isMinimalLiteSelection =
+    Array.isArray(activeSelection.skills) && activeSelection.skills.length === 0 &&
+    Array.isArray(activeSelection.docs) && activeSelection.docs.length === 0;
+  const resolvedCi = typeof options.ci === 'boolean'
+    ? options.ci
+    : (!isMinimalLiteSelection || hasExistingCiTemplates);
   const { files: plannedFiles, stackSource, unknown } = planFiles(
     manifest, stacks, FALLBACK_CORE_FILES, FALLBACK_STACKS,
-    { packageMode: isConsumerPackage, selection: activeSelection, ci: options.ci }
+    { packageMode: isConsumerPackage, selection: activeSelection, ci: resolvedCi }
   );
   const files = resolvedMethodology === 'kanban'
     ? plannedFiles.filter((f) => f !== 'docs/sprints/SPRINT_SPEC_TEMPLATE.md')
