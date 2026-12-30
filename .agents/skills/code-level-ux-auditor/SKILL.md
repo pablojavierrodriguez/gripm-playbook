@@ -35,7 +35,17 @@ npx -y @gripm/playbook audit --format json        # structured JSON output (--js
 npx -y @gripm/playbook audit --list-rules
 npx -y @gripm/playbook audit --rule UX-006
 npx -y @gripm/playbook audit --update-baseline    # snapshot what was already reviewed
+npx -y @gripm/playbook audit --url http://localhost:3000                 # live browser UX audit (360x800, 375x812, 1280x800)
+npx -y @gripm/playbook audit --cmd "npm run dev" --port 3000 --screenshots ./ux-shots --ratchet
 ```
+
+### Runtime Browser UX Audit (`--url` / `--cmd`)
+
+When a change touches layout, responsive CSS, localization, themes, or touch controls, run the zero-deps runtime browser audit via `playbook audit --url <url>` (or `--cmd "<start command>" --port <port>`):
+
+- **Zero-config universal matrix:** Evaluates `360x800` (narrow Android), `375x812` (iOS), and `1280x800` (Desktop) via Chrome DevTools Protocol (CDP), checking WCAG 1.4.10 horizontal overflow, touch targets (`>= 24px` WCAG 2.2 SC 2.5.8 / `>= 44px` HIG via `scripts/lib/physical-hit-test.mjs`), `elementFromPoint` occlusion, Material Design 3 `< 8dp` adjacent button spacing, clipped text, compact button wrapping, mobile `< 12px` text, and alpha-blended WCAG 2.1 AA contrast (`unverifiable` fallback for gradients/`backdrop-filter`).
+- **Optional project config:** Place runtime overrides (`url`, `cmd`, `port`, `viewports`, `themes`, `locales`, declarative interactive `states` with bounded actions `click` / `focus` / `waitForSelector` / `waitMs`, and opt-in layout checks `leftAxisSelectors` / `headerMaxControls`) under `"runtime"` inside `.uxaudit.json`. Use `--ratchet` / `--update-baseline` for monotonic `ux-runtime-baseline.json` enforcement across base and interactive states.
+- **Anti-Goodhart rule:** Inspect `--screenshots` across `360px`, locales, and Dark/Light themes instead of delegating manual visual QA to the user. Fix crowded mobile headers by simplifying chrome or collapsing secondary actions into a menu - never by inflating desktop buttons in mobile just to satisfy a metric.
 
 When `@gripm/playbook` is already installed in `package.json`, the local `playbook audit ...` bin (or `npm run audit:ux`) is an equivalent shorthand.
 

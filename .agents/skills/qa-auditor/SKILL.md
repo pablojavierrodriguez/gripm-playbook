@@ -46,7 +46,7 @@ Execute from cheapest to most expensive. Never open a real browser for logic, st
   - **Coverage Ratchet:** Enforce blocking thresholds (`lines`, `branches`, `functions`, `statements`) on application code only; reject any PR that lowers thresholds or widens exclusions without explicit PO approval.
   - **UI Integration & Anti-Hanging:** Verify UI flows under strict double-invocation wrappers and Radix portal tests when applicable. Enforce `testTimeout <= 15000`, non-interactive flags (`--run`, `CI=true`, `npx -y`), clean CLI EOF exits (< 3s), and `gate-qa` timeout (`--timeout <seconds>` / `PLAYBOOK_TIMEOUT`, default 120s).
 - **Step 4 & 5 (Modularity, Health & Static UX):** Run `npx -y @gripm/playbook check-loc`, `audit-repo`, and `audit --strict` (21 rules across `web-core`, `mobile-shell`, `editorial-hygiene`). Confirm health score did not regress.
-- **Step 7 (Conditional Browser):** Only for visual CSS/layout not statically deducible. Check `375x812` / `390px` viewports, console cleanliness, `assertPhysicallyClickable` (`scripts/lib/physical-hit-test.mjs`) for >= 44x44px hit targets, Bottom Sheet container focus, and **BottomNav Critical Action Reachability**.
+- **Step 7 (Conditional Browser):** Only for visual CSS/layout not statically deducible (or automatically in `gate` when `.uxaudit.json` defines `"runtime"`). Run `npx -y @gripm/playbook audit --url <url> --screenshots <dir>` (or `--cmd "<cmd>" --port <port>`) across `360x800`, `375x812`, and `1280x800` (plus configured themes/locales), verify `assertPhysicallyClickable` (`scripts/lib/physical-hit-test.mjs`), console cleanliness, Bottom Sheet container focus, and **BottomNav Critical Action Reachability**. Inspect captured screenshots before handoff and reject Goodhart workarounds (inflating desktop buttons in mobile instead of simplifying header chrome).
 
 ---
 
@@ -70,7 +70,7 @@ Certification requires **both**:
 6. **Memory & Handle Leaks:** Listeners, timers, observers, requests, and subprocess handles cleaned up on teardown.
 7. **Modularity & Health Non-Regression:** Flag files >= 1000 LOC, God-Files, and health score regressions.
 8. **Upgrade-Path Integrity:** Migrations include production-format hydration tests proving lossless, idempotent upgrades.
-9. **Public Surface & Docs Parity:** Reject any diff changing CLI flags, defaults, `.gripm/config.json`, or MCP tools without updating `README.md`, `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and ADRs in the same diff.
+9. **Public Surface, DX & Docs Parity:** Reject any diff changing CLI flags, defaults, `.gripm/config.json`, or MCP tools without updating `README.md`, `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and ADRs in the same diff; verify consistent `--json` support, 1-line actionable exit-1 hints, and `.agents/rules/cli-dx-policy.md` invariants when present.
 10. **Accessibility (UI):** AA contrast, visible focus rings, accessible names on icon controls, and non-color state cues.
 
 ---

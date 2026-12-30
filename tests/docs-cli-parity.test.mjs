@@ -73,3 +73,57 @@ describe('PLAY-123: Unhobbled AGENTS.md and CLI-to-docs parity', () => {
     }
   });
 });
+
+describe('PLAY-126: CLI & Gate DX Policy and flag/help consistency', () => {
+  test('.agents/rules/cli-dx-policy.md codifies all 5 DX invariants and stays repo-local (not synced to consumers)', () => {
+    const policyPath = path.join(REPO_ROOT, '.agents', 'rules', 'cli-dx-policy.md');
+    const policy = fs.readFileSync(policyPath, 'utf8');
+    assert.ok(!/[—–]/.test(policy), 'cli-dx-policy.md must not contain em-dash or en-dash');
+    assert.match(policy, /Single Mental Model/i);
+    assert.match(policy, /Zero-False-Positive/i);
+    assert.match(policy, /N-1 Upgrade/i);
+    assert.match(policy, /Real-Environment Contract/i);
+    assert.match(policy, /1-Line Actionable Errors/i);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.playbook-manifest.json'), 'utf8'));
+    assert.ok(
+      !manifest.core.includes('.agents/rules/cli-dx-policy.md'),
+      'cli-dx-policy.md must remain repo-local and not be pushed to consumer repos',
+    );
+  });
+
+  test('playbook help is grouped into 4 clear areas and audit-repo --help uses canonical usage', () => {
+    const helpRes = spawnSync(process.execPath, [PLAYBOOK_CLI, 'help'], { encoding: 'utf8' });
+    assert.equal(helpRes.status, 0, helpRes.stderr);
+    assert.match(helpRes.stdout, /Setup & Hooks:/);
+    assert.match(helpRes.stdout, /Verification & Gates:/);
+    assert.match(helpRes.stdout, /Audits/);
+    assert.match(helpRes.stdout, /Release & Utilities:/);
+
+    const repoHelp = spawnSync(process.execPath, [PLAYBOOK_CLI, 'audit-repo', '--help'], { encoding: 'utf8' });
+    assert.equal(repoHelp.status, 0, repoHelp.stderr);
+    assert.match(repoHelp.stdout, /Usage:\s+playbook audit-repo/);
+  });
+
+  test('--json, --format json, and --format=json work consistently across audit-harness, release audit, and hooks status', () => {
+    const commands = [
+      ['audit-harness', '--repo', REPO_ROOT],
+      ['release', 'audit', '--repo', REPO_ROOT],
+      ['hooks', 'status', '--repo', REPO_ROOT],
+    ];
+
+    for (const baseArgs of commands) {
+      for (const flagArgs of [['--json'], ['--format', 'json'], ['--format=json']]) {
+        const res = spawnSync(process.execPath, [PLAYBOOK_CLI, ...baseArgs, ...flagArgs], { encoding: 'utf8' });
+        assert.equal(res.status, 0, `${baseArgs.join(' ')} ${flagArgs.join(' ')} failed: ${res.stderr}`);
+        assert.doesNotThrow(
+          () => JSON.parse(res.stdout),
+          `Expected valid JSON for ${baseArgs.join(' ')} ${flagArgs.join(' ')}`,
+        );
+      }
+    }
+
+    const badFmt = spawnSync(process.execPath, [PLAYBOOK_CLI, 'audit-harness', '--format', 'xml'], { encoding: 'utf8' });
+    assert.notEqual(badFmt.status, 0, 'Invalid --format value must fail');
+  });
+});

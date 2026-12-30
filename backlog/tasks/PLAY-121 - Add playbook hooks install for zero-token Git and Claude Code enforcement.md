@@ -1,7 +1,8 @@
 ---
 id: PLAY-121
 title: "Add playbook hooks install for zero-token Git and Claude Code enforcement"
-status: ready
+status: done
+releasedAt: "v3.4.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-26'
 updated_date: '2026-12-26'

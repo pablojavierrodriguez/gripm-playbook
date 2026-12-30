@@ -1,6 +1,6 @@
 {
   "$comment": "Canonical install manifest. Consumed by scripts/sync-playbook.mjs. Adding a file here makes it installable everywhere on the next sync, with no script change.",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "core": [
     ".agents/TEAM_PLAYBOOK.md",
     ".agents/STATE_MACHINE.md",
@@ -24,6 +24,7 @@
     ".agents/workflows/qa-blind.md",
     ".agents/workflows/ship.md",
     "scripts/audit-ux-code.cjs",
+    "scripts/audit-runtime.mjs",
     "scripts/gate-qa.mjs",
     "scripts/gate-review-items.mjs",
     "scripts/check-loc.mjs",
@@ -54,6 +55,11 @@
     "scripts/lib/ux-jsx-parser.cjs",
     "scripts/lib/ux-profiles.cjs",
     "scripts/lib/physical-hit-test.mjs",
+    "scripts/lib/cdp-client.mjs",
+    "scripts/lib/runtime-server.mjs",
+    "scripts/lib/runtime-probes.mjs",
+    "scripts/lib/runtime-states.mjs",
+    "scripts/lib/runtime-baseline.mjs",
     "scripts/lib/error-catalog.mjs",
     "scripts/lib/drift-detector.mjs",
     "scripts/lib/release-config.mjs",
@@ -144,6 +150,7 @@
     "docs/BACKLOG.md",
     ".uxaudit.json",
     "audit-ux-baseline.json",
+    "ux-runtime-baseline.json",
     ".playbook-lock.json",
     ".locignore"
   ]
