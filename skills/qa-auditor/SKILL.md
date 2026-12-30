@@ -70,7 +70,7 @@ Certification requires **both**:
 6. **Memory & Handle Leaks:** Listeners, timers, observers, requests, and subprocess handles cleaned up on teardown.
 7. **Modularity & Health Non-Regression:** Flag files >= 1000 LOC, God-Files, and health score regressions.
 8. **Upgrade-Path Integrity:** Migrations include production-format hydration tests proving lossless, idempotent upgrades.
-9. **Public Surface & Docs Parity:** Reject any diff changing CLI flags, defaults, `.gripm/config.json`, or MCP tools without updating `README.md`, `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and ADRs in the same diff.
+9. **Public Surface, DX & Docs Parity:** Reject any diff changing CLI flags, defaults, `.gripm/config.json`, or MCP tools without updating `README.md`, `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and ADRs in the same diff; verify consistent `--json` support, 1-line actionable exit-1 hints, and `.agents/rules/cli-dx-policy.md` invariants when present.
 10. **Accessibility (UI):** AA contrast, visible focus rings, accessible names on icon controls, and non-color state cues.
 
 ---

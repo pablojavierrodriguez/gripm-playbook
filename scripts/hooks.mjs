@@ -100,8 +100,17 @@ export function parseHooksArgs(argv = []) {
         opts.yes = true;
         break;
       case '--json':
+      case '--format=json':
         opts.json = true;
         break;
+      case '--format': {
+        const fmt = (argv[++i] || '').toLowerCase();
+        if (fmt === 'json') opts.json = true;
+        else if (fmt !== 'text' && fmt !== 'human') {
+          throw new Error(`Invalid --format value "${fmt}". Expected: text or json.`);
+        }
+        break;
+      }
       case '--help':
       case '-h':
       case 'help':

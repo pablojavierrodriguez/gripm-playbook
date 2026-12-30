@@ -118,25 +118,25 @@ Every `verify` and `gate --diff` run inspects both tracked diffs and newly creat
 
 ## CLI Reference
 
-All commands run on Node.js (`>= 18`) with zero runtime dependencies:
+All commands run on Node.js (`>= 18`) with zero runtime dependencies. Every audit/check/gate command supports `--json` (and `--format json`) and `--strict`:
 
-| Command | Purpose |
-| :--- | :--- |
-| `npx @gripm/playbook init` | Minimalist onboarding with 4 opt-in flags (`--board`, `--sprints`, `--roles`, `--ci`) and 7 harness adapters |
-| `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization protection and `.gripm/backups/` rollback |
-| `npx -y @gripm/playbook hooks <action>` | Install, inspect (`status --json`), `uninstall`, or `run` zero-token Git (`pre-push --base @{upstream}`) and Claude Code (`Stop`/`TaskCompleted` fast static gate, exit 2 + stderr + `stop_hook_active` guard) hooks (`--target auto\|git\|claude\|all`, `--strict`, `--dry-run`, `--yes`) |
-| `npx -y @gripm/playbook verify` | Taskless diff anti-slop, test-integrity checks (`SLOP-004`/`SLOP-005`), zero-test suite guard, and Verification Pyramid (`--fast`, `--allow-unverified`, `--base <ref>`) |
-| `npx -y @gripm/playbook gate <ID>` | Mechanical task gate (`start`, `submit`, `unblock`, `--diff`, `--solo`, and `review -> ready` certification) |
-| `npx -y @gripm/playbook audit` | Static UX & accessibility auditor (`UX-001`..`UX-021`, `--strict`, `--ratchet`, `--format json`) |
-| `npx -y @gripm/playbook audit-repo` | Codebase health score (0-100), near-ceiling LOC (`>= 800`), suppressions, and Spec-to-Code Drift (`--strict`, `--format sarif`) |
-| `npx -y @gripm/playbook audit-harness` | Cross-harness instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot) and MCP config bloat auditor (`HARNESS-001`..`HARNESS-005`, `--json`, `--strict`, `--max-lines <n>`) |
-| `npx -y @gripm/playbook check-loc` | Modularity monitor (`< 1000 LOC`) with `--update-baseline` and `--ratchet` debt lock |
-| `npx -y @gripm/playbook explain <CODE>` | Offline root cause and fix guidance for any `GATE-*`, `SLOP-*`, `DRIFT-*`, or `HARNESS-*` code |
-| `npx -y @gripm/playbook commit-msg` | Conventional Commits validator with configurable language rules |
-| `npx -y @gripm/playbook release <action>` | Release governance tools (`audit` for version parity/drift, `extract` for release notes) |
-| `npx -y @gripm/playbook extract-notes` | Release notes extractor (`CHANGELOG.md` / `docs/releases/`) with Anti-Em-Dash validation |
-| `npx -y @gripm/playbook review` | CI gate verifying all tasks currently in `review` |
-| `npx -y @gripm/playbook help` | Print CLI usage summary and command examples |
+| Area | Command | Purpose |
+| :--- | :--- | :--- |
+| **Setup & Hooks** | `npx @gripm/playbook init` | Minimalist onboarding with 4 opt-in flags (`--board`, `--sprints`, `--roles`, `--ci`) and 7 harness adapters |
+| | `npx @gripm/playbook sync` | Non-destructive updater with sha256 customization protection and `.gripm/backups/` rollback |
+| | `npx -y @gripm/playbook hooks <action>` | Install, inspect (`status --json`), `uninstall`, or `run` zero-token Git (`pre-push`) and Claude Code (`Stop`/`TaskCompleted`) hooks |
+| **Verification** | `npx -y @gripm/playbook verify` | **Default (no backlog):** diff anti-slop, test-integrity (`SLOP-004`/`SLOP-005`), zero-test guard, and Verification Pyramid |
+| | `npx -y @gripm/playbook gate <ID>` | **Backlog mode:** task gate (`start`, `submit`, `unblock`, `--solo`, and `review -> ready` certification) |
+| | `npx -y @gripm/playbook review` | CI batch gate verifying all backlog tasks currently in `review` |
+| **Audits** | `npx -y @gripm/playbook audit` | UX & accessibility audit on UI code (`UX-001`..`UX-021`, `--strict`, `--ratchet`, `--json`) |
+| | `npx -y @gripm/playbook audit-repo` | Codebase health score (0-100), near-ceiling LOC (`>= 800`), suppressions, and Spec-to-Code Drift (`--json`, `--sarif`) |
+| | `npx -y @gripm/playbook audit-harness` | Instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot) and MCP config bloat auditor (`HARNESS-001`..`HARNESS-005`) |
+| | `npx -y @gripm/playbook check-loc` | File modularity monitor (`< 1000 LOC`) with `--update-baseline` and `--ratchet` debt lock |
+| **Release & Utils** | `npx -y @gripm/playbook release <action>` | Release governance (`audit` for version parity/drift, `extract` for release notes) |
+| | `npx -y @gripm/playbook extract-notes` | Shortcut for `release extract` (`CHANGELOG.md` / `docs/releases/`) with Anti-Em-Dash validation |
+| | `npx -y @gripm/playbook commit-msg` | Conventional Commits validator with configurable language rules |
+| | `npx -y @gripm/playbook explain <CODE>` | Offline root cause and fix guidance for any `GATE-*`, `SLOP-*`, `DRIFT-*`, or `HARNESS-*` code |
+| | `npx -y @gripm/playbook help` | Print grouped CLI usage summary and command examples |
 
 ---
 

@@ -55,36 +55,40 @@ export function printCliHelp() {
     npx -y @gripm/playbook <command> [options]
 
   ${c.bold('Commands:')}
-    ${c.cyan('init')}               Onboarding wizard: configure harnesses, stack and adapters
-    ${c.cyan('sync')}               Sync or update canonical framework files and stack packs
+
+  ${c.bold('Setup & Hooks:')}
+    ${c.cyan('init')}               Minimalist onboarding with 4 opt-in modules (--board, --sprints, --roles, --ci)
+    ${c.cyan('sync')}               Update canonical framework files and stack packs safely
     ${c.cyan('hooks')} <action>     Install, inspect, or uninstall Git and Claude Code verification hooks
-    ${c.cyan('gate')} <TASK-ID>     Execute QA verification pyramid and certify review → ready
-    ${c.cyan('verify')}             Execute taskless diff & pyramid verification (standalone mode)
-    ${c.cyan('audit')}              Static code-level UX & accessibility audit (alias: audit-ux)
-    ${c.cyan('audit-repo')}         Static codebase health, anti-slop & modularity audit
-    ${c.cyan('audit-harness')}      Cross-harness instruction file & MCP bloat auditor (HARNESS-001..005)
-    ${c.cyan('check-loc')}          Mechanical file line budget (< 1000 LOC) checker
-    ${c.cyan('commit-msg')}         Validate Conventional Commits format and 100% English requirement
-    ${c.cyan('release')} <action>   Release governance tools: audit (drift & parity), extract (notes)
-    ${c.cyan('extract-notes')}      Extract or validate user-facing release notes (--stdout, --title-only, --check)
-    ${c.cyan('explain')} <CODE>     Explain canonical diagnostic codes (GATE-XXX, SLOP-XXX, DRIFT-XXX, HARNESS-XXX)
-    ${c.cyan('review')}             Audit all backlog tasks currently in review (supports --diff)
+
+  ${c.bold('Verification & Gates:')}
+    ${c.cyan('verify')}             Verify current diff without a backlog (standalone default)
+    ${c.cyan('gate')} <TASK-ID>     Certify a backlog task review -> ready (also: start, submit, unblock)
+    ${c.cyan('review')}             CI batch gate for all backlog tasks currently in review
+
+  ${c.bold('Audits (all support --json and --strict):')}
+    ${c.cyan('audit')}              UX & accessibility audit on UI code (alias: audit-ux)
+    ${c.cyan('audit-repo')}         Codebase health score, LOC hotspots, anti-slop & doc drift
+    ${c.cyan('audit-harness')}      Instruction file & MCP config bloat auditor (HARNESS-001..005)
+    ${c.cyan('check-loc')}          File line budget (< 1000 LOC) checker with --ratchet
+
+  ${c.bold('Release & Utilities:')}
+    ${c.cyan('release')} <action>   Release governance: audit (version parity/drift) or extract (notes)
+    ${c.cyan('extract-notes')}      Extract or validate release notes (shortcut for release extract)
+    ${c.cyan('commit-msg')}         Validate Conventional Commits format and English wording
+    ${c.cyan('explain')} <CODE>     Offline fix guidance for GATE-*, SLOP-*, DRIFT-*, HARNESS-* codes
     ${c.cyan('help')}               Show this help message
 
   ${c.bold('Examples:')}
-    npx -y @gripm/playbook audit --format json
+    npx -y @gripm/playbook verify
+    npx -y @gripm/playbook audit --json
     npx -y @gripm/playbook audit-repo --json
     npx -y @gripm/playbook audit-harness --strict
-    npx -y @gripm/playbook hooks install --target all
     npx -y @gripm/playbook check-loc --json
-    npx -y @gripm/playbook verify
-    npx -y @gripm/playbook gate --diff --base main
-    npx -y @gripm/playbook review
-    npx -y @gripm/playbook release audit
+    npx -y @gripm/playbook hooks install --target all
+    npx -y @gripm/playbook release audit --json
     npx -y @gripm/playbook explain HARNESS-001
-    npx -y @gripm/playbook extract-notes --stdout
     npx -y @gripm/playbook init --yes
-    npx -y @gripm/playbook sync --stack react
 `);
 }
 

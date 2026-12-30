@@ -32,7 +32,7 @@ Before closing scope, resolve these dimensions explicitly and record answers in 
 | **Edge Cases & Fallbacks** | How are empty, boundary, duplicate, or failing dependency states handled? |
 | **Empty States** | What renders with zero data (serene neutral state, never a false alarm)? |
 | **Mobile IA Reachability** | *(Mobile bottom-tabbed UIs)* Are critical actions reachable from primary `BottomNav` tabs without dead ends? |
-| **Simplicity & Subtraction** | Can an existing flag, mode, or concept be unified or removed instead of adding a new one? |
+| **Simplicity & Subtraction** | Can an existing command, flag, config file, or mode be extended or unified instead of adding a new one (per `.agents/rules/cli-dx-policy.md` when present)? |
 | **Trade-offs & Negative Scope** | What are we explicitly **not** building, and which assumptions need PO sign-off? |
 
 If the repo maintains a `DOMAIN.md` glossary, use its canonical terms.

@@ -42,6 +42,7 @@ If your change would make the core depend on a framework, it belongs in a stack 
 | Add a canonical file | `.playbook-manifest.json` |
 | Change a status or transition | `.agents/STATE_MACHINE.md` only - never redefine statuses elsewhere |
 | Change git governance | `.agents/rules/git-workflow.md` only - `AGENTS.md` links to it |
+| Add or evolve a CLI command, gate, hook, or opt-in | Follow [`.agents/rules/cli-dx-policy.md`](.agents/rules/cli-dx-policy.md) |
 | Add a core skill | `.agents/skills/<name>/SKILL.md` |
 | Add a vertical skill | `.agents/stacks/<tech>/skills/<name>/SKILL.md` |
 

@@ -378,8 +378,15 @@ export function runCli(argv = process.argv.slice(2)) {
       source = argv[++i];
     } else if (arg === '--strict') {
       strict = true;
-    } else if (arg === '--json') {
+    } else if (arg === '--json' || arg === '--format=json') {
       json = true;
+    } else if (arg === '--format') {
+      const fmt = (argv[++i] || '').toLowerCase();
+      if (fmt === 'json') json = true;
+      else if (fmt !== 'text' && fmt !== 'human') {
+        console.error(`Invalid --format value "${fmt}". Expected: text or json.`);
+        process.exit(2);
+      }
     } else if (arg.startsWith('-')) {
       console.error(`Unknown option: ${arg}`);
       process.exit(2);
