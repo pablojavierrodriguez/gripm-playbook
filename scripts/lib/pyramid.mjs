@@ -307,3 +307,43 @@ export function executePyramid(steps, root, options = {}) {
 
   return { outcomes, pyramidFailed, pyramidRan };
 }
+
+export function createRuntimePyramidStep(root, isStrict = false, scriptDir = null) {
+  const cfgPath = path.join(root, '.uxaudit.json');
+  if (!fs.existsSync(cfgPath)) return null;
+  let runtimeCfg = null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    runtimeCfg = parsed && typeof parsed.runtime === 'object' && parsed.runtime !== null ? parsed.runtime : null;
+  } catch {
+    return null;
+  }
+  if (!runtimeCfg || (!runtimeCfg.url && !runtimeCfg.cmd)) return null;
+  const runtimeScript = path.resolve(scriptDir || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), 'audit-runtime.mjs');
+  if (!fs.existsSync(runtimeScript)) return null;
+
+  return {
+    id: 'audit:runtime',
+    label: 'Runtime UX audit',
+    blocking: true,
+    available: true,
+    runner: (r, opts = {}) => {
+      const args = [runtimeScript, '--root', r, '--json', isStrict ? '--strict' : '--allow-missing-browser'];
+      if (fs.existsSync(path.join(r, 'ux-runtime-baseline.json'))) args.push('--ratchet');
+      const res = spawnSync(process.execPath, args, { cwd: r, encoding: 'utf8', timeout: opts.timeout });
+      if (res.error) {
+        const isTimeout = res.error.code === 'ETIMEDOUT' || /timed? ?out/i.test(res.error.message);
+        return { state: 'failed', detail: isTimeout ? `step timed out after ${Math.round((opts.timeout || 0) / 1000)}s (anti-hanging guardrail)` : res.error.message };
+      }
+      if (res.status === 0) {
+        try {
+          const data = JSON.parse(res.stdout || '{}');
+          if (data.skipped) return { state: 'skipped', detail: data.skipReason || 'no local browser found' };
+        } catch {}
+        return { state: 'passed', detail: 'runtime UX invariants passed' };
+      }
+      const tail = `${res.stdout || ''}${res.stderr || ''}`.trim().split('\n').slice(-4).join('\n      ');
+      return { state: 'failed', detail: `runtime UX audit failed (exit code ${res.status})${tail ? `\n      ${tail}` : ''}` };
+    },
+  };
+}

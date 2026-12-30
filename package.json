@@ -19,6 +19,7 @@
   "exports": {
     ".": "./scripts/sync-playbook.mjs",
     "./audit": "./scripts/audit-ux-code.cjs",
+    "./audit-runtime": "./scripts/audit-runtime.mjs",
     "./audit-engine": "./scripts/audit-engine.mjs",
     "./hit-test": "./scripts/lib/physical-hit-test.mjs",
     "./gate": "./scripts/gate-qa.mjs",

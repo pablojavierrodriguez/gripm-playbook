@@ -1,7 +1,7 @@
 ---
 id: PLAY-124
 title: "Add zero-deps runtime UX audit to playbook audit (--url / --cmd) for mobile and desktop"
-status: draft
+status: ready
 created_date: '2026-12-30'
 updated_date: '2026-12-30'
 labels:
@@ -13,6 +13,7 @@ labels:
 dependencies: []
 priority: medium
 type: feature
+claimed_by: "antigravity:dev-play-124"
 ---
 
 ## Description
@@ -49,10 +50,10 @@ Static UX auditing (`playbook audit`) cannot detect layout-engine bugs that only
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `playbook audit --url <url>` and `playbook audit --cmd <cmd> --port <port>` execute via zero-dependency CDP on Node >= 18 without adding any npm dependencies, and clean up browser/server handles on exit.
-- [ ] #2 Default matrix evaluates `360x800`, `375x812`, and `1280x800` with zero configuration required (plus optional themes/locales via flags or `.uxaudit.json` `"runtime"`) and supports `--screenshots <dir>`, `--format human|json`, and `--strict`.
-- [ ] #3 Universal invariants (touch targets & occlusion reusing `physical-hit-test.mjs`, M3 `< 8dp` adjacent button gap, horizontal overflow, text clipping, compact button wrapping, mobile `< 12px` text, and alpha-blended AA contrast with `unverifiable` fallback) run deterministically, report in plain human language, and exit `1` on failure.
-- [ ] #4 Opinionated geometry checks (`leftAxisSelectors`, `headerMaxControls`) run only when configured in `.uxaudit.json` (`runtime`) and produce zero false positives when omitted (including under `--strict`).
-- [ ] #5 `--update-baseline` and `--ratchet` persist and enforce monotonic non-regression against `ux-runtime-baseline.json`; `playbook gate` invokes runtime checks only when `.uxaudit.json` defines `"runtime"`.
-- [ ] #6 `code-level-ux-auditor/SKILL.md`, `qa-auditor/SKILL.md`, `README.md`, `llms.txt`, and `.playbook-manifest.json` are updated in parity; all new modules stay under 500 LOC and `npm run check:all` plus `npm run audit:harness:strict` exit `0`.
+- [x] #1 `playbook audit --url <url>` and `playbook audit --cmd <cmd> --port <port>` execute via zero-dependency CDP on Node >= 18 without adding any npm dependencies, and clean up browser/server handles on exit.
+- [x] #2 Default matrix evaluates `360x800`, `375x812`, and `1280x800` with zero configuration required (plus optional themes/locales via flags or `.uxaudit.json` `"runtime"`) and supports `--screenshots <dir>`, `--format human|json`, and `--strict`.
+- [x] #3 Universal invariants (touch targets & occlusion reusing `physical-hit-test.mjs`, M3 `< 8dp` adjacent button gap, horizontal overflow, text clipping, compact button wrapping, mobile `< 12px` text, and alpha-blended AA contrast with `unverifiable` fallback) run deterministically, report in plain human language, and exit `1` on failure.
+- [x] #4 Opinionated geometry checks (`leftAxisSelectors`, `headerMaxControls`) run only when configured in `.uxaudit.json` (`runtime`) and produce zero false positives when omitted (including under `--strict`).
+- [x] #5 `--update-baseline` and `--ratchet` persist and enforce monotonic non-regression against `ux-runtime-baseline.json`; `playbook gate` invokes runtime checks only when `.uxaudit.json` defines `"runtime"`.
+- [x] #6 `code-level-ux-auditor/SKILL.md`, `qa-auditor/SKILL.md`, `README.md`, `llms.txt`, and `.playbook-manifest.json` are updated in parity; all new modules stay under 500 LOC and `npm run check:all` plus `npm run audit:harness:strict` exit `0`.
 <!-- AC:END -->

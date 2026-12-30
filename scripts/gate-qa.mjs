@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { isDirectEntrypoint } from './lib/cli-router.mjs';
 import { readFrontmatter, readACs, mutateTaskFrontmatter } from './lib/frontmatter.mjs';
 import { c, printHeader } from './lib/terminal.mjs';
-import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot, resolveStepTimeoutMs } from './lib/pyramid.mjs';
+import { resolvePyramidSteps, executePyramid, readScripts, resolveProjectRoot, getExplicitRoot, resolveStepTimeoutMs, createRuntimePyramidStep } from './lib/pyramid.mjs';
 import { checkStructuralHealth } from './lib/anti-slop.mjs';
 import { runDiffGate, getOutputFormat } from './lib/diff-verify.mjs';
 import { createDiagnostic, emitGateMachineOutput } from './lib/error-catalog.mjs';
@@ -140,6 +140,10 @@ export function resolvePyramid(root = resolveProjectRoot(), options = {}) {
       }
     }
   }
+
+  // Opt-in runtime UX audit step: runs ONLY when .uxaudit.json explicitly declares "runtime".
+  const runtimeStep = createRuntimePyramidStep(root, isStrict, SCRIPT_DIR);
+  if (runtimeStep) steps.push(runtimeStep);
   return steps;
 }
 

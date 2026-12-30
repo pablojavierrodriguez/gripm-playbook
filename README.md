@@ -21,7 +21,7 @@ npx -y @gripm/playbook audit-repo          # Repo health score (0-100), LOC hots
 npx -y @gripm/playbook audit-harness       # Instruction file & MCP bloat auditor (HARNESS-001..005)
 npx -y @gripm/playbook hooks install       # Zero-token Git (pre-push) & Claude Code (Stop/TaskCompleted) hooks
 npx -y @gripm/playbook check-loc           # File modularity check (< 1000 LOC, supports --ratchet)
-npx -y @gripm/playbook audit               # Static UX & accessibility audit (UX-001 to UX-021)
+npx -y @gripm/playbook audit               # UX & a11y audit: static code by default, or live browser with --url / --cmd
 npx -y @gripm/playbook explain SLOP-004    # Offline explanation and fix guidance for any diagnostic code
 ```
 
@@ -128,7 +128,7 @@ All commands run on Node.js (`>= 18`) with zero runtime dependencies. Every audi
 | **Verification** | `npx -y @gripm/playbook verify` | **Default (no backlog):** diff anti-slop, test-integrity (`SLOP-004`/`SLOP-005`), zero-test guard, and Verification Pyramid |
 | | `npx -y @gripm/playbook gate <ID>` | **Backlog mode:** task gate (`start`, `submit`, `unblock`, `--solo`, and `review -> ready` certification) |
 | | `npx -y @gripm/playbook review` | CI batch gate verifying all backlog tasks currently in `review` |
-| **Audits** | `npx -y @gripm/playbook audit` | UX & accessibility audit on UI code (`UX-001`..`UX-021`, `--strict`, `--ratchet`, `--json`) |
+| **Audits** | `npx -y @gripm/playbook audit` | UX & a11y audit: static code (`UX-001`..`UX-021`) by default, or live browser (`--url` / `--cmd --port`, `360x800`, `375x812`, `1280x800`, `--screenshots`, `--ratchet`, `--json`) |
 | | `npx -y @gripm/playbook audit-repo` | Codebase health score (0-100), near-ceiling LOC (`>= 800`), suppressions, and Spec-to-Code Drift (`--json`, `--sarif`) |
 | | `npx -y @gripm/playbook audit-harness` | Instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot) and MCP config bloat auditor (`HARNESS-001`..`HARNESS-005`) |
 | | `npx -y @gripm/playbook check-loc` | File modularity monitor (`< 1000 LOC`) with `--update-baseline` and `--ratchet` debt lock |

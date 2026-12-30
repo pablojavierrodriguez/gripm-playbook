@@ -67,7 +67,7 @@ export function printCliHelp() {
     ${c.cyan('review')}             CI batch gate for all backlog tasks currently in review
 
   ${c.bold('Audits (all support --json and --strict):')}
-    ${c.cyan('audit')}              UX & accessibility audit on UI code (alias: audit-ux)
+    ${c.cyan('audit')}              UX & a11y audit: static code by default, or live browser with --url / --cmd
     ${c.cyan('audit-repo')}         Codebase health score, LOC hotspots, anti-slop & doc drift
     ${c.cyan('audit-harness')}      Instruction file & MCP config bloat auditor (HARNESS-001..005)
     ${c.cyan('check-loc')}          File line budget (< 1000 LOC) checker with --ratchet
@@ -133,8 +133,16 @@ export function routeCli(subcommand, rest, fallbackSync) {
         process.exit(2);
       });
   } else if (subcommand === 'audit' || subcommand === 'audit-ux') {
-    const auditScript = path.join(SCRIPT_DIR, 'audit-ux-code.cjs');
+    const isRuntime = rest.some((arg) => arg === '--url' || arg.startsWith('--url=') || arg === '--cmd' || arg.startsWith('--cmd='));
+    const auditScript = path.join(SCRIPT_DIR, isRuntime ? 'audit-runtime.mjs' : 'audit-ux-code.cjs');
     const result = spawnSync(process.execPath, [auditScript, ...rest], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exit(result.status ?? 0);
+  } else if (subcommand === 'audit-runtime') {
+    const runtimeScript = path.join(SCRIPT_DIR, 'audit-runtime.mjs');
+    const result = spawnSync(process.execPath, [runtimeScript, ...rest], {
       stdio: 'inherit',
       env: process.env,
     });
