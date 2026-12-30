@@ -16,6 +16,8 @@ import { normalizeRuntimeStates, stateAppliesToContext } from '../scripts/lib/ru
 import { discoverBrowser } from '../scripts/lib/cdp-client.mjs';
 import { runRuntimeAudit } from '../scripts/audit-runtime.mjs';
 
+const DETECTED_BROWSER = discoverBrowser();
+
 function makeTmpDir(prefix = 'runtime-states-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
@@ -140,13 +142,7 @@ test('stateAppliesToContext scopes states by viewport, theme, and locale', () =>
   assert.equal(stateAppliesToContext(state, { viewport: { name: 'android-360', width: 360, height: 800, mobile: true }, theme: 'dark', locale: 'en' }), false);
 });
 
-test('E2E: interactive states execute cleanly, isolate state, save screenshots, and ratchet baseline', async (t) => {
-  const browser = discoverBrowser();
-  if (!browser) {
-    t.skip('No local Chrome/Chromium executable available in this environment');
-    return;
-  }
-
+test('E2E: interactive states execute cleanly, isolate state, save screenshots, and ratchet baseline', { skip: !DETECTED_BROWSER }, async () => {
   const fixture = await startInteractiveFixtureServer();
   const tmpDir = makeTmpDir();
   const shotsDir = path.join(tmpDir, 'shots');
@@ -233,13 +229,7 @@ test('E2E: interactive states execute cleanly, isolate state, save screenshots, 
   }
 });
 
-test('E2E: missing selector or timeout emits clear UX-RT-STATE-ACTION diagnostic', async (t) => {
-  const browser = discoverBrowser();
-  if (!browser) {
-    t.skip('No local Chrome/Chromium executable available in this environment');
-    return;
-  }
-
+test('E2E: missing selector or timeout emits clear UX-RT-STATE-ACTION diagnostic', { skip: !DETECTED_BROWSER }, async () => {
   const fixture = await startInteractiveFixtureServer();
   const tmpDir = makeTmpDir();
 
