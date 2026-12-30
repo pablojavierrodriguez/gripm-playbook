@@ -118,6 +118,7 @@ export const FALLBACK_CORE_FILES = [
   'scripts/lib/cdp-client.mjs',
   'scripts/lib/runtime-server.mjs',
   'scripts/lib/runtime-probes.mjs',
+  'scripts/lib/runtime-states.mjs',
   'scripts/lib/runtime-baseline.mjs',
   'scripts/lib/error-catalog.mjs',
   'scripts/lib/drift-detector.mjs',

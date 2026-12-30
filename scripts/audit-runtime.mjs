@@ -18,6 +18,12 @@ import { launchBrowserSession } from './lib/cdp-client.mjs';
 import { startTargetServer } from './lib/runtime-server.mjs';
 import { buildDomSnapshotExpression, evaluateRuntimeSnapshot } from './lib/runtime-probes.mjs';
 import {
+  normalizeRuntimeStates,
+  stateAppliesToContext,
+  executeStateActions,
+  buildStateFailureEvaluation,
+} from './lib/runtime-states.mjs';
+import {
   resolveRuntimeBaselinePath,
   loadRuntimeBaseline,
   summarizeRuntimeResults,
@@ -58,25 +64,10 @@ export function loadRuntimeConfig(root = process.cwd(), explicitConfig = null) {
 
 export function parseRuntimeArgs(argv = []) {
   const opts = {
-    root: process.cwd(),
-    config: null,
-    url: null,
-    cmd: null,
-    port: null,
-    viewports: null,
-    themes: null,
-    locales: null,
-    screenshots: null,
-    browser: null,
-    baseline: null,
-    strict: false,
-    ratchet: false,
-    updateBaseline: false,
-    force: false,
-    allowMissingBrowser: false,
-    format: 'human',
-    timeoutSec: 30,
-    help: false,
+    root: process.cwd(), config: null, url: null, cmd: null, port: null,
+    viewports: null, themes: null, locales: null, screenshots: null, browser: null, baseline: null,
+    strict: false, ratchet: false, updateBaseline: false, force: false,
+    allowMissingBrowser: false, format: 'human', timeoutSec: 30, help: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -136,12 +127,11 @@ function printUsage() {
     '  --cmd <command>          Local server command to start and stop automatically',
     '  --port <port>            Port for --cmd (waits until ready before auditing)',
     '  --viewports <list>       Comma-separated WxH list (default: 360x800,375x812,1280x800)',
-    '  --themes <list>          Emulated color schemes, e.g. light,dark',
-    '  --locales <list>         Locale variants, e.g. en,es',
-    '  --screenshots <dir>      Save PNG screenshots for each viewport/theme/locale',
+    '  --themes <list>          Emulated color schemes (e.g. light,dark)',
+    '  --locales <list>         Locale variants (e.g. en,es)',
+    '  --screenshots <dir>      Save PNG screenshots per viewport/theme/locale/state',
     '  --strict                 Fail on mobile < 44px touch target warnings too',
-    '  --ratchet                Fail if any metric regresses vs ux-runtime-baseline.json',
-    '  --update-baseline        Write ux-runtime-baseline.json (refuses regressions unless --force)',
+    '  --ratchet / --update-baseline  Enforce or update ux-runtime-baseline.json',
     '  --format <human|json>    Output format (or --json)',
     '  --browser <path>         Explicit Chrome/Chromium executable path',
     '  --timeout <seconds>      Per-step timeout in seconds (default: 30)\n',
@@ -173,6 +163,54 @@ async function navigateAndSettle(session, url, timeoutMs) {
   }, timeoutMs);
 }
 
+async function captureScreenshot(browser, screenshotsDir, fileStem, timeoutMs) {
+  if (!screenshotsDir) return null;
+  const shot = await browser.send('Page.captureScreenshot', { format: 'png' }, timeoutMs);
+  const safeName = `${fileStem}.png`.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const screenshotPath = path.join(screenshotsDir, safeName);
+  fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+  return screenshotPath;
+}
+
+async function evaluateCurrentPage(browser, { vp, theme, locale, stateName, scenarioUrl, probeOptions, screenshotsDir, timeoutMs }) {
+  const evalRes = await browser.send('Runtime.evaluate', {
+    expression: buildDomSnapshotExpression(probeOptions),
+    returnByValue: true,
+  }, timeoutMs);
+
+  if (evalRes.exceptionDetails) {
+    throw new Error(`Runtime probe failed in page: ${evalRes.exceptionDetails.text || 'unknown error'}`);
+  }
+
+  const evaluation = evaluateRuntimeSnapshot(evalRes.result?.value, {
+    ...probeOptions,
+    theme,
+    mobile: vp.mobile,
+    expectedWidth: vp.width,
+  });
+  const suffix = stateName ? `#${stateName}` : '';
+  const fileSuffix = stateName ? `-${stateName}` : '';
+  const screenshot = await captureScreenshot(
+    browser,
+    screenshotsDir,
+    `${vp.width}x${vp.height}-${theme}-${locale}${fileSuffix}`,
+    timeoutMs,
+  );
+
+  return {
+    key: `${vp.width}x${vp.height}:${theme}:${locale}${suffix}`,
+    url: scenarioUrl,
+    viewport: vp,
+    theme,
+    locale,
+    state: stateName || null,
+    passed: evaluation.passed,
+    metrics: evaluation.metrics,
+    issues: evaluation.issues,
+    screenshot,
+  };
+}
+
 /**
  * Programmatic runtime UX audit runner. Never calls process.exit().
  */
@@ -189,6 +227,7 @@ export async function runRuntimeAudit(rawOpts = {}) {
     || (Array.isArray(cfg?.themes) && cfg.themes.length ? cfg.themes : ['light']);
   const locales = rawOpts.locales
     || (Array.isArray(cfg?.locales) && cfg.locales.length ? cfg.locales : ['default']);
+  const states = normalizeRuntimeStates(rawOpts.states ?? cfg?.states ?? []);
   const screenshotsDir = rawOpts.screenshots
     ? path.resolve(root, rawOpts.screenshots)
     : (cfg?.screenshots ? path.resolve(root, cfg.screenshots) : null);
@@ -271,44 +310,35 @@ export async function runRuntimeAudit(rawOpts = {}) {
 
           await navigateAndSettle(browser, scenarioUrl, timeoutMs);
 
-          const evalRes = await browser.send('Runtime.evaluate', {
-            expression: buildDomSnapshotExpression(probeOptions),
-            returnByValue: true,
-          }, timeoutMs);
-
-          if (evalRes.exceptionDetails) {
-            throw new Error(`Runtime probe failed in page: ${evalRes.exceptionDetails.text || 'unknown error'}`);
-          }
-
-          const snapshot = evalRes.result?.value;
-          const evaluation = evaluateRuntimeSnapshot(snapshot, {
-            ...probeOptions,
-            theme,
-            mobile: vp.mobile,
-            expectedWidth: vp.width,
+          const baseScenario = await evaluateCurrentPage(browser, {
+            vp, theme, locale, stateName: null, scenarioUrl, probeOptions, screenshotsDir, timeoutMs,
           });
-          const key = `${vp.width}x${vp.height}:${theme}:${locale}`;
+          if (baseScenario.screenshot) savedScreenshots.push(baseScenario.screenshot);
+          scenarios.push(baseScenario);
 
-          let screenshotPath = null;
-          if (screenshotsDir) {
-            const shot = await browser.send('Page.captureScreenshot', { format: 'png' }, timeoutMs);
-            const safeName = `${vp.width}x${vp.height}-${theme}-${locale}.png`.replace(/[^a-zA-Z0-9._-]/g, '_');
-            screenshotPath = path.join(screenshotsDir, safeName);
-            fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
-            savedScreenshots.push(screenshotPath);
+          for (const state of states) {
+            if (!stateAppliesToContext(state, { viewport: vp, theme, locale })) continue;
+            await navigateAndSettle(browser, scenarioUrl, timeoutMs);
+            const actionRes = await executeStateActions(browser, state, { timeoutMs });
+            if (!actionRes.ok) {
+              const failureEval = buildStateFailureEvaluation(state, actionRes);
+              const shotPath = await captureScreenshot(
+                browser, screenshotsDir, `${vp.width}x${vp.height}-${theme}-${locale}-${state.name}`, timeoutMs,
+              );
+              if (shotPath) savedScreenshots.push(shotPath);
+              scenarios.push({
+                key: `${vp.width}x${vp.height}:${theme}:${locale}#${state.name}`,
+                url: scenarioUrl, viewport: vp, theme, locale, state: state.name,
+                passed: false, metrics: failureEval.metrics, issues: failureEval.issues, screenshot: shotPath,
+              });
+              continue;
+            }
+            const stateScenario = await evaluateCurrentPage(browser, {
+              vp, theme, locale, stateName: state.name, scenarioUrl, probeOptions, screenshotsDir, timeoutMs,
+            });
+            if (stateScenario.screenshot) savedScreenshots.push(stateScenario.screenshot);
+            scenarios.push(stateScenario);
           }
-
-          scenarios.push({
-            key,
-            url: scenarioUrl,
-            viewport: vp,
-            theme,
-            locale,
-            passed: evaluation.passed,
-            metrics: evaluation.metrics,
-            issues: evaluation.issues,
-            screenshot: screenshotPath,
-          });
         }
       }
     }
@@ -362,8 +392,11 @@ function renderHumanReport(result, opts) {
   for (const s of result.scenarios) {
     const badge = s.passed ? c.green('✔') : c.red('✖');
     const m = s.metrics;
-    const summaryLine = `overflow ${m.horizontalOverflowPx}px · touch>=24 ${m.touch24Pct}% · touch>=44 ${m.touch44Pct}% · contrast ${m.contrastPassPct}%`;
-    console.log(`  ${badge} ${c.bold(`${s.viewport.width}x${s.viewport.height}`)} ${c.dim(`(${s.theme}, ${s.locale})`)}  ${c.dim(summaryLine)}`);
+    const stateTag = s.state ? ` [${s.state}]` : '';
+    const summaryLine = m
+      ? `overflow ${m.horizontalOverflowPx}px · touch>=24 ${m.touch24Pct}% · touch>=44 ${m.touch44Pct}% · contrast ${m.contrastPassPct}%`
+      : 'state action failed';
+    console.log(`  ${badge} ${c.bold(`${s.viewport.width}x${s.viewport.height}`)}${c.cyan(stateTag)} ${c.dim(`(${s.theme}, ${s.locale})`)}  ${c.dim(summaryLine)}`);
     for (const issue of s.issues) {
       const icon = issue.severity === 'ERROR' ? c.red('✖') : c.yellow('▲');
       console.log(`      ${icon} ${issue.message}`);

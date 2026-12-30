@@ -1,7 +1,8 @@
 ---
 id: PLAY-125
 title: "Add declarative interactive states and screenshot capture to playbook audit-runtime"
-status: draft
+status: ready
+claimed_by: antigravity:dev-play-125
 created_date: '2026-12-30'
 updated_date: '2026-12-30'
 labels:
@@ -35,8 +36,8 @@ Many mobile and web UX regressions only appear inside dynamic interactive states
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `.uxaudit.json` (`"runtime"`) supports an optional declarative `states` array with safe bounded actions (`click`, `focus`, `waitForSelector`, `waitMs`) and viewport scoping.
-- [ ] #2 `playbook audit --url ...` (and `--cmd` / `--port`) evaluates runtime invariants and saves per-state screenshots when `--screenshots <dir>` is passed, isolating state cleanly between matrix runs.
-- [ ] #3 Interactive state metrics integrate with `ux-runtime-baseline.json` (`--update-baseline` and `--ratchet`) and emit clear diagnostics when a declared selector is missing or times out.
-- [ ] #4 Headless unit/integration tests cover state execution, timeout handling, and baseline ratcheting; all modules stay under 500 LOC and `npm run check:all` exits `0`.
+- [x] #1 `.uxaudit.json` (`"runtime"`) supports an optional declarative `states` array with safe bounded actions (`click`, `focus`, `waitForSelector`, `waitMs`) and viewport scoping.
+- [x] #2 `playbook audit --url ...` (and `--cmd` / `--port`) evaluates runtime invariants and saves per-state screenshots when `--screenshots <dir>` is passed, isolating state cleanly between matrix runs.
+- [x] #3 Interactive state metrics integrate with `ux-runtime-baseline.json` (`--update-baseline` and `--ratchet`) and emit clear diagnostics when a declared selector is missing or times out.
+- [x] #4 Headless unit/integration tests cover state execution, timeout handling, and baseline ratcheting; all modules stay under 500 LOC and `npm run check:all` exits `0`.
 <!-- AC:END -->

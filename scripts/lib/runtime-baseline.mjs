@@ -28,6 +28,7 @@ const LOWER_IS_BETTER = [
 export function summarizeRuntimeResults(results = []) {
   const scenarios = {};
   for (const entry of results) {
+    if (!entry.metrics || typeof entry.metrics !== 'object') continue;
     const key = entry.key || `${entry.viewport?.width}x${entry.viewport?.height}:${entry.theme || 'default'}:${entry.locale || 'default'}`;
     scenarios[key] = { ...entry.metrics };
   }
