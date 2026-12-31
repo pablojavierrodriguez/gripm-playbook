@@ -1,7 +1,8 @@
 ---
 id: PLAY-124
 title: "Add zero-deps runtime UX audit to playbook audit (--url / --cmd) for mobile and desktop"
-status: ready
+status: done
+releasedAt: "v3.5.0"
 created_date: '2026-12-30'
 updated_date: '2026-12-30'
 labels:

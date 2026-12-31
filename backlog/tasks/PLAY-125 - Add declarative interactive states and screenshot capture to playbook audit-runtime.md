@@ -1,7 +1,8 @@
 ---
 id: PLAY-125
 title: "Add declarative interactive states and screenshot capture to playbook audit-runtime"
-status: ready
+status: done
+releasedAt: "v3.5.0"
 claimed_by: antigravity:dev-play-125
 created_date: '2026-12-30'
 updated_date: '2026-12-30'

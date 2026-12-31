@@ -1,7 +1,8 @@
 ---
 id: PLAY-126
 title: "Codify CLI and Gate DX Policy and simplify public CLI surface"
-status: ready
+status: done
+releasedAt: "v3.5.0"
 claimed_by: "antigravity:4069e70b-74e1-4af4-aa6d-770689ff4180"
 created_date: '2026-12-30'
 updated_date: '2026-12-30'
