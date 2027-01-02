@@ -1,7 +1,8 @@
 ---
 id: PLAY-127
 title: "Fix allow-unverified anti-slop bypass and add onboarding warnings"
-status: ready
+status: done
+releasedAt: "v3.5.1"
 claimed_by: "antigravity:a8f1a476-94a8-4f07-8973-836747d1a69f"
 created_date: '2027-01-02'
 updated_date: '2027-01-02'
