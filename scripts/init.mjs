@@ -49,6 +49,7 @@ import {
   parametrizeAgentsMdFile, writeAdapters, writeBoardConfig, writeItemPool, addPlaybookScripts, writeCiWorkflow,
 } from './lib/init-writers.mjs';
 import { getPlaybookVersion } from './lib/hooks-manager.mjs';
+import { hasCodeVerificationScript } from './lib/pyramid.mjs';
 import {
   VALID_SCRIPTS, MINIMAL_SCRIPTS, VALID_RULES, VALID_TIERS, VALID_COMMIT_LANGUAGES,
   HARNESS_CHOICES, VALID_HARNESSES,
@@ -312,6 +313,9 @@ export async function runInit(argv = []) {
   const boardValidateTip = (answers.board || answers.tier !== 'lite') && !hasValidateScript
     ? `\n    ${c.yellow('Tip:')} Add a ${c.cyan('"typecheck"')} (or ${c.cyan('"validate"')} / ${c.cyan('"lint"')}) script in package.json so ${c.cyan('gate:qa')} can verify your code.`
     : '';
+  const missingCodeScriptsTip = !hasCodeVerificationScript(pkgScripts)
+    ? `\n    ${c.yellow('Warning:')} No ${c.cyan('"test"')}, ${c.cyan('"typecheck"')}, or ${c.cyan('"build"')} script detected in package.json. ${c.cyan('npm run verify')} and pre-push hooks will block as UNVERIFIED until you add one (or use ${c.cyan('--fast')} for static-only checks).`
+    : '';
 
   const step2 = answers.tier === 'lite'
     ? `Run ${c.cyan('npm run verify')} (or ${c.cyan(`npx -y @gripm/playbook@${playbookVersion} verify`)}) to run headless quality checks without backlog paperwork.`
@@ -321,7 +325,7 @@ export async function runInit(argv = []) {
   ${c.bold('Next steps')}
     ${c.dim('1.')}  Read ${c.cyan('AGENTS.md')}: it now describes your project, stack, tier (${answers.tier}) and language.
     ${c.dim('2.')}  ${step2}
-    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.${boardValidateTip}${offlineTip}
+    ${c.dim('3.')}  Opt in anytime with ${c.cyan('--board')}, ${c.cyan('--sprints')}, ${c.cyan('--roles')}, or ${c.cyan('--ci')}.${boardValidateTip}${missingCodeScriptsTip}${offlineTip}
 `);
 }
 

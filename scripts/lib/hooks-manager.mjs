@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasCodeVerificationScript, readScripts } from './pyramid.mjs';
 
 const PKG_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json');
 
@@ -319,7 +320,15 @@ export function installHooks(repoDir, { target = 'auto', dryRun = false, strict 
     }
   }
 
-  return { ok: !actions.some((a) => a.status === 'error'), repo: root, target, dryRun, strict, actions };
+  const warnings = [];
+  const gitHookInstalled = actions.some((a) => a.target === 'git' && a.status !== 'skipped' && a.status !== 'error');
+  if (gitHookInstalled && !hasCodeVerificationScript(readScripts(root))) {
+    warnings.push(
+      'No "test", "typecheck", or "build" script detected in package.json. The pre-push hook runs "verify" fail-closed (UNVERIFIED) until you add one, or use "--fast" for static-only checks.',
+    );
+  }
+
+  return { ok: !actions.some((a) => a.status === 'error'), repo: root, target, dryRun, strict, actions, warnings };
 }
 
 export function uninstallHooks(repoDir, { target = 'all', dryRun = false } = {}) {

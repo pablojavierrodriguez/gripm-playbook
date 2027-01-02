@@ -227,4 +227,38 @@ describe('PLAY-119: Mechanical anti-gaming test integrity checks (SLOP-004 & SLO
     assert.equal(soloOk.status, 0, soloOk.stdout + soloOk.stderr);
     assert.match(soloOk.stdout, /GATE PASSED/);
   });
+
+  test('R1 (PLAY-127): --allow-unverified must never bypass anti-slop failures when no test/typecheck/build scripts exist', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-r1-bypass-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    spawnSync('git', ['init', '-q'], { cwd: tmp });
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'no-scripts-slop', version: '1.0.0' }), 'utf8');
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'bad.ts'), '// @ts-ignore\nexport const broken = 1;\n', 'utf8');
+
+    const gateBin = path.join(REPO_ROOT, 'scripts', 'gate-qa.mjs');
+
+    // Text mode with --allow-unverified must still exit 1 and report VERIFY FAILED (not VERIFY UNVERIFIED)
+    const allowRes = spawnSync(process.execPath, [gateBin, '--diff', '--allow-unverified', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(allowRes.status, 1, 'SLOP-002 + --allow-unverified must exit 1');
+    assert.match(allowRes.stdout, /SLOP-002/);
+    assert.match(allowRes.stdout, /VERIFY FAILED/);
+    assert.doesNotMatch(allowRes.stdout, /VERIFY UNVERIFIED/);
+    assert.doesNotMatch(allowRes.stdout, /static diff\/LOC\/UX checks passed/);
+
+    // Default mode without --allow-unverified must also report VERIFY FAILED rather than false "static checks passed"
+    const defaultRes = spawnSync(process.execPath, [gateBin, '--diff', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(defaultRes.status, 1, 'SLOP-002 must exit 1');
+    assert.match(defaultRes.stdout, /VERIFY FAILED/);
+    assert.doesNotMatch(defaultRes.stdout, /static diff\/LOC\/UX checks passed/);
+
+    // JSON mode with --allow-unverified must report ok: false, exitCode: 1, and SLOP-002
+    const jsonRes = spawnSync(process.execPath, [gateBin, '--diff', '--allow-unverified', '--format', 'json', '--root', tmp], { encoding: 'utf8' });
+    assert.equal(jsonRes.status, 1, 'JSON mode SLOP-002 + --allow-unverified must exit 1');
+    const parsed = JSON.parse(jsonRes.stdout);
+    assert.equal(parsed.ok, false);
+    assert.equal(parsed.exitCode, 1);
+    assert.ok(parsed.diagnostics.some((d) => d.code === 'SLOP-002'));
+  });
 });

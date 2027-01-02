@@ -279,4 +279,34 @@ describe('PLAY-121: playbook hooks install|status|uninstall', () => {
     assert.equal(res2.status, 0, res2.stderr || res2.stdout);
     assert.ok(fs.existsSync(path.join(tmp, '.claude', 'settings.json')));
   });
+
+  test('PLAY-127: hooks install warns when package.json lacks real test/typecheck/build scripts and stays silent when present', (t) => {
+    const tmpEmpty = makeTempRepo('pb-hooks-warn-empty-', {
+      git: true,
+      pkg: { name: 'empty-pkg', version: '1.0.0', scripts: { test: 'echo "Error: no test specified" && exit 1' } },
+    });
+    t.after(() => fs.rmSync(tmpEmpty, { recursive: true, force: true }));
+
+    const textRes = runPlaybook(['hooks', 'install', '--target', 'git', '--repo', tmpEmpty]);
+    assert.equal(textRes.status, 0, textRes.stderr || textRes.stdout);
+    assert.match(textRes.stdout, /UNVERIFIED/, 'text output must warn that pre-push will block as UNVERIFIED');
+    assert.match(textRes.stdout, /--fast/, 'warning must mention --fast alternative');
+
+    const jsonRes = runPlaybook(['hooks', 'install', '--target', 'git', '--json', '--repo', tmpEmpty]);
+    assert.equal(jsonRes.status, 0, jsonRes.stderr || jsonRes.stdout);
+    const parsed = JSON.parse(jsonRes.stdout);
+    assert.equal(parsed.warnings.length, 1);
+    assert.match(parsed.warnings[0], /UNVERIFIED/);
+
+    const tmpWithTest = makeTempRepo('pb-hooks-warn-ok-', {
+      git: true,
+      pkg: { name: 'tested-pkg', version: '1.0.0', scripts: { test: 'node --test' } },
+    });
+    t.after(() => fs.rmSync(tmpWithTest, { recursive: true, force: true }));
+
+    const okRes = runPlaybook(['hooks', 'install', '--target', 'git', '--json', '--repo', tmpWithTest]);
+    assert.equal(okRes.status, 0, okRes.stderr || okRes.stdout);
+    const okParsed = JSON.parse(okRes.stdout);
+    assert.deepEqual(okParsed.warnings, []);
+  });
 });

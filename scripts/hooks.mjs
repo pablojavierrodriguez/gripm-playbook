@@ -194,6 +194,12 @@ function printActions(title, result) {
     const loc = act.path || act.target;
     console.log(`  ${icon} ${act.status.padEnd(10)} ${loc}${detail}`);
   }
+  if (Array.isArray(result.warnings) && result.warnings.length > 0) {
+    console.log('');
+    for (const warn of result.warnings) {
+      console.log(`  ${c.yellow('▲')} ${warn}`);
+    }
+  }
   console.log('');
 }
 
