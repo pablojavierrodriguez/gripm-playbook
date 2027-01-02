@@ -209,4 +209,27 @@ describe('PLAY-118: Minimalist deterministic init default and clean opt-in flags
     assert.ok(!agents.includes('44x44px') && !agents.includes('44×44px'), 'backend-only AGENTS.md must not include mobile 44x44px rule');
     assert.ok(!agents.includes('Controlled Inputs'), 'backend-only AGENTS.md must not include form Controlled Inputs rule');
   });
+
+  test('PLAY-127: init warns when package.json lacks real test/typecheck/build scripts and omits warning when present', (t) => {
+    const tmpNoScripts = makeTempRepo('pb-init-warn-empty-', {
+      name: 'empty-repo',
+      scripts: { test: 'echo "Error: no test specified" && exit 1' },
+    });
+    t.after(() => fs.rmSync(tmpNoScripts, { recursive: true, force: true }));
+
+    const warnRes = spawnSync(process.execPath, [INIT_CLI, '--repo', tmpNoScripts, '--source', REPO_ROOT, '--yes'], { encoding: 'utf8' });
+    assert.equal(warnRes.status, 0, warnRes.stderr || warnRes.stdout);
+    assert.match(warnRes.stdout, /UNVERIFIED/, 'init must warn when no real test/typecheck/build script exists');
+    assert.match(warnRes.stdout, /--fast/, 'init warning must suggest --fast');
+
+    const tmpWithTest = makeTempRepo('pb-init-warn-ok-', {
+      name: 'tested-repo',
+      scripts: { test: 'node --test' },
+    });
+    t.after(() => fs.rmSync(tmpWithTest, { recursive: true, force: true }));
+
+    const okRes = spawnSync(process.execPath, [INIT_CLI, '--repo', tmpWithTest, '--source', REPO_ROOT, '--yes'], { encoding: 'utf8' });
+    assert.equal(okRes.status, 0, okRes.stderr || okRes.stdout);
+    assert.doesNotMatch(okRes.stdout, /will block as UNVERIFIED/, 'init must not emit missing-scripts warning when test script exists');
+  });
 });

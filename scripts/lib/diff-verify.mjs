@@ -417,7 +417,7 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   const codeStepsRan = pyramidOutcomes.some(
     (o) => (o.id === 'validate' || o.id === 'test' || o.id === 'build') && o.state === 'passed',
   );
-  const unverifiedCode = runPyramid && !pyramidFailed && !nothingVerified && !codeStepsRan;
+  const unverifiedCode = runPyramid && failures.length === 0 && !pyramidFailed && !nothingVerified && !codeStepsRan;
   const failUnverified = unverifiedCode && (isStrict || !allowUnverified);
   if (nothingVerified) {
     diagnostics.push(createDiagnostic('GATE-010', 'No verification step could run, so verification cannot pass.'));
@@ -467,7 +467,7 @@ export async function runDiffGate(argv = [], { projectRoot, resolvePyramid }) {
   if (unverifiedCode) {
     const icon = failUnverified ? c.red('✖') : c.yellow('▲');
     console.log(`  ${icon} VERIFY UNVERIFIED - static diff/LOC/UX checks passed, but no typecheck, test, or build script ran.`);
-    console.log(`    ${c.dim('Add a "test" or "typecheck" script to package.json (or pass --allow-unverified / --fast for static-only checks).')}\n`);
+    console.log(`    ${c.dim('Add a "test" or "typecheck" script to package.json (or use --fast for static-only checks, or --allow-unverified).')}\n`);
     return failUnverified ? 1 : 0;
   }
 

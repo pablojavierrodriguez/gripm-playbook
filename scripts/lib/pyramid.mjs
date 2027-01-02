@@ -216,6 +216,18 @@ export function readScripts(root) {
   }
 }
 
+const CODE_VERIFICATION_SCRIPTS = ['validate', 'typecheck', 'lint', 'check', 'test', 'build'];
+const NPM_DEFAULT_TEST_PLACEHOLDER = /echo\s+["']?Error:\s*no test specified["']?/i;
+
+export function hasCodeVerificationScript(scripts = {}) {
+  return CODE_VERIFICATION_SCRIPTS.some((key) => {
+    const val = scripts?.[key];
+    if (typeof val !== 'string' || !val.trim()) return false;
+    if (key === 'test' && NPM_DEFAULT_TEST_PLACEHOLDER.test(val)) return false;
+    return true;
+  });
+}
+
 export function resolvePyramidSteps(root, pyramidSteps = []) {
   const scripts = readScripts(root);
   const has = (name) => Boolean(scripts[name]);

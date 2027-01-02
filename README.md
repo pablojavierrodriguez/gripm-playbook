@@ -33,7 +33,7 @@ Prose rules alone do not stop an agent from taking shortcuts. Gripm Playbook sep
 
 | Layer | What It Covers | How It Is Enforced |
 | :--- | :--- | :--- |
-| **Mechanical Gates (Core Default)** | `SLOP-001`..`SLOP-005` (casts, lint/type suppressions, `>= 1000 LOC`, `.skip`/`.only` in tracked or untracked tests, net assertion removal), `HARNESS-001`..`HARNESS-005` (instruction bloat, all-caps boosters, broken refs, MCP bloat, duplicate instruction files), `hooks install` (Git + Claude Code), `check-loc --ratchet`, `audit-ux --ratchet`, `DRIFT-001`..`DRIFT-004` (broken doc paths/scripts), `verify` (`VERIFY UNVERIFIED` when no code checks ran, failing under `--strict`), Conventional Commits, GitHub Action SARIF. | **Deterministic exit codes** (`0` / `1`) in local CLI, Git/Claude hooks, and CI. |
+| **Mechanical Gates (Core Default)** | `SLOP-001`..`SLOP-005` (casts, lint/type suppressions, `>= 1000 LOC`, `.skip`/`.only` in tracked or untracked tests, net assertion removal), `HARNESS-001`..`HARNESS-005` (instruction bloat, all-caps boosters, broken refs, MCP bloat, duplicate instruction files), `hooks install` (Git + Claude Code), `check-loc --ratchet`, `audit-ux --ratchet`, `DRIFT-001`..`DRIFT-004` (broken doc paths/scripts), `verify` (`VERIFY UNVERIFIED` fails closed when no code checks ran unless `--fast` or `--allow-unverified` is passed), Conventional Commits, GitHub Action SARIF. | **Deterministic exit codes** (`0` / `1`) in local CLI, Git/Claude hooks, and CI. |
 | **Clean-Context QA & Backlog Gates (`--board` / `--roles`)** | `gate <ID>` checks task frontmatter, `- [x]` ACs, dependencies (`ready` or `done`), `claimed_by` anti-self-certification, and runs the Verification Pyramid before writing `status: ready`. Blind QA runs in a separate sub-agent context. | **Hybrid:** `gate <ID>` checks are mechanical; blind diff review and sub-agent dispatch depend on your AI harness. |
 | **Agile Delivery Methodology (`--roles` / `--sprints`)** | Operating modes (Mode 1/2/3), Refinement Gate R1, 7 role skills, 6 slash commands, sprint templates, 6-phase release checklist. | **Advisory prose** loaded on demand by the model; opt-in only. |
 
@@ -69,6 +69,8 @@ Keep an existing setup updated without overwriting `AGENTS.md` or local customiz
 npx @gripm/playbook sync
 ```
 
+> **Offline / CI environments:** Generated scripts and hooks use pinned `npx -y @gripm/playbook@<version>` when the package is not installed locally (which fails closed without network access). For offline workflows or mirrored CI, install it as a local devDependency first: `npm i -D @gripm/playbook`.
+>
 > **Backwards compatibility:** Legacy flags (`--tier lite|standard|strict`, `--preset`, `--mode`, `--methodology`) remain silently accepted during `init` and `sync`.
 
 ---
@@ -112,7 +114,7 @@ Every `verify` and `gate --diff` run inspects both tracked diffs and newly creat
 | `SLOP-004` | Newly added `.skip`, `.only`, `xit`, `fit`, `test.todo`, `it.todo` in modified or untracked test files | Yes |
 | `SLOP-005` | Net assertion removal (`removed > added`) in modified test files | Yes |
 
-`verify` also distinguishes real verification from empty passes: if `validate`/`typecheck`, `test`, and `build` are all skipped, it reports `VERIFY UNVERIFIED` (and fails with `GATE-010` under `--strict`).
+`verify` also distinguishes real verification from empty passes: if `validate`/`typecheck`, `test`, and `build` are all skipped, it reports `VERIFY UNVERIFIED` and fails closed with `GATE-010` (use `--fast` for static-only diff checks, or `--allow-unverified` when static checks pass and no code scripts exist yet).
 
 ---
 
