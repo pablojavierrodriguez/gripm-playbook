@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.5.1] - 2027-01-02 - Anti-Slop Gate Hardening and Fail-Closed Onboarding Warnings
+
+### Fixed
+
+- **Anti-Slop Gate Enforcement with `--allow-unverified`:** Fixed a bug where `playbook verify --allow-unverified` (and `gate --diff --allow-unverified`) could exit `0` in repositories without `test`, `typecheck`, or `build` scripts even when anti-slop diagnostics (`SLOP-*`) or structural failures were present. Static and anti-slop failures now always exit `1` and report `VERIFY FAILED`, and the `VERIFY UNVERIFIED` hint prioritizes `--fast` for static-only checks.
+
+### Improved
+
+- **Clear Onboarding Warnings for Fail-Closed Hooks & Verification:** `playbook init` and `playbook hooks install` now detect when `package.json` lacks a real `test`, `typecheck`, `validate`, `lint`, `check`, or `build` script (ignoring npm's default placeholder `test` script) and emit an explicit warning (plus `warnings[]` in `hooks install --json`) explaining that `verify` and `pre-push` hooks fail closed as `UNVERIFIED` until a script is added or `--fast` is used.
+- **Offline & Mirrored CI Documentation:** Updated `README.md` to accurately describe fail-closed `VERIFY UNVERIFIED` behavior and recommend installing `@gripm/playbook` as a local `devDependency` for offline or mirrored CI environments.
+
+---
+
 ## [3.5.0] - 2026-12-30 - Zero-Dependency Runtime UX Auditor, Interactive State Testing, and Unified CLI DX
 
 ### Added
